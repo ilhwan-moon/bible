@@ -2,9 +2,54 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>매일 성경</title>
-<style>body{font-family:system-ui,sans-serif;display:grid;place-items:center;min-height:100vh;margin:0;text-align:center;background:#f6f3ec;color:#222}</style>
+<meta name="theme-color" content="#2f4a3a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="매일 성경">
+<link rel="stylesheet" href="style.css">
 </head>
-<body><main><h1>매일 성경</h1><p>준비 중입니다.</p></main></body>
+<body>
+<header>
+  <h1 data-t="app">매일 성경</h1>
+  <button id="openSettings" type="button" data-t="settings">설정</button>
+</header>
+
+<main>
+  <nav class="picker">
+    <select id="book"></select>
+    <select id="chapter"></select>
+    <select id="second"></select>
+  </nav>
+  <p id="status" role="status"></p>
+  <article id="text"></article>
+  <div class="pager">
+    <button id="prev" type="button" data-t="prev">이전 장</button>
+    <button id="next" type="button" data-t="next">다음 장</button>
+  </div>
+  <p id="source" class="small"></p>
+</main>
+
+<dialog id="settings">
+  <h2 data-t="settings">설정</h2>
+  <label><span data-t="language">언어</span><select id="lang"></select></label>
+  <label><span data-t="church">교회</span><select id="church"></select></label>
+  <label id="churchOtherRow" hidden><span data-t="churchName">교회 이름</span><input id="churchOther" maxlength="60"></label>
+  <label><span data-t="fontSize">글자 크기</span><input id="font" type="range" min="16" max="30" step="1"></label>
+  <section>
+    <p id="who" class="small"></p>
+    <button id="login" type="button"></button>
+  </section>
+  <section>
+    <button id="install" type="button" data-t="install">홈 화면에 추가</button>
+    <p id="installHelp" class="small" hidden></p>
+  </section>
+  <form method="dialog"><button class="primary" data-t="close">닫기</button></form>
+</dialog>
+
+<script type="module" src="js/app.js"></script>
+</body>
 </html>
