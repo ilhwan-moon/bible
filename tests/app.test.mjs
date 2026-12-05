@@ -6,6 +6,9 @@ import { parsePlanEntry, parseRef, matchBooks } from '../js/ref.js';
 import { reconcile } from '../js/sync.js';
 import { switchVersions } from '../js/data.js';
 import { makeEntry, matches, parseQuery, ranges } from '../js/match.js';
+import { PLANS, addDays, itemsOn, planEnd, setChurchData, split, weekday } from '../js/plans.js';
+import { bookMap, cleanProgress, day, markRead, mergeProgress, setDone, stats, summary } from '../js/progress.js';
+import { isDate, isPlanId } from '../js/plans.js';
 
 const one = s => parseRef(s)[0];
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -82,9 +85,101 @@ test('본문 파일: 4개 번역 × 66권, 장 수 일치', () => {
 test('화면이 쓰는 id·글·저장 파일이 모두 있다', async () => {
   const html = read('index.html');
   const ids = new Set([...html.matchAll(/id="(\w+)"/g)].map(m => m[1]));
-  for (const f of ['app', 'finder', 'search', 'settings']) for (const m of read(`js/${f}.js`).matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(m[1]), `${f}: #${m[1]}`);
+  for (const f of ['app', 'finder', 'search', 'settings', 'planner']) for (const m of read(`js/${f}.js`).matchAll(/\$\('(\w+)'\)/g)) assert.ok(ids.has(m[1]), `${f}: #${m[1]}`);
   const { T } = await import('../js/i18n.js');
   for (const lang of ['en', 'es']) assert.deepEqual(Object.keys(T[lang]), Object.keys(T.ko));
   for (const m of html.matchAll(/data-(?:t|label)="(\w+)"/g)) assert.ok(T.ko[m[1]], m[1]);
   for (const m of read('sw.js').match(/\[('app'[^\]]*)\]/)[1].matchAll(/'(\w+)'/g)) assert.ok(existsSync(new URL(`../js/${m[1]}.js`, import.meta.url)), m[1]);
+});
+
+const chaptersOf = plan => { const out = []; for (let d = plan.start; d <= planEnd(plan); d = addDays(d, 1)) out.push(...itemsOn(plan, d)); return out; };
+const key = r => `${r.book}.${r.chapter}`;
+
+test('통독 읽기표는 성경 1189장을 빠짐없이 한 번씩, 차례대로', () => {
+  for (const id of ['canon', 'bible90', 'ot3nt1', 'genre']) {
+    const all = chaptersOf({ id, start: '2027-01-01' });
+    assert.equal(all.length, 1189, id);
+    assert.equal(new Set(all.map(key)).size, 1189, id);
+  }
+  const canon = chaptersOf({ id: 'canon', start: '2027-01-01' });
+  assert.deepEqual(canon.slice(0, 2), [{ book: 0, chapter: 1 }, { book: 0, chapter: 2 }]);
+  assert.equal(planEnd({ id: 'canon', start: '2027-01-01' }), '2027-12-31');
+  assert.ok(Array.from({ length: 365 }, (_, i) => itemsOn({ id: 'canon', start: '2027-01-01' }, addDays('2027-01-01', i)).length).every(n => n >= 1 && n <= 12));
+});
+
+test('신약 주 5일: 평일만, 260장', () => {
+  const plan = { id: 'nt5', start: '2027-01-03' }; // 일요일
+  assert.deepEqual(itemsOn(plan, '2027-01-03'), []);
+  assert.deepEqual(itemsOn(plan, '2027-01-04'), [{ book: 39, chapter: 1 }]);
+  const all = chaptersOf(plan);
+  assert.equal(all.length, 260);
+  assert.ok(weekday(planEnd(plan)) % 6);
+});
+
+test('시편·잠언 매달, 10개 목록', () => {
+  const plan = { id: 'psprov', start: '2027-01-01' };
+  assert.deepEqual(itemsOn(plan, '2027-01-05').map(key), ['18.5', '18.35', '18.65', '18.95', '18.125', '19.5']);
+  assert.ok(itemsOn(plan, '2027-02-28').map(key).includes('19.31')); // 짧은 달 마지막 날에 남은 날까지
+  const ps = new Set(); for (let d = '2027-03-01'; d <= '2027-03-31'; d = addDays(d, 1)) itemsOn(plan, d).filter(r => r.book === 18).forEach(r => ps.add(r.chapter));
+  assert.equal(ps.size, 150);
+  assert.equal(itemsOn({ id: 'lists10', start: '2027-01-01' }, '2027-01-01').length, 10);
+});
+
+test('교회 일정표', () => {
+  setChurchData('lacc', { '2026-12-05': [{ book: 27, chapter: 14 }, { book: 28, chapter: 1 }] });
+  const plan = { id: 'church:lacc', start: '2026-12-01' };
+  assert.equal(itemsOn(plan, '2026-12-05').length, 2);
+  assert.deepEqual(itemsOn(plan, '2026-12-06'), []);
+  assert.ok(isPlanId('church:lacc') && !isPlanId('church:none') && !isPlanId('x'));
+});
+
+test('나누기는 하루 분량을 고르게', () => {
+  const days = split(chaptersOf({ id: 'canon', start: '2027-01-01' }), 10);
+  assert.equal(days.flat().length, 1189);
+  assert.ok(days.every(d => d.length));
+});
+
+test('끝까지 읽으면 체크: 오늘 것 먼저, 없으면 밀린 날', () => {
+  const s = { plans: [{ id: 'canon', year: 2027, start: '2027-01-01' }], done: {}, log: {} };
+  const plan = s.plans[0];
+  const [d1] = itemsOn(plan, '2027-01-01'), [d3] = itemsOn(plan, '2027-01-03');
+  assert.ok(markRead(s, d3, '2027-01-03'));
+  assert.ok(day(s, plan, '2027-01-03')[0].done);
+  markRead(s, d1, '2027-01-03');
+  assert.ok(day(s, plan, '2027-01-01')[0].done);
+  assert.deepEqual(s.log['2027-01-03'], [key(d3), key(d1)]);
+  assert.equal(markRead(s, d1, '2027-01-03'), false);
+  const sum = summary(s, plan, '2027-01-03');
+  assert.equal(sum.done, 2);
+  assert.ok(sum.missed.includes('2027-01-01') && sum.missed.includes('2027-01-02'));
+  assert.equal(sum.actual.at(-1)[1], 2);
+  assert.equal(sum.planned.at(-1)[1], 1189);
+});
+
+test('통계: 연속 읽은 날·이번 주·66권', () => {
+  const s = { plans: [], done: {}, log: { '2027-01-01': ['0.1'], '2027-01-02': ['0.2', '0.3'], '2027-01-04': ['0.4'], '2027-01-05': ['30.1'] } };
+  const st = stats(s, '2027', '2027-01-05');
+  assert.equal(st.chapters, 5);
+  assert.equal(st.streak, 2);
+  assert.equal(st.best, 2);
+  assert.equal(st.week, 2); // 1월 3일(일)부터
+  assert.equal(bookMap(s, '2027')[30], 1);
+  assert.equal(bookMap(s, '2027')[0], 4 / 50);
+});
+
+test('기록 정리와 두 기기 합치기', () => {
+  const bad = { plans: [{ id: 'canon', year: 2027, start: '2027-01-01' }, { id: 'nope', year: 2027, start: '2027-01-01' }, { id: 'bible90', year: 2027, start: '2027-02-01' }, { id: 'nt5', year: 2027, start: '2027-03-01' }],
+    done: { '2027:canon': { '2027-01-01': { 0: '2027-01-01', x: 'y' } } }, log: { '2027-01-01': ['0.1', '0.99', '0.1'], bad: ['0.1'] } };
+  const c = cleanProgress(bad, isPlanId, isDate);
+  assert.deepEqual(c.plans.map(p => p.id), ['canon', 'bible90']);
+  assert.deepEqual(c.done, { '2027:canon': { '2027-01-01': { 0: '2027-01-01' } } });
+  assert.deepEqual(c.log, { '2027-01-01': ['0.1'] });
+  const m = mergeProgress(c, { plans: [{ id: 'canon', year: 2027, start: '2027-01-01' }], done: {}, log: { '2027-01-01': ['0.2'] } });
+  assert.deepEqual(m.log['2027-01-01'], ['0.1', '0.2']);
+  assert.equal(m.plans.length, 2);
+  const s = { done: {} };
+  setDone(s, { id: 'canon', year: 2027 }, '2027-01-01', 0, true, '2027-01-01');
+  setDone(s, { id: 'canon', year: 2027 }, '2027-01-01', 0, false);
+  assert.deepEqual(s.done, {});
+  assert.equal(PLANS.length, 7);
 });

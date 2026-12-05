@@ -1,0 +1,158 @@
+// 읽은 기록과 읽기표 체크로 진행률·통계·차트 값을 계산합니다. 화면과 무관한 순수 함수만 둡니다.
+//  state.plans = [{ id, year, start }]                 한 해에 2개까지
+//  state.done  = { 'year:id': { 날짜: { 순번: 체크한 날 } } }
+//  state.log   = { 날짜: ['책.장', …] }                  끝까지 읽은 장
+import { BOOKS } from './books.js';
+import { addDays, daysBetween, itemsOn, planEnd, weekday } from './plans.js';
+
+export const MAX_PLANS = 2;
+export const planKey = p => `${p.year}:${p.id}`;
+const ref = r => `${r.book}.${r.chapter}`;
+
+/** 그 읽기표의 날짜 d: 읽을 곳과 체크 여부 */
+export function day(state, plan, d) {
+  const marks = state.done[planKey(plan)]?.[d] || {};
+  return itemsOn(plan, d).map((item, i) => ({ ...item, i, done: Boolean(marks[i]) }));
+}
+
+export function setDone(state, plan, d, i, on, when) {
+  const key = planKey(plan);
+  const all = (state.done[key] ||= {});
+  const marks = (all[d] ||= {});
+  if (on) marks[i] = when; else delete marks[i];
+  if (!Object.keys(marks).length) delete all[d];
+  if (!Object.keys(all).length) delete state.done[key];
+}
+
+/** 시작일부터 그날까지, 하루씩 */
+function* dates(from, to) { for (let d = from; d <= to; d = addDays(d, 1)) yield d; }
+
+/** 진행: 전체·오늘까지·읽은 곳 수, 빠진 날, 누적선 */
+export function summary(state, plan, now) {
+  const end = planEnd(plan);
+  let total = 0, due = 0, done = 0;
+  const missed = [], planned = [], checkedOn = {};
+  for (const d of dates(plan.start, end)) {
+    const items = day(state, plan, d);
+    total += items.length;
+    planned.push([d, total]);
+    for (const it of items) if (it.done) { done++; const w = state.done[planKey(plan)][d][it.i]; checkedOn[w] = (checkedOn[w] || 0) + 1; }
+    if (d <= now) due += items.length;
+    if (d < now && items.some(it => !it.done)) missed.push(d);
+  }
+  let sum = 0;
+  const actual = [];
+  for (const d of dates(plan.start, now < end ? now : end)) { sum += checkedOn[d] || 0; actual.push([d, sum]); }
+  // 시작일 전에 미리 체크한 것도 넣습니다
+  const early = Object.entries(checkedOn).filter(([d]) => d < plan.start).reduce((s, [, n]) => s + n, 0);
+  for (const a of actual) a[1] += early;
+  const behind = Math.max(0, due - done);
+  return { start: plan.start, end, total, due, done, behind, missed, planned, actual };
+}
+
+/** 하루 분량에 더해 일주일 동안 나눠 읽을 양 */
+export const catchUp = behind => (behind ? Math.ceil(behind / 7) : 0);
+
+/**
+ * 장을 끝까지 읽었을 때: 기록에 넣고, 읽기표에서 그 장을 체크합니다.
+ * 오늘 읽을 곳에 있으면 그것을, 없으면 가장 오래 밀린 같은 장을 체크합니다. → 바뀌었으면 true
+ */
+export function markRead(state, r, now) {
+  const key = ref(r);
+  let changed = false;
+  const log = (state.log[now] ||= []);
+  if (!log.includes(key)) { log.push(key); changed = true; }
+  for (const plan of state.plans) {
+    if (now < plan.start || plan.start.slice(0, 4) > now.slice(0, 4)) continue;
+    const last = planEnd(plan) < now ? planEnd(plan) : now;
+    const order = [now, ...[...dates(plan.start, last)].filter(d => d !== now)];
+    for (const d of order) {
+      const hit = day(state, plan, d).find(it => !it.done && it.book === r.book && it.chapter === r.chapter);
+      if (hit) { setDone(state, plan, d, hit.i, true, now); changed = true; break; }
+    }
+  }
+  return changed;
+}
+
+export const readOn = (state, r, d) => (state.log[d] || []).includes(ref(r));
+
+/** 하루라도 읽거나 체크한 날 */
+function activeDays(state) {
+  const days = new Set(Object.keys(state.log).filter(d => state.log[d].length));
+  for (const all of Object.values(state.done)) for (const marks of Object.values(all)) for (const w of Object.values(marks)) days.add(w);
+  return days;
+}
+
+/** 통계: 그해 읽은 장, 연속 읽은 날(지금·그해 최고), 이번 주(일요일부터)·이번 달 */
+export function stats(state, year, now) {
+  const days = activeDays(state);
+  const inYear = d => d.startsWith(year + '-');
+  const count = test => Object.entries(state.log).reduce((s, [d, list]) => s + (test(d) ? list.length : 0), 0);
+  let streak = 0;
+  for (let d = days.has(now) ? now : addDays(now, -1); days.has(d); d = addDays(d, -1)) streak++;
+  let best = 0, run = 0, prev = null;
+  for (const d of [...days].filter(inYear).sort()) { run = prev && daysBetween(prev, d) === 1 ? run + 1 : 1; best = Math.max(best, run); prev = d; }
+  const weekStart = addDays(now, -weekday(now));
+  return {
+    chapters: count(inYear), streak, best,
+    week: count(d => d >= weekStart && d <= now),
+    month: count(d => d.slice(0, 7) === now.slice(0, 7)),
+  };
+}
+
+/** 달력 히트맵: 그해 날짜마다 읽은 장 수 */
+export function heat(state, year) {
+  const out = {};
+  for (const [d, list] of Object.entries(state.log)) if (d.startsWith(year + '-') && list.length) out[d] = list.length;
+  return out;
+}
+
+/** 66권 지도: 권마다 그해 읽은 서로 다른 장의 비율 (0~1) */
+export function bookMap(state, year) {
+  const seen = BOOKS.map(() => new Set());
+  for (const [d, list] of Object.entries(state.log)) if (d.startsWith(year + '-')) for (const k of list) { const [b, c] = k.split('.').map(Number); seen[b]?.add(c); }
+  return seen.map((s, i) => s.size / BOOKS[i][3]);
+}
+
+/** 그해에 이어지는 읽기표 (지난해에 시작해 올해까지 가는 것 포함) */
+export const plansIn = (state, year) => state.plans.filter(p => p.start <= `${year}-12-31` && planEnd(p) >= `${year}-01-01`);
+
+/** 기록이 있는 해 (최근 해가 먼저) */
+export function years(state, now) {
+  const ys = new Set([now.slice(0, 4), ...state.plans.flatMap(p => [p.start.slice(0, 4), planEnd(p).slice(0, 4)]), ...Object.keys(state.log).map(d => d.slice(0, 4))]);
+  return [...ys].sort().reverse();
+}
+
+/** 저장된 값 정리 (잘못된 값은 버림) */
+export function cleanProgress(s, isPlanId, isDate) {
+  const plans = (Array.isArray(s.plans) ? s.plans : []).filter(p => p && isPlanId(String(p.id)) && isDate(p.start) && String(p.year) === p.start.slice(0, 4))
+    .map(p => ({ id: String(p.id), year: Number(p.year), start: p.start }));
+  const byYear = {};
+  const kept = plans.filter(p => { const k = planKey(p); if (byYear[k]) return false; byYear[k] = 1; byYear[p.year] = (byYear[p.year] || 0) + 1; return byYear[p.year] <= MAX_PLANS; });
+  const done = {};
+  for (const [key, all] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
+    if (!all || typeof all !== 'object') continue;
+    for (const [d, marks] of Object.entries(all)) {
+      if (!isDate(d) || !marks || typeof marks !== 'object') continue;
+      for (const [i, w] of Object.entries(marks)) if (/^\d+$/.test(i) && isDate(w)) ((done[key] ||= {})[d] ||= {})[i] = w;
+    }
+  }
+  const log = {};
+  for (const [d, list] of Object.entries(s.log && typeof s.log === 'object' ? s.log : {})) {
+    if (!isDate(d) || !Array.isArray(list)) continue;
+    const ok = [...new Set(list.filter(k => { const [b, c] = String(k).split('.').map(Number); return BOOKS[b] && c >= 1 && c <= BOOKS[b][3]; }).map(String))];
+    if (ok.length) log[d] = ok;
+  }
+  return { plans: kept, done, log };
+}
+
+/** 두 기기의 기록 합치기 (읽은 장·체크는 모두 남김) */
+export function mergeProgress(a, b) {
+  const log = { ...a.log };
+  for (const [d, list] of Object.entries(b.log || {})) log[d] = [...new Set([...(log[d] || []), ...list])];
+  const done = structuredClone(a.done || {});
+  for (const [key, all] of Object.entries(b.done || {})) for (const [d, marks] of Object.entries(all)) Object.assign(((done[key] ||= {})[d] ||= {}), marks);
+  const plans = [...(a.plans || [])];
+  for (const p of b.plans || []) if (!plans.some(q => planKey(q) === planKey(p))) plans.push(p);
+  return { plans, done, log };
+}

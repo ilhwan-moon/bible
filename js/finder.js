@@ -4,6 +4,7 @@ import { CHURCHES } from './config.js';
 import { loadBook } from './data.js';
 import { $, el } from './dom.js';
 import { parsePlanEntry, parseRef } from './ref.js';
+import { todayItems } from './planner.js';
 import { bookName, refLabel, state, t } from './store.js';
 
 let go = () => {};
@@ -28,6 +29,7 @@ function quick() {
 }
 
 async function todayReading() {
+  if (state.plans.length) { try { const items = await todayItems(); if (items.length) return items.map(r => ({ ...r, verse: null })); } catch {} }
   const church = CHURCHES.find(c => c.id === state.church);
   if (!church?.readingPlan) return [];
   try {

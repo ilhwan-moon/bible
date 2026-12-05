@@ -25,6 +25,7 @@
 <header>
   <div class="bar-top">
     <span id="appName" class="app-name"></span>
+    <button id="openPlanner" type="button" data-t="plans">읽기표</button>
     <button id="openSearch" type="button" data-t="search">검색</button>
     <button id="openSettings" type="button" data-t="settings">설정</button>
   </div>
@@ -34,7 +35,10 @@
 <main id="reader">
   <p id="status" role="status"></p>
   <article id="text"></article>
-  <button id="mark" type="button" class="chip"></button>
+  <div class="chips">
+    <button id="mark" type="button" class="chip"></button>
+    <button id="readMark" type="button" class="chip"></button>
+  </div>
   <div class="pager">
     <button id="prev" type="button" data-t="prev">이전 장</button>
     <button id="next" type="button" data-t="next">다음 장</button>
@@ -87,6 +91,29 @@
   <p id="searchStatus" class="small" role="status"></p>
   <div id="bars"></div>
   <div id="hits"></div>
+</dialog>
+
+<dialog id="planner" class="full">
+  <div class="dialog-head">
+    <h2 data-t="plans">읽기표</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <label class="inline"><span data-t="year">연도</span><select id="planYear"></select></label>
+  <p id="planEmpty" class="small" data-t="planEmpty"></p>
+  <div id="planList"></div>
+  <section id="planAddBox" class="plan-add">
+    <label><span data-t="planPick">읽기표</span><select id="planPick"></select></label>
+    <label><span data-t="planStart">시작일</span><input id="planStart" type="date"></label>
+    <button id="planAdd" type="button" class="primary" data-t="planAdd">읽기표 추가</button>
+  </section>
+  <p id="planMax" class="small" data-t="planMax"></p>
+  <div id="planStats" class="tiles"></div>
+  <section id="planLineBox"><h3 data-t="chartLine">계획 대비 실제</h3><div id="planLine"></div></section>
+  <h3 data-t="heatmap">읽은 날</h3>
+  <div id="planHeat"></div>
+  <h3 data-t="bookMap">성경 66권</h3>
+  <div id="planBooks"></div>
+  <p id="planNote" class="small"></p>
 </dialog>
 
 <dialog id="settings">

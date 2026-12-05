@@ -3,6 +3,8 @@ import { BOOKS, LANG_COL } from './books.js';
 import { CHURCHES } from './config.js';
 import { DEFAULT_VERSION, VERSIONS } from './data.js';
 import { T } from './i18n.js';
+import { isDate, isPlanId } from './plans.js';
+import { cleanProgress } from './progress.js';
 
 const KEY = 'dailybible.v2';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -26,6 +28,7 @@ export function clean(s) {
   if (!LEADINGS[st.leading]) st.leading = 1;
   st.recent = (Array.isArray(st.recent) ? st.recent : []).filter(valid).slice(0, 6);
   st.marks = (Array.isArray(st.marks) ? st.marks : []).filter(valid).slice(0, 500);
+  Object.assign(st, cleanProgress(st, isPlanId, isDate));
   return st;
 }
 

@@ -3,6 +3,9 @@ import { BOOKS } from './books.js';
 import { EXTERNAL, VERSIONS, loadBook } from './data.js';
 import { $, el } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
+import { initPlanner, openPlanner } from './planner.js';
+import { prepare, today } from './plans.js';
+import { markRead, readOn } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { clean, onSave, refLabel, save, state, t } from './store.js';
@@ -22,6 +25,27 @@ function paintMarks() {
   $('mark').textContent = on ? '★ ' + t('bookmarkOn') : '☆ ' + t('bookmarkAdd');
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
+  const read = readOn(state, state, today());
+  $('readMark').textContent = read ? '✓ ' + t('readMarkOn') : '○ ' + t('readMarkAdd');
+  $('readMark').setAttribute('aria-pressed', String(read));
+}
+
+// 장을 끝까지 읽으면(마지막 절이 보이고 15초 넘게 머물면) 읽음 기록·읽기표 체크
+const READ_AFTER = 15000;
+let shownAt = 0, endTimer = 0;
+async function readChapter() {
+  const ref = { book: state.book, chapter: state.chapter };
+  await prepare(state.plans).catch(() => {}); // 교회 일정표를 받아 둔 뒤 체크
+  if (markRead(state, ref, today())) { save(); paintMarks(); }
+}
+function checkEnd() {
+  const rows = $('text').querySelectorAll('.verse');
+  if (!rows.length || !shownAt || readOn(state, state, today())) return;
+  const visible = rows[rows.length - 1].getBoundingClientRect().top < innerHeight;
+  const wait = READ_AFTER - (Date.now() - shownAt);
+  if (!visible) return;
+  if (wait > 0) { clearTimeout(endTimer); endTimer = setTimeout(checkEnd, wait + 50); return; }
+  readChapter();
 }
 
 function renderUI() {
@@ -56,6 +80,7 @@ async function renderText(target) {
   const mine = ++request;
   const { book, chapter, versions } = state;
   $('text').replaceChildren();
+  shownAt = 0;
   $('status').textContent = t('loading');
   $('source').textContent = '';
   $('external').replaceChildren();
@@ -79,6 +104,9 @@ async function renderText(target) {
   $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
   paintMarks();
   reveal(target);
+  shownAt = Date.now();
+  clearTimeout(endTimer);
+  checkEnd();
 }
 
 function go({ book, chapter, verse = null }) {
@@ -113,6 +141,7 @@ addEventListener('scroll', () => {
     const top = document.querySelector('header').getBoundingClientRect().bottom;
     const row = [...$('text').querySelectorAll('.verse')].find(r => r.getBoundingClientRect().bottom > top + 10);
     if (row) { state.verse = scrollY < 20 ? 1 : Number(row.dataset.v); save({ touch: false }); }
+    checkEnd();
   }, 300);
 }, { passive: true });
 
@@ -133,13 +162,19 @@ addEventListener('keydown', e => {
 
 $('where').onclick = openFinder;
 $('openSearch').onclick = openSearch;
+$('openPlanner').onclick = openPlanner;
 $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('mark').onclick = () => toggleMark(null);
+$('readMark').onclick = () => {
+  if (readOn(state, state, today())) return;
+  readChapter();
+};
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initSearch(go);
+initPlanner(go);
 initSettings(update);
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장

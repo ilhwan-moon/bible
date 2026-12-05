@@ -1,3 +1,5 @@
+import { mergeProgress } from './progress.js';
+
 // 로그인할 때 이 기기의 기록과 계정의 기록을 합칩니다.
 const union = (a, b, key) => [...new Map([...a, ...b].map(x => [key(x), x])).values()];
 
@@ -5,11 +7,11 @@ const union = (a, b, key) => [...new Map([...a, ...b].map(x => [key(x), x])).val
 export function reconcile(local, remote, uid) {
   const same = local.owner === uid;
   const other = Boolean(local.owner) && !same; // 다른 계정이 쓰던 기록은 넘기지 않습니다
-  if (!remote) return { ...local, ...(other ? { recent: [], marks: [] } : {}), owner: uid };
+  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], plans: [], done: {}, log: {} } : {}), owner: uid };
   if (same) return { ...(remote.updatedAt > local.updatedAt ? remote : local), owner: uid };
   if (other) return { ...remote, owner: uid };
   // 이 기기에서 처음 로그인: 설정은 계정 것을 따르고, 책갈피·최근 본 곳은 합칩니다
-  return { ...remote, owner: uid,
+  return { ...remote, owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, ...remote }, { plans: [], done: {}, log: {}, ...local }),
     marks: union(remote.marks || [], local.marks, m => `${m.book}.${m.chapter}.${m.verse || ''}`),
     recent: union(remote.recent || [], local.recent, r => `${r.book}.${r.chapter}`) };
 }

@@ -1,0 +1,128 @@
+// 읽기표 화면: 연도별 읽기표(2개까지)·오늘 읽을 곳 체크·빠진 날·통계·차트
+import { BOOKS } from './books.js';
+import { bookGrid, heatmap, lineChart } from './charts.js';
+import { $, el, options } from './dom.js';
+import { choices, isPlanId, itemsOn, planName, prepare, today } from './plans.js';
+import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, setDone, stats, summary, years } from './progress.js';
+import { bookName, refLabel, save, state, t } from './store.js';
+
+let go = () => {};
+let year = null;
+
+const fmt = d => new Date(d + 'T12:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric', weekday: 'short' });
+const short = i => state.lang === 'ko' ? BOOKS[i][4] : bookName(i).length > 5 ? bookName(i).slice(0, 4) : bookName(i);
+const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
+
+function toggle(plan, d, i, on) {
+  setDone(state, plan, d, i, on, today());
+  save();
+  render();
+}
+
+/** 읽을 곳 한 줄씩: 체크 버튼 + 그 장 열기 */
+function items(plan, d) {
+  const list = day(state, plan, d);
+  return el('ul', { class: 'items' }, list.map(it => el('li', {},
+    el('button', { type: 'button', class: 'check', 'aria-pressed': String(it.done), 'aria-label': `${refLabel(it)} ${t('readMark')}`, onclick: () => toggle(plan, d, it.i, !it.done) }, it.done ? '✓' : ''),
+    el('button', { type: 'button', class: 'chip', onclick: () => { $('planner').close(); go({ ...it, verse: null }); } }, refLabel(it)))));
+}
+
+function card(plan, now) {
+  const s = summary(state, plan, now);
+  const pct = s.total ? Math.round((s.done / s.total) * 100) : 0;
+  const todays = day(state, plan, now);
+  const extra = catchUp(s.behind);
+  return el('article', { class: 'plan-card' },
+    el('h3', {}, planName(plan.id, state.lang)),
+    el('p', { class: 'small' }, `${fmt(s.start)} – ${fmt(s.end)}`),
+    el('div', { class: 'meter', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': 100, 'aria-valuenow': pct }, el('i', { style: `width:${pct}%` })),
+    el('p', { class: 'small' }, fill(t('planProgress'), { done: s.done, total: s.total, pct })),
+    now >= s.start && now <= s.end ? [
+      el('h4', {}, t('today')),
+      todays.length ? [items(plan, now), todays.some(it => !it.done) && el('button', { type: 'button', class: 'primary', onclick: () => { todays.forEach(it => setDone(state, plan, now, it.i, true, now)); save(); render(); } }, t('todayDone'))]
+        : el('p', { class: 'small' }, t('noToday')),
+    ] : now < s.start ? el('p', { class: 'small' }, fill(t('planFrom'), { d: fmt(s.start) })) : null,
+    s.missed.length ? el('details', { class: 'missed' },
+      el('summary', {}, `${t('missed')} ${fill(t('days'), { n: s.missed.length })}`),
+      el('p', { class: 'small' }, fill(t('catchUp'), { n: s.behind, k: extra })),
+      s.missed.slice(-30).reverse().map(d => el('div', { class: 'missed-day' }, el('b', {}, fmt(d)), items(plan, d))))
+      : now > s.start ? el('p', { class: 'small' }, t('missedNone')) : null,
+    el('button', { type: 'button', class: 'link', onclick: () => {
+      if (!confirm(t('planRemoveAsk'))) return;
+      state.plans = state.plans.filter(p => planKey(p) !== planKey(plan));
+      delete state.done[planKey(plan)];
+      save(); render();
+    } }, t('planRemove')));
+}
+
+function renderAdd(now) {
+  const mine = plansIn(state, year);
+  const open = choices(state.church).filter(c => !mine.some(p => p.id === c.id));
+  $('planAddBox').hidden = mine.length >= MAX_PLANS || !open.length;
+  $('planMax').hidden = mine.length < MAX_PLANS;
+  options($('planPick'), open.map(c => [c.id, c.name[state.lang]]), open[0]?.id || '');
+  $('planStart').min = `${year}-01-01`;
+  $('planStart').max = `${year}-12-31`;
+  if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`;
+}
+
+function render() {
+  const now = today();
+  const list = years(state, now);
+  if (!list.includes(year)) year = now.slice(0, 4);
+  options($('planYear'), list.map(y => [y, y]), year);
+  const mine = plansIn(state, year);
+  $('planList').replaceChildren(...mine.map(p => card(p, now)));
+  $('planEmpty').hidden = mine.length > 0;
+  renderAdd(now);
+
+  const st = stats(state, year, now);
+  const first = mine[0] && summary(state, mine[0], now);
+  const tile = (label, value, sub) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), sub ? el('span', { class: 'small' }, sub) : null);
+  $('planStats').replaceChildren(
+    first ? tile(t('progress'), `${first.total ? Math.round((first.done / first.total) * 100) : 0}%`, planName(mine[0].id, state.lang)) : null,
+    tile(t('chaptersRead'), String(st.chapters), year),
+    tile(t('streak'), fill(t('days'), { n: st.streak }), fill(t('best'), { n: st.best })),
+    tile(t('thisWeek'), String(st.week), t('chapterUnit')),
+    tile(t('thisMonth'), String(st.month), t('chapterUnit')));
+  $('planLine').replaceChildren(...mine.map(p => {
+    const s = summary(state, p, now);
+    return s.total ? el('div', {}, mine.length > 1 ? el('p', { class: 'small' }, planName(p.id, state.lang)) : null, lineChart({ ...s, now }, { plan: t('chartPlan'), actual: t('chartActual') })) : null;
+  }).filter(Boolean));
+  $('planLineBox').hidden = !$('planLine').childElementCount;
+  $('planHeat').replaceChildren(heatmap(year, heat(state, year), now, t('heatCell')));
+  const scroller = $('planHeat').firstChild; // 이번 달이 보이게
+  requestAnimationFrame(() => { scroller.scrollLeft = now.startsWith(year) ? scroller.scrollWidth * ((+now.slice(5, 7) - 0.5) / 12) - scroller.clientWidth / 2 : 0; });
+  $('planBooks').replaceChildren(bookGrid(bookMap(state, year), BOOKS.map((_, i) => short(i)), i => { $('planner').close(); go({ book: i, chapter: 1 }); }));
+  $('planNote').textContent = t('planLocal');
+}
+
+export async function openPlanner() {
+  year ??= today().slice(0, 4);
+  $('planner').showModal();
+  render();
+  await prepare(state.plans); // 교회 일정표를 받은 뒤 다시 그림
+  if ($('planner').open) render();
+}
+
+/** 오늘 읽을 곳 (성경 찾기 맨 위에 보임): 지금 하는 읽기표 모두 */
+export async function todayItems() {
+  const now = today();
+  const active = state.plans.filter(p => now >= p.start);
+  await prepare(active);
+  const seen = new Set();
+  return active.flatMap(p => itemsOn(p, now)).filter(r => { const k = `${r.book}.${r.chapter}`; if (seen.has(k)) return false; seen.add(k); return true; });
+}
+
+export function initPlanner(onGo) {
+  go = onGo;
+  $('planYear').onchange = e => { year = e.target.value; render(); };
+  $('planAdd').onclick = async () => {
+    const id = $('planPick').value, start = $('planStart').value;
+    if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
+    state.plans.push({ id, year: +year, start });
+    save();
+    await prepare(state.plans);
+    render();
+  };
+}
