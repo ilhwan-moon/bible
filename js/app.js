@@ -1,135 +1,176 @@
-import { LANGS, T } from './i18n.js';
-import { BOOKS } from './books.js';
-import { CHURCHES } from './config.js';
 import { authReady, initAuth } from './auth.js';
+import { BOOKS } from './books.js';
+import { EXTERNAL, VERSIONS, loadBook } from './data.js';
+import { $, el } from './dom.js';
+import { initFinder, openFinder } from './finder.js';
+import { initSearch, openSearch } from './search.js';
+import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
+import { clean, onSave, refLabel, save, state, t } from './store.js';
+import { reconcile } from './sync.js';
 
-const $ = id => document.getElementById(id);
-const KEY = 'dailybible.v1';
+let auth = null, user = null, request = 0;
 
-function load() {
-  let s = {};
-  try { s = JSON.parse(localStorage.getItem(KEY)) || {}; } catch {}
-  const nav = (navigator.language || 'ko').slice(0, 2);
-  const st = { lang: LANGS[nav] ? nav : 'en', second: '', book: 42, chapter: 1, church: '', churchOther: '', font: 19, ...s };
-  if (!LANGS[st.lang]) st.lang = 'ko';
-  if (!BOOKS[st.book]) st.book = 42;
-  if (!(st.chapter >= 1 && st.chapter <= BOOKS[st.book][3])) st.chapter = 1;
-  if (!LANGS[st.second] || st.second === st.lang) st.second = '';
-  return st;
+const findMark = (book, chapter, verse) => state.marks.findIndex(m => m.book === book && m.chapter === chapter && (m.verse || null) === verse);
+function toggleMark(verse) {
+  const i = findMark(state.book, state.chapter, verse);
+  if (i >= 0) state.marks.splice(i, 1); else state.marks.unshift({ book: state.book, chapter: state.chapter, verse });
+  save();
+  paintMarks();
 }
-const state = load();
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} };
-const t = k => T[state.lang][k];
-const col = () => Object.keys(LANGS).indexOf(state.lang);
-let auth = null, user = null, installEvent = null, request = 0;
-
-function options(select, list, value) {
-  select.replaceChildren(...list.map(([v, label]) => new Option(label, v)));
-  select.value = String(value);
+function paintMarks() {
+  const on = findMark(state.book, state.chapter, null) >= 0;
+  $('mark').textContent = on ? '★ ' + t('bookmarkOn') : '☆ ' + t('bookmarkAdd');
+  $('mark').setAttribute('aria-pressed', String(on));
+  for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
 }
 
 function renderUI() {
-  document.documentElement.lang = LANGS[state.lang].html;
-  document.documentElement.style.setProperty('--size', state.font + 'px');
-  document.title = t('app');
-  document.querySelectorAll('[data-t]').forEach(el => { el.textContent = t(el.dataset.t); });
-  options($('book'), BOOKS.map((b, i) => [i, b[col()]]), state.book);
-  options($('chapter'), Array.from({ length: BOOKS[state.book][3] }, (_, i) => [i + 1, i + 1]), state.chapter);
-  options($('second'), [['', t('secondNone')], ...Object.entries(LANGS).filter(([k]) => k !== state.lang).map(([k, l]) => [k, l.label])], state.second);
-  options($('lang'), Object.entries(LANGS).map(([k, l]) => [k, l.label]), state.lang);
-  options($('church'), [['', t('churchNone')], ...CHURCHES.map(c => [c.id, c.name[state.lang] || c.name.ko]), ['other', t('churchOther')]], state.church);
-  $('churchOtherRow').hidden = state.church !== 'other';
-  $('churchOther').value = state.churchOther;
-  $('font').value = state.font;
+  document.documentElement.lang = state.lang;
+  applyLook();
+  applyBrand();
+  document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
+  document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); });
+  $('where').textContent = refLabel({ book: state.book, chapter: state.chapter }) + ' ▾';
   $('prev').disabled = state.book === 0 && state.chapter === 1;
   $('next').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
+  renderSettings();
+  paintMarks();
   renderAuth();
 }
 
-function renderAuth(failed) {
+function renderAuth(message) {
   $('login').textContent = !authReady ? t('loginPending') : user ? t('logout') : t('login');
   $('login').disabled = !auth;
-  $('who').textContent = failed ? t('loginFail') : user ? (user.displayName || user.email) : t('guest');
+  $('who').textContent = message ? t(message) : user ? (user.displayName || user.email) : t('guest');
 }
 
-async function chapter(lang) {
-  const r = await fetch(`https://api.getbible.net/v2/${LANGS[lang].bible}/${state.book + 1}/${state.chapter}.json`);
-  if (!r.ok) throw new Error('HTTP ' + r.status);
-  return (await r.json()).verses;
+function reveal(verse) {
+  const row = verse && $('text').querySelector(`[data-v="${verse}"]`);
+  if (!row) { scrollTo(0, 0); return; }
+  row.scrollIntoView({ block: 'center' });
+  row.classList.add('flash');
+  setTimeout(() => row.classList.remove('flash'), 2200);
 }
 
-function line(text, lang, cls) {
-  const p = document.createElement('p');
-  p.textContent = String(text).trim();
-  p.lang = LANGS[lang].html;
-  if (cls) p.className = cls;
-  return p;
-}
-
-async function renderText() {
+async function renderText(target) {
   const mine = ++request;
-  const { lang, second } = state;
+  const { book, chapter, versions } = state;
   $('text').replaceChildren();
   $('status').textContent = t('loading');
   $('source').textContent = '';
-  try {
-    const [main, other] = await Promise.all([chapter(lang), second ? chapter(second) : []]);
-    if (mine !== request) return; // 그 사이 다른 장을 골랐으면 버립니다
-    const by = new Map(other.map(v => [Number(v.verse), v.text]));
-    $('text').replaceChildren(...main.map(v => {
-      const row = document.createElement('div');
-      row.className = 'verse';
-      const n = document.createElement('b');
-      n.textContent = v.verse;
-      row.append(n, line(v.text, lang));
-      if (by.has(Number(v.verse))) row.append(line(by.get(Number(v.verse)), second, 'second'));
-      return row;
-    }));
-    $('status').textContent = '';
-    $('source').textContent = `${t('source')}: ${[lang, second].filter(Boolean).map(l => LANGS[l].bibleName).join(' · ')} (getBible)`;
-  } catch {
-    if (mine === request) $('status').textContent = t('error');
+  $('external').replaceChildren();
+  const loaded = await Promise.all(versions.map(v => loadBook(v, book).then(b => b[chapter - 1], () => null)));
+  if (mine !== request) return; // 그 사이 다른 장을 골랐으면 버립니다
+  $('status').textContent = loaded.includes(null) ? t('error') : '';
+  const shown = versions.flatMap((v, i) => loaded[i] ? [{ v, verses: loaded[i] }] : []);
+  if (!shown.length) return;
+  $('text').style.setProperty('--cols', shown.length);
+  const count = Math.max(...shown.map(s => s.verses.length));
+  const rows = shown.length > 1 ? [el('div', { class: 'heads' }, el('span', {}), shown.map(s => el('span', { class: 'small' }, VERSIONS[s.v].short)))] : [];
+  for (let n = 1; n <= count; n++) {
+    if (!shown.some(s => s.verses[n - 1])) continue;
+    rows.push(el('div', { class: 'verse', 'data-v': n },
+      el('button', { type: 'button', class: 'num', title: t('bookmark'), onclick: () => toggleMark(n) }, String(n)),
+      shown.map((s, i) => el('p', { lang: VERSIONS[s.v].lang, class: i ? 'parallel' : '', 'data-version': VERSIONS[s.v].short }, s.verses[n - 1] || '—'))));
   }
+  $('text').replaceChildren(...rows);
+  $('source').textContent = `${t('source')}: ${shown.map(s => `「${VERSIONS[s.v].name}」`).join(' ')} · ${t('verseMark')}`;
+  const passage = encodeURIComponent(`${BOOKS[book][1]} ${chapter}`);
+  $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
+  paintMarks();
+  reveal(target);
 }
 
-function update(patch, reload = true) {
-  Object.assign(state, patch);
-  if (state.second === state.lang) state.second = '';
+function go({ book, chapter, verse = null }) {
+  Object.assign(state, { book, chapter: chapter || 1, verse: verse || 1 });
+  state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 6);
   save();
   renderUI();
-  if (reload) { renderText(); scrollTo(0, 0); }
+  renderText(verse);
 }
 
 function step(d) {
-  let { book, chapter: c } = state;
-  c += d;
-  if (c < 1) { if (!book) return; book--; c = BOOKS[book][3]; }
-  if (c > BOOKS[book][3]) { if (book === BOOKS.length - 1) return; book++; c = 1; }
-  update({ book, chapter: c });
+  let { book, chapter } = state;
+  chapter += d;
+  if (chapter < 1) { if (!book) return; book--; chapter = BOOKS[book][3]; }
+  if (chapter > BOOKS[book][3]) { if (book === BOOKS.length - 1) return; book++; chapter = 1; }
+  go({ book, chapter });
 }
 
-$('book').onchange = e => update({ book: Number(e.target.value), chapter: 1 });
-$('chapter').onchange = e => update({ chapter: Number(e.target.value) });
-$('second').onchange = e => update({ second: e.target.value });
-$('lang').onchange = e => update({ lang: e.target.value });
-$('church').onchange = e => update({ church: e.target.value }, false);
-$('churchOther').oninput = e => { state.churchOther = e.target.value; save(); };
-$('font').oninput = e => { state.font = Number(e.target.value); save(); document.documentElement.style.setProperty('--size', state.font + 'px'); };
+function update(patch, reload) {
+  Object.assign(state, patch);
+  save();
+  renderUI();
+  if (reload) renderText(state.verse > 1 ? state.verse : null);
+}
+
+// 읽던 절 기억 (이어 읽기)
+let scrollTimer = 0;
+addEventListener('scroll', () => {
+  clearTimeout(scrollTimer);
+  scrollTimer = setTimeout(() => {
+    if (document.querySelector('dialog[open]')) return;
+    const top = document.querySelector('header').getBoundingClientRect().bottom;
+    const row = [...$('text').querySelectorAll('.verse')].find(r => r.getBoundingClientRect().bottom > top + 10);
+    if (row) { state.verse = scrollY < 20 ? 1 : Number(row.dataset.v); save({ touch: false }); }
+  }, 300);
+}, { passive: true });
+
+// 좌우 스와이프, ←/→ 로 장 이동
+let swipe = null;
+$('reader').addEventListener('touchstart', e => { swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null; }, { passive: true });
+$('reader').addEventListener('touchend', e => {
+  if (!swipe || String(getSelection())) return;
+  const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y;
+  if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - swipe.at < 700) step(dx < 0 ? 1 : -1);
+  swipe = null;
+}, { passive: true });
+addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'ArrowLeft') step(-1);
+  if (e.key === 'ArrowRight') step(1);
+});
+
+$('where').onclick = openFinder;
+$('openSearch').onclick = openSearch;
+$('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('openSettings').onclick = () => $('settings').showModal();
-$('login').onclick = () => (user ? auth.logout() : auth.login()).catch(() => renderAuth(true));
+$('mark').onclick = () => toggleMark(null);
+for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+initFinder(go);
+initSearch(go);
+initSettings(update);
 
-addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
-$('install').onclick = async () => {
-  if (installEvent) { installEvent.prompt(); installEvent = null; return; }
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-  $('installHelp').textContent = t(standalone ? 'installed' : ios ? 'installIos' : 'installOther');
-  $('installHelp').hidden = false;
-};
+// 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
+let synced = false, pushTimer = 0;
+const push = () => auth.push(user.uid, { ...state }).catch(() => renderAuth('syncFail'));
+onSave(() => {
+  if (!synced) return;
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(push, 2000);
+});
+async function signedIn(u) {
+  user = u; synced = false; clearTimeout(pushTimer); renderAuth();
+  if (!u) return;
+  try {
+    const remote = await auth.pull(u.uid);
+    if (user !== u) return;
+    Object.assign(state, clean(reconcile(state, remote, u.uid)));
+    save({ touch: false });
+    renderUI(); renderText();
+    await push();
+    synced = true;
+  } catch { renderAuth('syncFail'); }
+}
 
 renderUI();
-renderText();
-initAuth(u => { user = u; renderAuth(); }).then(a => { auth = a; renderAuth(); }).catch(() => renderAuth(true));
+renderText(state.verse > 1 ? state.verse : null);
+initAuth(signedIn).then(a => {
+  if (!a) return;
+  auth = a;
+  a.listen();
+  renderAuth();
+  $('login').onclick = () => (user ? auth.logout() : auth.login()).catch(() => renderAuth('loginFail'));
+}).catch(() => renderAuth('loginFail'));
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -1,15 +1,34 @@
-// 네트워크 우선, 끊기면 저장해 둔 화면과 읽었던 장을 보여 줍니다.
-const CACHE = 'dailybible-v1';
-const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'js/app.js', 'js/auth.js', 'js/books.js', 'js/config.js', 'js/i18n.js', 'icons/icon-192.png'];
+// 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
+const CACHE = 'dailybible-v3';
+const DATA = 'bible-data-v1';
+const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
+  ...['app', 'auth', 'books', 'brand', 'config', 'data', 'dom', 'finder', 'i18n', 'match', 'ref', 'search', 'settings', 'store', 'sync'].map(n => `js/${n}.js`),
+  'icons/icon-180.png', 'icons/icon-192.png'];
 
-self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())));
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('install', e => e.waitUntil((async () => {
+  await (await caches.open(CACHE)).addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
+  await (await caches.open(DATA)).add('data/krv/43.json'); // 첫 화면(요한복음)·설정 미리보기
+  await self.skipWaiting();
+})()));
+
+self.addEventListener('activate', e => e.waitUntil((async () => {
+  // 같은 주소의 다른 앱 저장본은 건드리지 않습니다
+  for (const k of await caches.keys()) if (k.startsWith('dailybible-') && k !== CACHE) await caches.delete(k);
+  await self.clients.claim();
+})()));
+
+const keep = (e, res) => {
+  if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
+  return res;
+};
+
 self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET') return;
   const url = new URL(e.request.url);
-  const ours = url.origin === location.origin && url.pathname.startsWith(new URL('./', location).pathname);
-  if (e.request.method !== 'GET' || !(ours || url.origin === 'https://api.getbible.net')) return;
-  e.respondWith(fetch(e.request).then(res => {
-    if (res.ok) { const copy = res.clone(); e.waitUntil(caches.open(CACHE).then(c => c.put(e.request, copy))); }
-    return res;
-  }).catch(async () => (await caches.match(e.request)) || Response.error()));
+  const base = new URL('./', location).pathname;
+  const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com';
+  const ours = url.origin === location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(base + 'data/');
+  const plan = url.pathname.endsWith('/jungang-bulletin/data/reading-plan.json');
+  if (font) e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => keep(e, res))));
+  else if (ours || plan) e.respondWith(fetch(e.request).then(res => keep(e, res)).catch(async () => (await caches.match(e.request)) || Response.error()));
 });

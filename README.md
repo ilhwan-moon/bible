@@ -1,14 +1,35 @@
 # bible
 
-매일 성경 앱 — https://ilhwan-moon.github.io/bible/
+매일 성경(임시 이름) — https://ilhwan-moon.github.io/bible/ · 설계: [docs/SPEC.md](docs/SPEC.md)
 
 ## 1단계
-- 성경 읽기 (한국어 개역한글 · English WEB · 中文 和合本, 두 언어 함께 보기). 본문은 getBible 에서 받습니다.
-- 교회 선택 (이 기기에 저장), 홈 화면 바로가기
-- 구글 로그인: `js/config.js` 에 Firebase 웹 설정을 넣으면 켜집니다.
+- 성경 읽기: 개역한글 · KJV · WEB · Reina-Valera 1909, 최대 3개 나란히. NKJV·RVR1960 은 Bible Gateway 링크
+- 화면 언어 한국어 · English · Español
+- 성경 찾기(한 줄 입력, 책→장→절), 이어 읽기·오늘 읽을 곳·최근·책갈피, 스와이프/←→
+- 성경 검색: 범위·번역 선택, 책별 개수, 여러 낱말 AND, "따옴표" 정확히, 한국어는 띄어쓰기 무시
+- 테마·대표 색·글꼴·글자 크기·줄 간격, 홈 화면 바로가기, 오프라인
+- 교회: LA 중앙교회 / 교회 없음
+- 구글 로그인·설정 저장: Firebase 설정을 넣으면 켜짐
+
+검색의 "내 노트·형광펜·사전"은 그 기능이 생기는 3단계에서 더합니다.
+
+## 개발
+- 앱 이름·로고·색·테마·글꼴: `js/brand.js` 수정 후 `node scripts/build.mjs`
+- 시험: `node --test tests/app.test.mjs`
+- 로컬 실행: `python3 -m http.server 8000`
+- 화면 파일을 바꾸면 `sw.js` 의 `CACHE` 번호를 올립니다
+
+## 본문 출처 (`scripts/convert_bible.py`)
+| 번역 | 출처 |
+| --- | --- |
+| 개역한글(1961), 저작재산권 소멸 | ilhwan-moon/jungang-bulletin `bible/krv` (원자료 bluesaurel/Korean-Bible-1961-KRV). 본문 수정 없음 |
+| KJV, Reina-Valera 1909 (퍼블릭 도메인) | scrollmapper/bible_databases. KJV 는 낱말 안 줄표(–)만 하이픈으로 |
+| World English Bible (퍼블릭 도메인, 이름은 eBible.org 상표) | https://ebible.org/Scriptures/engwebp_vpl.zip |
+
+Reina-Valera 1909 는 일부 장(민 12–13, 욥 38–41, 욘 1–2 등)의 절 나눔이 다른 번역과 달라 나란히 볼 때 어긋날 수 있습니다.
 
 ## Firebase 연결
 1. Firebase 콘솔에서 프로젝트 만들고 웹 앱 등록
-2. Authentication → 로그인 방법 → Google 사용 설정
-3. Authentication → 설정 → 승인된 도메인에 `ilhwan-moon.github.io` 추가
+2. Authentication → 로그인 방법 → Google 사용 설정, 설정 → 승인된 도메인에 `ilhwan-moon.github.io` 추가
+3. Firestore 데이터베이스 만들기(지역은 나중에 못 바꿈), 규칙에 `firestore.rules` 내용 게시. `storage.rules` 는 4단계(Storage)에서
 4. 웹 설정값을 `js/config.js` 의 `FIREBASE_CONFIG` 에 붙여 넣기

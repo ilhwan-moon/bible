@@ -3,51 +3,122 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<!-- brand:start (scripts/build.mjs 가 js/brand.js 로 만듭니다) -->
 <title>매일 성경</title>
-<meta name="theme-color" content="#2f4a3a">
+<meta name="description" content="한국어 · English · Español 성경 읽기">
+<meta property="og:type" content="website">
+<meta property="og:title" content="매일 성경">
+<meta property="og:description" content="한국어 · English · Español 성경 읽기">
+<meta property="og:url" content="https://ilhwan-moon.github.io/bible/">
+<meta property="og:image" content="https://ilhwan-moon.github.io/bible/icons/icon-512.png">
+<meta name="theme-color" content="#005599">
+<meta name="apple-mobile-web-app-title" content="매일 성경">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
 <link rel="apple-touch-icon" href="icons/icon-180.png">
+<!-- brand:end -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="매일 성경">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header>
-  <h1 data-t="app">매일 성경</h1>
-  <button id="openSettings" type="button" data-t="settings">설정</button>
+  <div class="bar-top">
+    <span id="appName" class="app-name"></span>
+    <button id="openSearch" type="button" data-t="search">검색</button>
+    <button id="openSettings" type="button" data-t="settings">설정</button>
+  </div>
+  <button id="where" type="button" class="where" aria-haspopup="dialog"></button>
 </header>
 
-<main>
-  <nav class="picker">
-    <select id="book"></select>
-    <select id="chapter"></select>
-    <select id="second"></select>
-  </nav>
+<main id="reader">
   <p id="status" role="status"></p>
   <article id="text"></article>
+  <button id="mark" type="button" class="chip"></button>
   <div class="pager">
     <button id="prev" type="button" data-t="prev">이전 장</button>
     <button id="next" type="button" data-t="next">다음 장</button>
   </div>
+  <div id="external" class="chips"></div>
   <p id="source" class="small"></p>
 </main>
 
+<dialog id="finder" class="sheet">
+  <div class="dialog-head">
+    <h2 data-t="find">성경 찾기</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <form id="findForm"><input id="findInput" type="search" autocomplete="off" enterkeyhint="go" data-label="find"></form>
+  <div id="suggest" class="chips"></div>
+  <div id="quick"></div>
+  <nav id="crumbs" class="crumbs"></nav>
+  <div id="panes" data-step="book">
+    <section class="pane pane-book">
+      <div id="tabs" class="tabs"></div>
+      <div id="bookGrid" class="grid books"></div>
+      <div id="legend" class="legend small"></div>
+    </section>
+    <section class="pane pane-chapter">
+      <h3 class="small" data-t="chapter">장</h3>
+      <div id="chapterGrid" class="grid numbers"></div>
+    </section>
+    <section class="pane pane-verse">
+      <h3 class="small" data-t="verse">절</h3>
+      <button id="fromStart" type="button" class="primary" data-t="fromStart">장 처음부터</button>
+      <div id="verseGrid" class="grid numbers"></div>
+    </section>
+  </div>
+</dialog>
+
+<dialog id="searcher" class="full">
+  <div class="dialog-head">
+    <h2 data-t="search">검색</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <form id="searchForm">
+    <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search">
+    <div class="row">
+      <select id="searchScope" data-label="scope"></select>
+      <select id="searchVersion" data-label="version"></select>
+      <button class="primary" data-t="run">찾기</button>
+    </div>
+  </form>
+  <div id="searchGo" class="chips"></div>
+  <p id="searchStatus" class="small" role="status"></p>
+  <div id="bars"></div>
+  <div id="hits"></div>
+</dialog>
+
 <dialog id="settings">
-  <h2 data-t="settings">설정</h2>
+  <div class="dialog-head">
+    <h2 data-t="settings">설정</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
   <label><span data-t="church">교회</span><select id="church"></select></label>
-  <label id="churchOtherRow" hidden><span data-t="churchName">교회 이름</span><input id="churchOther" maxlength="60"></label>
-  <label><span data-t="fontSize">글자 크기</span><input id="font" type="range" min="16" max="30" step="1"></label>
+  <fieldset>
+    <legend data-t="versions">번역</legend>
+    <label><span data-t="version1">본문</span><select id="v1"></select></label>
+    <label><span data-t="version2">함께 보기 1</span><select id="v2"></select></label>
+    <label><span data-t="version3">함께 보기 2</span><select id="v3"></select></label>
+  </fieldset>
+  <label><span data-t="theme">테마</span><select id="theme"></select></label>
+  <label><span data-t="accent">대표 색</span><select id="accent"></select></label>
+  <label><span data-t="fontKo">한글 글꼴</span><select id="fontKo"></select></label>
+  <label><span data-t="fontLatin">영어·스페인어 글꼴</span><select id="fontLatin"></select></label>
+  <label><span data-t="size">글자 크기</span><select id="size"></select></label>
+  <label><span data-t="leading">줄 간격</span><select id="leading"></select></label>
   <section>
     <p id="who" class="small"></p>
     <button id="login" type="button"></button>
   </section>
   <section>
+    <button id="offline" type="button" data-t="offlineBtn">고른 번역 모두 저장</button>
+    <p id="offlineStatus" class="small" role="status"></p>
     <button id="install" type="button" data-t="install">홈 화면에 추가</button>
     <p id="installHelp" class="small" hidden></p>
   </section>
-  <form method="dialog"><button class="primary" data-t="close">닫기</button></form>
 </dialog>
 
 <script type="module" src="js/app.js"></script>

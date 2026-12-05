@@ -1,0 +1,57 @@
+import { ACCENTS, FONTS, LEADINGS, SIZES, THEMES } from './brand.js';
+import { BOOKS, LANG_COL } from './books.js';
+import { CHURCHES } from './config.js';
+import { DEFAULT_VERSION, VERSIONS } from './data.js';
+import { T } from './i18n.js';
+
+const KEY = 'dailybible.v2';
+const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
+
+/** 저장된 값이나 계정에서 받은 값을 안전한 상태로 바꿉니다. */
+export function clean(s) {
+  const nav = (navigator.language || 'ko').slice(0, 2);
+  const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: '', theme: 'system', accent: 'blue',
+    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], updatedAt: 0, ...s };
+  if (!T[st.lang]) st.lang = 'ko';
+  const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
+  if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
+  st.versions = [...new Set(Array.isArray(st.versions) ? st.versions.filter(v => VERSIONS[v]) : [])].slice(0, 3);
+  if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
+  if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
+  if (!THEMES.some(x => x.id === st.theme)) st.theme = 'system';
+  if (!ACCENTS.some(x => x.id === st.accent)) st.accent = 'blue';
+  if (!FONTS.ko.some(x => x.id === st.fontKo)) st.fontKo = FONTS.ko[0].id;
+  if (!FONTS.latin.some(x => x.id === st.fontLatin)) st.fontLatin = FONTS.latin[0].id;
+  if (!SIZES[st.size]) st.size = 1;
+  if (!LEADINGS[st.leading]) st.leading = 1;
+  st.recent = (Array.isArray(st.recent) ? st.recent : []).filter(valid).slice(0, 6);
+  st.marks = (Array.isArray(st.marks) ? st.marks : []).filter(valid).slice(0, 500);
+  return st;
+}
+
+function initial() {
+  const saved = read(KEY);
+  if (saved) return saved;
+  const old = read('dailybible.v1'); // 첫 버전에서 읽던 곳 이어받기
+  return old ? { lang: old.lang, book: old.book, chapter: old.chapter } : {};
+}
+
+export const state = clean(initial());
+const listeners = [];
+export const onSave = fn => listeners.push(fn);
+export function save({ touch = true } = {}) {
+  if (touch) state.updatedAt = Date.now();
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  if (touch) listeners.forEach(fn => fn(state));
+}
+
+export const t = k => T[state.lang][k];
+export const bookName = (i, lang = state.lang) => BOOKS[i][LANG_COL[lang]];
+export function refLabel({ book, chapter, verse }, lang = state.lang) {
+  let s = bookName(book, lang);
+  if (chapter) {
+    if (lang === 'ko') s += ` ${chapter}${book === 18 ? '편' : '장'}${verse ? ` ${verse}절` : ''}`;
+    else s += ` ${chapter}${verse ? ':' + verse : ''}`;
+  }
+  return s;
+}
