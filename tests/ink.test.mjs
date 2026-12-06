@@ -66,3 +66,23 @@ test('오늘의 말씀 목록이 모두 성경 책을 가리킴', async () => {
   assert.ok(list.length > 90);
   for (const c of list) assert.ok(codes.includes(c), c);
 });
+
+test('다른 기기와 합치기: 읽기표는 남고, 뺀 읽기표는 되살아나지 않음', async () => {
+  const { mergeRemote } = await import('../js/sync.js');
+  const { cleanProgress } = await import('../js/progress.js');
+  const { isPlanId, isDate } = await import('../js/plans.js');
+  const plan = { id: 'canon', year: 2026, start: '2026-12-06', added: 100 };
+  // 오래된 기기(읽기표 없음)가 올리기 전에 합치면 읽기표가 남음
+  const stale = { updatedAt: 50, plans: [], log: { '2026-12-06': ['44.1'] }, done: {}, history: {}, lang: 'ko' };
+  const remote = { updatedAt: 100, plans: [plan], log: {}, done: {}, history: {}, lang: 'en' };
+  const m = mergeRemote(stale, remote);
+  assert.deepEqual(m.plans.map(p => p.id), ['canon']);
+  assert.deepEqual(m.log['2026-12-06'], ['44.1']);
+  assert.equal(m.lang, 'ko');
+  // 한 기기에서 뺐으면 다른 기기 것과 합쳐도 빠진 채
+  const removed = { ...stale, plans: [], planGone: { '2026:canon': 200 } };
+  assert.deepEqual(mergeRemote(removed, remote).plans, []);
+  // 뺀 뒤 다시 고르면 다시 생김
+  assert.equal(mergeRemote({ ...removed, plans: [{ ...plan, added: 300 }] }, remote).plans.length, 1);
+  assert.deepEqual(cleanProgress({ plans: [plan], planGone: { '2026:canon': 200 } }, isPlanId, isDate).plans, []);
+});

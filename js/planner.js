@@ -57,6 +57,7 @@ function card(plan, now) {
     el('button', { type: 'button', class: 'link', onclick: () => {
       if (!confirm(t('planRemoveAsk'))) return;
       state.plans = state.plans.filter(p => planKey(p) !== planKey(plan));
+      state.planGone = { ...state.planGone, [planKey(plan)]: Date.now() };
       delete state.done[planKey(plan)];
       save(); render();
     } }, t('planRemove')));
@@ -186,7 +187,7 @@ export function initPlanner(onGo) {
   $('planAdd').onclick = async () => {
     const id = $('planPick').value, start = $('planStart').value;
     if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
-    state.plans.push({ id, year: +year, start });
+    state.plans.push({ id, year: +year, start, added: Date.now() });
     save();
     await prepare(state.plans);
     render();

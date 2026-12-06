@@ -5,12 +5,26 @@ import { mergeInk } from './ink-model.js';
 // 로그인할 때 이 기기의 기록과 계정의 기록을 합칩니다.
 const union = (a, b, key) => [...new Map([...a, ...b].map(x => [key(x), x])).values()];
 
+/** 같은 계정을 다른 기기에서 고친 뒤: 설정·읽던 곳은 이 기기 것, 기록은 둘을 합칩니다 */
+export function mergeRemote(local, remote) {
+  return { ...local, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
+    hl: mergeMarks(remote.hl || {}, local.hl || {}),
+    words: mergeWords(local.words || [], remote.words || []),
+    myVerses: mergeMyVerses(local.myVerses || [], remote.myVerses || []),
+    ...mergeInk(local, remote),
+    // 책갈피는 지운 것이 되살아나지 않게 이 기기(나중에 고친 쪽) 것 그대로
+    updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0) };
+}
+
 /** local: 이 기기 상태, remote: 계정에 저장된 상태(없으면 null) → 이 기기에서 쓸 상태 */
 export function reconcile(local, remote, uid) {
   const same = local.owner === uid;
   const other = Boolean(local.owner) && !same; // 다른 계정이 쓰던 기록은 넘기지 않습니다
-  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, plans: [], done: {}, log: {}, history: {} } : {}), owner: uid };
-  if (same) return { ...(remote.updatedAt > local.updatedAt ? remote : local), owner: uid };
+  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, plans: [], planGone: {}, done: {}, log: {}, history: {} } : {}), owner: uid };
+  if (same) { // 설정·읽던 곳은 나중에 고친 쪽, 기록은 둘을 합침
+    const newer = remote.updatedAt > local.updatedAt;
+    return { ...mergeRemote(newer ? remote : local, newer ? local : remote), owner: uid };
+  }
   if (other) return { ...remote, owner: uid };
   // 이 기기에서 처음 로그인: 설정은 계정 것을 따르고, 책갈피·최근 본 곳은 합칩니다
   return { ...remote, owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),

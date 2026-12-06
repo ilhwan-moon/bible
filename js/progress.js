@@ -160,7 +160,10 @@ export function review(state, year, now) {
 /** 저장된 값 정리 (잘못된 값은 버림) */
 export function cleanProgress(s, isPlanId, isDate) {
   const plans = (Array.isArray(s.plans) ? s.plans : []).filter(p => p && isPlanId(String(p.id)) && isDate(p.start) && String(p.year) === p.start.slice(0, 4))
-    .map(p => ({ id: String(p.id), year: Number(p.year), start: p.start }));
+    .map(p => ({ id: String(p.id), year: Number(p.year), start: p.start, ...(Number.isFinite(p.added) ? { added: p.added } : {}) }));
+  // 뺀 읽기표 { 'year:id': 뺀 때(ms) } — 다른 기기와 합칠 때 되살아나지 않게
+  const planGone = {};
+  for (const [k, w] of Object.entries(s.planGone && typeof s.planGone === 'object' ? s.planGone : {})) if (/^\d{4}:/.test(k) && Number.isFinite(w)) planGone[k] = w;
   const byYear = {};
   const kept = plans.filter(p => { const k = planKey(p); if (byYear[k]) return false; byYear[k] = 1; byYear[p.year] = (byYear[p.year] || 0) + 1; return byYear[p.year] <= MAX_PLANS; });
   const done = {};
@@ -189,7 +192,7 @@ export function cleanProgress(s, isPlanId, isDate) {
       if (Object.keys(map).length) (history[y] ||= {})[kind] = trim(map);
     }
   }
-  return { plans: kept, done, log, history };
+  return { plans: kept.filter(p => !(planGone[planKey(p)] >= (p.added || 0))), planGone, done, log, history };
 }
 
 /** 두 기기의 기록 합치기 (읽은 장·체크는 모두 남김) */
@@ -198,12 +201,17 @@ export function mergeProgress(a, b) {
   for (const [d, list] of Object.entries(b.log || {})) log[d] = [...new Set([...(log[d] || []), ...list])];
   const done = structuredClone(a.done || {});
   for (const [key, all] of Object.entries(b.done || {})) for (const [d, marks] of Object.entries(all)) Object.assign(((done[key] ||= {})[d] ||= {}), marks);
+  const planGone = { ...(a.planGone || {}) };
+  for (const [k, w] of Object.entries(b.planGone || {})) planGone[k] = Math.max(planGone[k] || 0, w);
   const plans = [...(a.plans || [])];
-  for (const p of b.plans || []) if (!plans.some(q => planKey(q) === planKey(p))) plans.push(p);
+  for (const p of b.plans || []) {
+    const i = plans.findIndex(q => planKey(q) === planKey(p));
+    if (i < 0) plans.push(p); else if ((p.added || 0) > (plans[i].added || 0)) plans[i] = p;
+  }
   const history = structuredClone(a.history || {});
   for (const [y, h] of Object.entries(b.history || {})) for (const [kind, map] of Object.entries(h)) {
     const into = ((history[y] ||= {})[kind] ||= {});
     for (const [k, c] of Object.entries(map)) into[k] = Math.max(into[k] || 0, c);
   }
-  return { plans, done, log, history };
+  return { plans: plans.filter(p => !(planGone[planKey(p)] >= (p.added || 0))), planGone, done, log, history };
 }

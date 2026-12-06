@@ -3,13 +3,13 @@ import { BOOKS } from './books.js';
 import { EXTERNAL, VERSIONS, loadBook } from './data.js';
 import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
-import { initPlanner, openPlanner, setChurchCounter } from './planner.js';
+import { initPlanner, openPlanner, renderPlanner, setChurchCounter } from './planner.js';
 import { prepare, today } from './plans.js';
 import { markRead, readOn, remember } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { clean, onSave, refLabel, save, state, t } from './store.js';
-import { reconcile } from './sync.js';
+import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
 import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
@@ -304,8 +304,33 @@ initInk(go, paintStudy);
 initSettings(update);
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
-let synced = false, pushTimer = 0;
-const push = () => auth.push(user.uid, { ...state }).catch(() => renderAuth('syncFail'));
+// 다른 기기에서 그 사이 고쳤으면(계정 쪽 updatedAt 이 마지막으로 본 것보다 새것) 먼저 합친 뒤 올립니다.
+// (열어 둔 채 오래된 기기가 새 기록을 덮어써 읽기표 등이 사라지던 문제)
+let synced = false, pushTimer = 0, seenAt = 0;
+async function pullMerge() {
+  const remote = await auth.pull(user.uid);
+  if (!remote || !(remote.updatedAt > seenAt)) return false;
+  Object.assign(state, clean(mergeRemote(state, remote)));
+  seenAt = remote.updatedAt;
+  save({ touch: false });
+  renderUI();
+  if (isView('progress')) renderPlanner();
+  return true;
+}
+const push = async () => {
+  const u = user;
+  try {
+    await pullMerge();
+    if (user !== u) return;
+    await auth.push(u.uid, { ...state });
+    seenAt = Math.max(seenAt, state.updatedAt);
+  } catch { renderAuth('syncFail'); }
+};
+// 앱으로 돌아왔을 때 다른 기기의 기록을 받아 합칩니다
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && synced && user && auth) pullMerge().catch(() => {});
+  if (document.visibilityState === 'hidden' && synced && pushTimer) { clearTimeout(pushTimer); pushTimer = 0; push(); }
+});
 onSave(() => {
   if (!synced) return;
   clearTimeout(pushTimer);
@@ -318,6 +343,7 @@ async function signedIn(u) {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
     Object.assign(state, clean(reconcile(state, remote, u.uid)));
+    seenAt = remote?.updatedAt || 0;
     save({ touch: false });
     renderUI(); renderText();
     await push();
