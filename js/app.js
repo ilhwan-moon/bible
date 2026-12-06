@@ -252,9 +252,13 @@ addEventListener('scroll', () => {
 
 // 좌우 스와이프, ←/→ 로 장 이동
 let swipe = null;
-$('reader').addEventListener('touchstart', e => { swipe = e.touches.length === 1 ? { x: e.touches[0].clientX, y: e.touches[0].clientY, at: Date.now() } : null; }, { passive: true });
+// 필기 중에는(펜·형광펜·지우개 끌기, 애플 펜슬) 장 넘김으로 보지 않습니다
+$('reader').addEventListener('touchstart', e => {
+  const tc = e.touches[0];
+  swipe = e.touches.length === 1 && !inkOn() && tc.touchType !== 'stylus' && !e.target.closest('#inkArea, .ink-bar, .selbar') ? { x: tc.clientX, y: tc.clientY, at: Date.now() } : null;
+}, { passive: true });
 $('reader').addEventListener('touchend', e => {
-  if (!swipe || String(getSelection())) return;
+  if (!swipe || inkOn() || String(getSelection())) { swipe = null; return; }
   const dx = e.changedTouches[0].clientX - swipe.x, dy = e.changedTouches[0].clientY - swipe.y;
   if (Math.abs(dx) > 70 && Math.abs(dx) > 2 * Math.abs(dy) && Date.now() - swipe.at < 700) step(dx < 0 ? 1 : -1);
   swipe = null;

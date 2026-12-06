@@ -21,7 +21,7 @@ const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAl
 
 const I = {
   on: ls('dailybible.inkOn') === '1', nb: ls('dailybible.inkNb') || '', tool: 'pen',
-  colorI: { pen: 0, hl: 0, text: 0 }, sizeI: { pen: 1, hl: 1, text: 1, icon: 1 }, icon: '⭐',
+  colorI: { pen: 0, hl: 0, text: 0, ul: 2 }, sizeI: { pen: 1, hl: 1, text: 1, icon: 1, ul: 1 }, icon: '⭐',
   finger: ls('dailybible.inkFinger') === '1', snap: ls('dailybible.inkSnap') !== '0', onlyDate: '',
   ctx: null, doc: null, undo: [], redo: [], dirty: false, saving: false, again: false, timer: 0,
   tops: [], scale: 1, cur: null, erased: null, erasedMarks: null, tbox: null, status: '',
@@ -38,7 +38,8 @@ function current() {
   if (!b) { b = books().slice(-1)[0] || null; if (b) { I.nb = b.id; ls('dailybible.inkNb', b.id); } }
   return b;
 }
-const colorNow = () => (I.tool === 'hl' ? HL_INK[I.colorI.hl][0] : PEN_COLORS[I.colorI[I.tool === 'text' ? 'text' : 'pen']]);
+const colorNow = () => (I.tool === 'hl' ? HL_INK[I.colorI.hl][0] : PEN_COLORS[I.colorI[I.tool === 'text' || I.tool === 'ul' ? I.tool : 'pen']]);
+const sizeKey = () => (I.tool === 'ul' ? 'pen' : I.tool); // 밑줄 굵기는 펜과 같은 세 가지
 
 // ── 화면
 /** 필기 모드 켜기/끄기 (app.js 의 renderText 가 본문 대신 이것을 부릅니다) */
@@ -71,18 +72,18 @@ function renderBar() {
   if (!bar || !b) return;
   const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); I.tool = k; renderBar(); } }, ico, el('small', {}, label));
   let opts = [];
-  if (I.tool === 'pen' || I.tool === 'text') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; renderBar(); } }));
+  if (I.tool === 'pen' || I.tool === 'text' || I.tool === 'ul') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; renderBar(); } }));
   else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; renderBar(); } })),
     el('button', { type: 'button', class: `ink-snap${I.snap ? ' on' : ''}`, title: t('inkSnapHelp'), onclick: () => { I.snap = !I.snap; ls('dailybible.inkSnap', I.snap ? '1' : '0'); renderBar(); } }, icon('sparkle', 15), ` ${t('inkSnap')} ${I.snap ? 'ON' : 'OFF'}`)];
   else if (I.tool === 'icon') opts = [el('div', { class: 'ink-icons' }, ALL_ICONS.map(e => el('button', { type: 'button', class: I.icon === e ? 'on' : '', title: iconName(e, state.lang), onclick: () => { I.icon = e; renderBar(); } }, e)))];
   else if (I.tool === 'erase') opts = [el('span', { class: 'small' }, t('inkEraseHelp'))];
-  const sizes = SIZES[I.tool] ? [el('span', { class: 'sep' }), ...SIZES[I.tool].map((_, i) => { const px = (I.tool === 'pen' ? 4 + i * 3 : 6 + i * 4) + 'px';
+  const sizes = SIZES[sizeKey()] ? [el('span', { class: 'sep' }), ...SIZES[sizeKey()].map((_, i) => { const px = (sizeKey() === 'pen' ? 4 + i * 3 : 6 + i * 4) + 'px';
     return el('button', { type: 'button', class: `ink-size${I.sizeI[I.tool] === i ? ' on' : ''}`, 'aria-label': `${t('size')} ${i + 1}`, onclick: () => { I.sizeI[I.tool] = i; renderBar(); } }, el('i', { style: `width:${px};height:${px}` })); })] : [];
   const b0 = current();
   bar.replaceChildren(
     el('button', { type: 'button', class: 'ink-book', title: t('inkShelf'), onclick: openShelf }, el('i', { class: 'cv', style: `background:${b0.color}` }), el('span', {}, b0.name)),
     el('span', { class: 'sep' }),
-    tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')),
+    tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('ul', icon('underline', 20), t('inkUl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')),
     el('span', { class: 'sep' }),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, icon('undo', 20), el('small', {}, t('inkUndo'))),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, icon('redo', 20), el('small', {}, t('inkRedo'))),
@@ -225,9 +226,10 @@ function down(e) {
   }
   try { $('inkSvg').setPointerCapture(e.pointerId); } catch {}
   if (I.tool === 'erase') { I.erased = []; I.erasedMarks = []; eraseAt(p); eraseMark(e); return; }
-  const hl = I.tool === 'hl';
+  const hl = I.tool === 'hl', ul = I.tool === 'ul';
+  if (ul) p.y = lineBottom(e) ?? p.y; // 밑줄은 그 줄 글자 바로 아래에 곧게
   const path = document.createElementNS(SVG, 'path');
-  I.cur = { pts: [p.x, p.y], hl, c: colorNow(), w: SIZES[hl ? 'hl' : 'pen'][I.sizeI[hl ? 'hl' : 'pen']], raw0: { x: e.clientX, y: e.clientY }, raw1: { x: e.clientX, y: e.clientY }, el: path };
+  I.cur = { pts: [p.x, p.y], hl, ul, c: colorNow(), w: SIZES[hl ? 'hl' : 'pen'][I.sizeI[hl ? 'hl' : ul ? 'ul' : 'pen']], raw0: { x: e.clientX, y: e.clientY }, raw1: { x: e.clientX, y: e.clientY }, el: path };
   for (const [k, v] of Object.entries({ fill: 'none', stroke: I.cur.c, 'stroke-width': I.cur.w, 'stroke-linecap': hl ? 'butt' : 'round', 'stroke-linejoin': 'round' })) path.setAttribute(k, v);
   if (hl) { path.setAttribute('stroke-opacity', '.38'); path.style.mixBlendMode = 'multiply'; }
   $('inkSvg').appendChild(path);
@@ -240,11 +242,19 @@ function move(e) {
   c.raw1 = { x: e.clientX, y: e.clientY };
   for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
     const p = pt(ev);
+    if (c.ul) { c.pts = [c.pts[0], c.pts[1], p.x, c.pts[1]]; continue; }
     if (c.hl && c.pts.length >= 2) p.y = c.pts[1] + (p.y - c.pts[1]) * 0.15; // 형광펜은 줄을 따라 곧게
     if (Math.hypot(p.x - c.pts[c.pts.length - 2], p.y - c.pts[c.pts.length - 1]) < 1.2) continue;
     c.pts.push(p.x, p.y);
   }
   c.el.setAttribute('d', pathD(c.pts.length === 2 ? [...c.pts, c.pts[0] + 0.1, c.pts[1]] : c.pts));
+}
+function lineBottom(e) {
+  const q = caretAt(e.clientX, e.clientY - 14) || caretAt(e.clientX, e.clientY);
+  if (!q?.n || !$('inkPage').contains(q.n) || !(q.n.nodeType === 1 ? q.n : q.n.parentElement)?.closest('.ink-text')) return null;
+  const r = document.createRange(); r.setStart(q.n, q.o); r.setEnd(q.n, q.o);
+  const box = r.getBoundingClientRect(); if (!box.height) return null;
+  return (box.bottom - $("inkPage").getBoundingClientRect().top) / I.scale + 5;
 }
 function up() {
   if (I.erased) {

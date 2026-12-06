@@ -303,3 +303,7 @@ label.inline span{color:var(--fg);font-size:14px}
 .ink-bar .ink-tool{border:0;box-shadow:none;background:transparent}
 .ink-bar .ink-tool.on{background:var(--fg)}
 .ink-bar .ink-book{box-shadow:none;border:0}
+
+/* 필기 종이 오른쪽 여백: 노트처럼 가로 줄 (본문 줄 높이와 같게) */
+.ink-margin{right:0;width:196px;border-left:1px dashed #e6dcc2;background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(19px*2.15 - 1px),#e8dfc8 calc(19px*2.15 - 1px),#e8dfc8 calc(19px*2.15));background-position:0 calc(19px*2.15 - 6px)}
+#finder:focus{outline:none}

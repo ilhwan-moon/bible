@@ -96,7 +96,7 @@ function render(focus) {
   books(); chapters(); verses(); crumbs();
   if (focus) {
     const grid = $(pick.step + 'Grid');
-    (grid.querySelector('[aria-current]') || grid.querySelector('button') || $('fromStart')).focus();
+    (grid.querySelector('[aria-current]') || grid.querySelector('button') || $('fromStart')).focus({ preventScroll: true });
   }
 }
 
@@ -138,7 +138,9 @@ export function openFinder() {
   $('findInput').placeholder = t('findPlaceholder');
   $('finder').showModal();
   suggest(); quick(); render(false);
-  if (matchMedia('(min-width: 760px)').matches) $('findInput').focus();
+  // 키보드가 있는 컴퓨터에서만 입력칸에 바로 커서를. 아이패드·휴대폰은 누르기로 고르니 키보드를 띄우지 않습니다
+  if (matchMedia('(hover: hover) and (pointer: fine)').matches) $('findInput').focus();
+  else { $('finder').focus({ preventScroll: true }); if (document.activeElement === $('findInput')) $('findInput').blur(); }
   $('bookGrid').querySelector('[aria-current]')?.scrollIntoView({ block: 'nearest' });
 }
 
