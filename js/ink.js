@@ -98,10 +98,11 @@ export function renderInk(book, chapter, target) {
   mount(b, book, chapter, target);
 }
 
+const HINTS = { text: 'inkHintText', memo: 'inkHintMemo', icon: 'inkHintIcon', erase: 'inkEraseHelp' };
 function renderBar() {
   const bar = $('inkBar'), b = current();
   if (!bar || !b) return;
-  const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); if (I.tool === k && hasOpts(k)) I.opts = !I.opts; else I.opts = k === 'icon'; I.tool = k; renderBar(); } }, ico, el('small', {}, label));
+  const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); if (I.tool === k && hasOpts(k)) I.opts = !I.opts; else I.opts = k === 'icon'; I.tool = k; renderBar(); if (HINTS[k]) setStatus(t(HINTS[k])); } }, ico, el('small', {}, label));
   let opts = [];
   if (I.tool === 'pen' || I.tool === 'text' || I.tool === 'ul') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; I.opts = false; renderBar(); } }));
   else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; I.opts = false; renderBar(); } })),
@@ -254,7 +255,7 @@ function anchor(y) { let a = I.tops[0] || { v: 0, top: 0 }; for (const x of I.to
 function fit() {
   const wrap = $('inkWrap'), page = $('inkPage');
   if (!wrap || !page) return;
-  I.scale = Math.min(1.6, wrap.clientWidth / INK_W) || 1;
+  I.scale = Math.min(2.4, wrap.clientWidth / INK_W) || 1; // 화면 폭을 꽉 채우게
   page.style.transform = `scale(${I.scale})`;
   wrap.style.height = Math.ceil(page.offsetHeight * I.scale) + 'px';
 }
@@ -284,7 +285,6 @@ function bind() {
   const stop = e => { const tt = e.touches?.[0]; if (tt && (tt.touchType === 'stylus' || I.finger)) e.preventDefault(); };
   svg.addEventListener('touchstart', stop, { passive: false });
   svg.addEventListener('touchmove', stop, { passive: false });
-  svg.addEventListener('click', e => { if (I.tool === 'memo') memoAt(pt(e).y); });
   svg.addEventListener('pointerdown', down);
   svg.addEventListener('pointermove', move);
   svg.addEventListener('pointerup', up);
@@ -292,7 +292,8 @@ function bind() {
 }
 
 function down(e) {
-  if (I.tool === 'memo') return;
+  // 글자·메모는 「누르기」로: 손가락·펜슬 모두, 떼는 순간 엽니다 (iOS 는 그때라야 키보드가 뜹니다)
+  if (I.tool === 'text' || I.tool === 'memo') { if (!I.tbox && I.doc) I.tap = { id: e.pointerId, x: e.clientX, y: e.clientY, p: pt(e) }; return; }
   if (!I.doc || (e.pointerType === 'touch' && !I.finger) || I.tbox) return;
   e.preventDefault();
   const p = pt(e);
@@ -334,7 +335,18 @@ function lineBottom(e) {
   const box = r.getBoundingClientRect(); if (!box.height) return null;
   return (box.bottom - $("inkPage").getBoundingClientRect().top) / I.scale + 5;
 }
-function up() {
+function up(e) {
+  if (I.tap) {
+    const tp = I.tap; I.tap = null;
+    if (e?.type === 'pointerup' && e.pointerId === tp.id && Math.hypot(e.clientX - tp.x, e.clientY - tp.y) < 12) {
+      // 떼고 나서 따라오는 click 이 방금 연 창(바깥 누르면 닫힘)을 닫지 않게 한 번 삼킵니다
+      const swallow = ev => { ev.stopPropagation(); ev.preventDefault(); };
+      document.addEventListener('click', swallow, { capture: true, once: true });
+      setTimeout(() => document.removeEventListener('click', swallow, true), 600);
+      if (I.tool === 'text') textAt(tp.p); else memoAt(tp.p.y);
+    }
+    return;
+  }
   if (I.erased) {
     const op = {};
     if (I.erased.length) op.del = I.erased;
@@ -482,7 +494,8 @@ function textAt(p) {
     el('div', { class: 'row' }, hit ? el('button', { type: 'button', onclick: () => done('del') }, t('noteDelete')) : null,
       el('button', { type: 'button', onclick: () => done('no') }, t('inkCancel')), el('button', { type: 'button', class: 'primary', onclick: () => done('ok') }, t('inkPut'))));
   wrap.appendChild(I.tbox);
-  setTimeout(() => ta.focus(), 30);
+  ta.focus({ preventScroll: true }); // 누른 그 순간에 (아이폰·아이패드 키보드)
+  setTimeout(() => { if (document.activeElement !== ta) ta.focus({ preventScroll: true }); }, 30);
 }
 
 function doUndo(from, to) {
