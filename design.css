@@ -473,3 +473,22 @@ body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
 
 .note-card{padding-right:52px}
 .note-del{position:absolute;top:10px;right:10px}
+
+/* 기도제목 노트 */
+.pray-box{display:grid;gap:10px;margin:4px 0 10px;padding:14px;border-radius:16px;background:var(--surface-2)}
+.pray-box .row{align-items:end;flex-wrap:wrap}
+.pray-year{flex:0 0 110px}
+.pray-on{max-width:220px}
+.pray-log ol{list-style:none;margin:6px 0;padding:0;display:grid;gap:6px}
+.pray-log li{display:flex;gap:10px;align-items:baseline;padding:8px 10px;border-radius:12px;background:var(--card)}
+.pray-log li time{flex:0 0 auto;font-size:12.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.pray-log li span{flex:1;white-space:pre-wrap}
+.pray-log li .link{padding:0 4px;min-height:0;color:var(--muted)}
+.pray-log-add input[type=date]{flex:0 0 150px}
+.pray-filter{display:grid;gap:8px;margin:0 0 12px}
+.pray-sum{font-size:13px;color:var(--muted)}
+.pray-meta{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:13px;color:var(--muted);margin-top:4px}
+.badge.closed{opacity:.7}
+.pray-box input,.pray-box textarea{background:var(--card)}
+.pray-log-add button{flex:0 0 auto}
+.pray-filter .chips{margin:0}

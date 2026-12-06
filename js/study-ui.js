@@ -9,7 +9,7 @@ import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { glossOf } from './study.js';
-import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
+import { HL_COLORS, ICONS, PRAY_STATUS, cleanPray, iconName, listMarks, listNotes, prayStats, prayYear, setPrayStatus, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
@@ -367,7 +367,7 @@ async function shareImage() {
 }
 
 // ── 노트 화면
-let filter = { nb: '', ref: null, q: '' }, tab = 'marks', markFilter = { color: '', icon: '' };
+let filter = { nb: '', ref: null, q: '', year: 0, who: '', status: '' }, tab = 'marks', markFilter = { color: '', icon: '' };
 export function openNotes(f = {}) {
   const { tab: want, ...rest } = f;
   filter = { nb: '', ref: null, q: '', ...rest };
@@ -396,20 +396,48 @@ function renderNotes() {
   $('notebooks').replaceChildren(
     chip(t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
     ...notebooksOf(notes).map(nb => chip(nbName(nb), filter.nb === nb, () => { filter.nb = nb; renderNotes(); })));
+  renderPrayFilter(chip);
   $('notesQ').placeholder = t('notesSearch');
   $('notesRef').hidden = !filter.ref;
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
-  const list = listNotes(notes, filter);
+  const prayer = filter.nb === 'prayer';
+  const list = listNotes(notes, prayer ? filter : { nb: filter.nb, ref: filter.ref, q: filter.q });
   $('noteList').replaceChildren(...(list.length ? list.map(n => el('article', { class: 'note-card', onclick: () => editNote(n) },
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
     el('h3', {}, noteLabel(n, t('noteUntitled'))),
+    n.nb === 'prayer' ? prayMeta(n) : null,
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
     n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null,
     el('button', { type: 'button', class: 'x-btn note-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
       e.stopPropagation();
       if (!confirm(t('noteDeleteAsk'))) return;
       deleteNote(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted'));
-    } }, '✕'))) : [el('p', { class: 'small' }, t('noteEmpty'))]));
+    } }, '✕'))) : [el('p', { class: 'small' }, t(prayer && (filter.year || filter.who || filter.status) ? 'prayEmpty' : 'noteEmpty'))]));
+}
+
+// 기도제목: 연도·상태·대상으로 거르고 몇 개 기도 중/응답인지
+function renderPrayFilter(chip) {
+  const box = $('prayFilter');
+  box.hidden = filter.nb !== 'prayer';
+  if (box.hidden) return;
+  const all = listNotes(notes, { nb: 'prayer' });
+  const inYear = filter.year ? all.filter(n => prayYear(n) === filter.year) : all;
+  const { years, who, st } = prayStats(all), cur = prayStats(inYear).st;
+  const row = (...xs) => el('div', { class: 'chips' }, ...xs);
+  const set = (k, v) => () => { filter[k] = filter[k] === v ? (k === 'year' ? 0 : '') : v; renderNotes(); };
+  box.replaceChildren(
+    el('div', { class: 'pray-sum' }, fill(t('praySummary'), { p: cur.praying, a: cur.answered, c: cur.closed })),
+    years.length > 1 || filter.year ? row(chip(t('prayAllYears'), !filter.year, () => { filter.year = 0; renderNotes(); }), ...years.map(y => chip(fill(t('prayYearN'), { y }), filter.year === y, set('year', y)))) : null,
+    row(chip(t('prayAll'), !filter.status, () => { filter.status = ''; renderNotes(); }), ...PRAY_STATUS.map(k => chip(`${t(k)} ${st[k]}`, filter.status === k, set('status', k)))),
+    who.length ? row(chip(t('prayAllWho'), !filter.who, () => { filter.who = ''; renderNotes(); }), ...who.map(w => chip(w, filter.who === w, set('who', w)))) : null);
+}
+function prayMeta(n) {
+  const p = n.pray, last = p?.log.at(-1);
+  return el('div', { class: 'pray-meta' },
+    el('span', {}, fill(t('prayYearN'), { y: prayYear(n) })),
+    p?.who ? el('span', {}, '🙏 ' + p.who) : null,
+    n.status === 'answered' && p?.on ? el('span', {}, fill(t('prayAnsweredOn'), { d: p.on })) : null,
+    last ? el('span', {}, `${last.d.slice(5)} ${last.x}`) : null);
 }
 
 // 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기
@@ -461,11 +489,43 @@ function renderEditor() {
   if (!nbs.includes(editing.nb)) nbs.push(editing.nb);
   options($('noteNb'), [...nbs.map(nb => [nb, nbName(nb)]), ['+', t('notebookNew')]], editing.nb);
   $('noteStatusBox').hidden = editing.nb !== 'prayer';
-  options($('noteStatus'), [['praying', t('praying')], ['answered', t('answered')]], editing.status || 'praying');
+  options($('noteStatus'), PRAY_STATUS.map(k => [k, t(k)]), editing.status || 'praying');
+  renderPray();
   $('noteRefs').replaceChildren(...editing.refs.map((r, i) => el('span', { class: 'chip ref-chip' },
     el('button', { type: 'button', class: 'link', onclick: openRef(r) }, rangeLabel(r)),
     el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { editing.refs.splice(i, 1); renderEditor(); } }, '✕'))));
   $('noteAddRef').hidden = !passage || editing.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && !r.verse);
+}
+// 기도제목 칸: 연도·대상·응답·이력 (고치는 대로 editing.pray 에 바로 담습니다)
+function renderPray() {
+  const on = editing.nb === 'prayer';
+  $('prayBox').hidden = !on;
+  if (!on) return;
+  const p = (editing.pray = cleanPray(editing.pray));
+  if (!p.year) p.year = prayYear(editing);
+  $('prayYear').value = p.year;
+  $('prayWho').value = p.who;
+  $('prayWho').placeholder = t('prayWhoPh');
+  $('prayWhoList').replaceChildren(...prayStats(listNotes(notes, { nb: 'prayer' })).who.map(w => el('option', { value: w })));
+  $('prayAnsBox').hidden = editing.status !== 'answered';
+  $('prayOn').value = p.on;
+  $('prayAnswer').value = p.answer;
+  $('prayLogDay').value ||= today();
+  $('prayLogText').placeholder = t('prayLogPh');
+  renderPrayLog();
+}
+function renderPrayLog() {
+  const log = editing.pray.log;
+  $('prayLog').replaceChildren(...log.map((e, i) => el('li', {}, el('time', {}, e.d), el('span', {}, e.x),
+    el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { log.splice(i, 1); renderPrayLog(); } }, '✕'))).reverse());
+}
+function addPrayLog() {
+  const x = $('prayLogText').value.trim();
+  if (!x) return;
+  editing.pray.log.push({ d: $('prayLogDay').value || today(), x });
+  editing.pray = cleanPray(editing.pray);
+  $('prayLogText').value = '';
+  renderPrayLog();
 }
 function newNote(refs = []) { editNote({ nb: filter.nb || 'qt', title: '', body: '', refs, status: '' }); }
 
@@ -532,11 +592,23 @@ export function initStudy(goTo) {
     } else editing.nb = e.target.value;
     renderEditor();
   };
-  $('noteStatus').onchange = e => { editing.status = e.target.value; };
+  $('noteStatus').onchange = e => { setPrayStatus(editing, e.target.value, today(), fill(t('prayLogStatus'), { s: t(e.target.value) })); renderPray(); };
+  $('prayYear').oninput = e => { const y = Number(e.target.value); editing.pray.year = Number.isInteger(y) && y >= 1900 && y <= 2200 ? y : null; };
+  $('prayWho').oninput = e => { editing.pray.who = e.target.value; };
+  $('prayOn').oninput = e => { editing.pray.on = e.target.value; };
+  $('prayAnswer').oninput = e => { editing.pray.answer = e.target.value; };
+  $('prayLogAdd').onclick = addPrayLog;
+  $('prayLogText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPrayLog(); } };
   $('noteAddRef').onclick = () => { editing.refs.push({ book: passage.book, chapter: passage.chapter, verse: null }); renderEditor(); };
   $('noteForm').onsubmit = e => {
     e.preventDefault();
-    const note = putNote({ ...editing, title: $('noteTitle').value.trim(), body: $('noteBody').value, status: editing.nb === 'prayer' ? editing.status || 'praying' : '' });
+    const prayer = editing.nb === 'prayer';
+    if (prayer) {
+      if ($('prayLogText').value.trim()) addPrayLog(); // 이력 칸에 써 두고 저장만 눌렀을 때
+      if (!editing.id && !editing.pray.log.length) editing.pray.log.push({ d: today(), x: t('prayLogStart') });
+    }
+    const { pray, ...rest } = editing;
+    const note = putNote({ ...rest, ...(prayer ? { pray } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, status: prayer ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
     if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로

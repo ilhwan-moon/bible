@@ -325,3 +325,26 @@ test('낱말 뜻·단어장', async () => {
   assert.equal(cleanWords([{ w: '', m: 'x' }, { w: '은혜', book: 99, chapter: 1, verse: 1 }])[0].book, undefined);
   assert.equal(mergeWords(words, [{ ...e, t: 5 }, { ...e, w: '은혜', t: 3 }]).length, 2);
 });
+
+test('기도제목: 연도·대상·응답·이력 정리와 거르기', async () => {
+  const { cleanNote, listNotes, prayStats, prayYear, setPrayStatus } = await import('../js/study.js');
+  const a = cleanNote({ id: 'aaaa1', nb: 'prayer', title: '건강', status: 'praying', created: Date.UTC(2025, 3, 1), updated: 1,
+    pray: { year: 'x', who: '어머니', on: 'bad', log: [{ d: '2025-04-02', x: '둘' }, { d: '2025-04-01', x: '하나' }, { d: 'no', x: '버림' }] } });
+  assert.equal(a.pray.year, null);
+  assert.equal(prayYear(a), 2025);
+  assert.equal(a.pray.on, '');
+  assert.deepEqual(a.pray.log.map(e => e.x), ['하나', '둘']);
+  setPrayStatus(a, 'answered', '2026-01-05', '상태: 응답됨');
+  assert.equal(a.pray.on, '2026-01-05');
+  assert.equal(a.pray.log.at(-1).x, '상태: 응답됨');
+  const b = cleanNote({ id: 'bbbb2', nb: 'prayer', title: '교회', status: 'closed', updated: 2, pray: { year: 2026, who: '교회' } });
+  const c = cleanNote({ id: 'cccc3', nb: 'qt', title: 'x', status: 'weird', updated: 3 });
+  assert.equal(c.status, ''); assert.equal(c.pray, undefined);
+  const notes = { [a.id]: a, [b.id]: b, [c.id]: c };
+  assert.deepEqual(listNotes(notes, { nb: 'prayer', year: 2026 }).map(n => n.id), ['bbbb2']);
+  assert.deepEqual(listNotes(notes, { nb: 'prayer', who: '어머니' }).map(n => n.id), ['aaaa1']);
+  assert.deepEqual(listNotes(notes, { nb: 'prayer', status: 'answered' }).map(n => n.id), ['aaaa1']);
+  assert.deepEqual(listNotes(notes, { q: '응답됨' }).map(n => n.id), ['aaaa1'], '이력도 검색');
+  const st = prayStats(listNotes(notes, { nb: 'prayer' }));
+  assert.deepEqual(st.years, [2026, 2025]); assert.deepEqual(st.st, { praying: 0, answered: 1, closed: 1 });
+});

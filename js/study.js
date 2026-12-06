@@ -1,7 +1,7 @@
 // 형광펜·아이콘·노트의 자료. 화면과 무관한 순수 함수만 둡니다.
 //  state.hl = { '책.장.절': { c: 색, i: 아이콘, p: [[시작, 끝, 색, 번역, 글자]], x: 본문 앞부분, t: 칠한 때(ms) } }   계정 문서(users/{uid})에 함께 저장
 //             p 는 절 안의 몇 글자만 칠한 것 (그 번역 본문의 글자 위치)
-//  노트     = { id, nb: 노트북, title, body, refs: [{ book, chapter, verse, to }], status, created, updated, deleted }
+//  노트     = { id, nb: 노트북, title, body, refs: [{ book, chapter, verse, to }], status, pray?, created, updated, deleted }
 //             노트마다 users/{uid}/notes/{id} 문서 하나 (길어질 수 있어 계정 문서와 따로 둡니다)
 import { BOOKS } from './books.js';
 
@@ -140,9 +140,42 @@ export function cleanNote(n) {
   return {
     id: n.id, nb: str(n.nb, 30).trim() || 'qt', title: str(n.title, 200), body: str(n.body, BODY_MAX),
     refs: (Array.isArray(n.refs) ? n.refs : []).map(cleanRef).filter(Boolean).slice(0, 30),
-    status: n.status === 'answered' ? 'answered' : n.status === 'praying' ? 'praying' : '',
+    status: PRAY_STATUS.includes(n.status) ? n.status : '',
     created: Number.isFinite(n.created) ? n.created : updated, updated,
+    ...(n.pray ? { pray: cleanPray(n.pray) } : {}),
   };
+}
+
+// 기도제목 노트: 연도·대상·응답·이력  pray = { year, who, on(응답한 날), answer(응답 내용), log: [{ d, x }] }
+export const PRAY_STATUS = ['praying', 'answered', 'closed'];
+const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+export function cleanPray(p) {
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const year = Number.isInteger(p?.year) && p.year >= 1900 && p.year <= 2200 ? p.year : null;
+  const log = (Array.isArray(p?.log) ? p.log : []).filter(e => e && isDay(e.d) && typeof e.x === 'string' && e.x.trim())
+    .map(e => ({ d: e.d, x: e.x.slice(0, 500) })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)).slice(-200);
+  return { year, who: str(p?.who, 60).trim(), on: isDay(p?.on) ? p.on : '', answer: str(p?.answer, 4000), log };
+}
+/** 기도제목 노트의 연도 (적지 않았으면 만든 해) */
+export const prayYear = n => n.pray?.year || new Date(n.created || n.updated || Date.now()).getFullYear();
+/** 상태를 바꾸면 이력에 한 줄 남깁니다 */
+export function setPrayStatus(n, status, day, label) {
+  if (n.status === status) return n;
+  n.status = status;
+  n.pray = cleanPray(n.pray);
+  if (status === 'answered' && !n.pray.on) n.pray.on = day;
+  n.pray.log.push({ d: day, x: label });
+  return n;
+}
+/** 기도제목 모아보기: 연도별·상태별 개수, 기도 대상 목록 */
+export function prayStats(list) {
+  const years = {}, who = {}, st = { praying: 0, answered: 0, closed: 0 };
+  for (const n of list) {
+    const y = prayYear(n); years[y] = (years[y] || 0) + 1;
+    if (n.pray?.who) who[n.pray.who] = (who[n.pray.who] || 0) + 1;
+    st[n.status || 'praying']++;
+  }
+  return { years: Object.keys(years).map(Number).sort((a, b) => b - a), who: Object.keys(who).sort((a, b) => who[b] - who[a]), st };
 }
 
 /** 이 기기 노트와 계정 노트 합치기: 노트마다 나중에 고친 것 (지운 것도 남겨 두어 다른 기기에서 지워지게) */
@@ -167,11 +200,12 @@ export function notesIn(notes, book, chapter) {
 }
 
 /** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
-export function listNotes(notes, { nb = '', ref = null, q = '' } = {}) {
+export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '' } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
     && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
-    && words.every(w => (n.title + '\n' + n.body).toLowerCase().includes(w)))
+    && (!year || prayYear(n) === year) && (!who || n.pray?.who === who) && (!status || (n.status || 'praying') === status)
+    && words.every(w => (n.title + '\n' + n.body + '\n' + (n.pray ? n.pray.who + '\n' + n.pray.answer + '\n' + n.pray.log.map(e => e.x).join('\n') : '')).toLowerCase().includes(w)))
     .sort((a, b) => b.updated - a.updated);
 }
 
