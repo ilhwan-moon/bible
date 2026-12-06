@@ -528,3 +528,10 @@ body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
 .ev-what small{font-size:12.5px;color:var(--ink-3)}
 .ev-row.same{border-top:0;padding-top:0}
 .bl-memory .chip{display:inline-flex;align-items:center;gap:5px}
+
+/* 필기 성경 확대·축소 */
+.ink-wrap.zoomed{overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch}
+.ink-zoom{position:fixed;right:max(14px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));z-index:30;display:flex;align-items:center;gap:2px;padding:4px;border-radius:999px;background:color-mix(in srgb,var(--card) 92%,transparent);box-shadow:var(--shadow),inset 0 0 0 1px var(--line);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+.ink-zoom button{box-shadow:none;background:none;width:40px;height:40px;min-height:40px;padding:0;border-radius:50%;display:grid;place-items:center;color:var(--fg)}
+.ink-zoom button:hover{background:var(--surface-2)}
+.ink-zoom .pct{width:auto;min-width:54px;padding:0 6px;border-radius:999px;font-size:13px;font-weight:650;font-variant-numeric:tabular-nums}

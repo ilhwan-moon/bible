@@ -26,7 +26,7 @@ const I = {
   colorI: { pen: 0, hl: 0, text: 0, ul: 2 }, sizeI: { pen: 1, hl: 1, text: 1, icon: 1, ul: 1 }, icon: '⭐',
   finger: ls('dailybible.inkFinger') === '1', opts: false, snap: ls('dailybible.inkSnap') !== '0', onlyDate: '',
   ctx: null, doc: null, undo: [], redo: [], dirty: false, saving: false, again: false, timer: 0,
-  tops: [], scale: 1, cur: null, erased: null, erasedMarks: null, tbox: null, status: '',
+  tops: [], scale: 1, zoom: Math.min(3, Math.max(0.5, Number(ls('dailybible.inkZoom')) || 1)), cur: null, erased: null, erasedMarks: null, tbox: null, status: '',
 };
 let remote = null; // 로그인했을 때 { get(key), put(key, data) }
 let go = () => {};
@@ -93,7 +93,8 @@ export function renderInk(book, chapter, target) {
   area.replaceChildren(...[
     el('div', { class: 'ink-bar', id: 'inkBar' }),
     I.onlyDate ? el('p', { class: 'ink-note' }, el('span', {}, icon('cal', 16), ' ' + fill(t('inkOnlyDate'), { d: I.onlyDate })), el('button', { type: 'button', onclick: () => { I.onlyDate = ''; renderInk(book, chapter); } }, t('showAll'))) : null,
-    el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading')))))].filter(Boolean));
+    el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading'))))),
+    zoomBar()].filter(Boolean));
   renderBar();
   mount(b, book, chapter, target);
 }
@@ -200,7 +201,7 @@ async function mount(b, book, chapter, target) {
   $('inkPage').innerHTML = pageHtml(I.ctx, b) + `<svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
   try { await document.fonts?.ready; } catch {}
   if (I.ctx !== ctx) return;
-  measure(); fit(); bind(); paintMemos();
+  measure(); fit(); bind(); bindZoom(); paintMemos();
   if (target || !same) goVerse(target);
   if (same) { render(); return; }
   await load(key);
@@ -255,9 +256,59 @@ function anchor(y) { let a = I.tops[0] || { v: 0, top: 0 }; for (const x of I.to
 function fit() {
   const wrap = $('inkWrap'), page = $('inkPage');
   if (!wrap || !page) return;
-  I.scale = Math.min(2.4, wrap.clientWidth / INK_W) || 1; // 화면 폭을 꽉 채우게
+  const base = Math.min(2.4, wrap.clientWidth / INK_W) || 1; // 화면 폭을 꽉 채우게 (100%)
+  I.scale = base * I.zoom;
   page.style.transform = `scale(${I.scale})`;
   wrap.style.height = Math.ceil(page.offsetHeight * I.scale) + 'px';
+  wrap.classList.toggle('zoomed', I.zoom > 1);
+  // 줄였을 때는 가운데로
+  page.style.marginLeft = I.zoom < 1 ? Math.max(0, (wrap.clientWidth - INK_W * I.scale) / 2) + 'px' : '';
+  page.style.marginRight = (INK_W * I.scale - INK_W) + 'px'; // 차지하는 폭 = 보이는 폭 (넓힌 만큼만 옆으로 밀어 봄)
+  const z = $('inkZoomPct'); if (z) z.textContent = Math.round(I.zoom * 100) + '%';
+}
+
+// ── 확대·축소: 아래 오른쪽 단추, 두 손가락 벌리기·오므리기, Ctrl(⌘)+휠. 보던 곳을 그대로 두고 크기만 바꿉니다
+const ZOOMS = [0.5, 0.75, 1, 1.25, 1.5, 2, 2.5, 3];
+function setZoom(z, cx = innerWidth / 2, cy = innerHeight / 2) {
+  z = Math.min(3, Math.max(0.5, Math.round(z * 100) / 100));
+  const wrap = $('inkWrap'), page = $('inkPage');
+  if (!wrap || !page || z === I.zoom) return;
+  const r = page.getBoundingClientRect(), old = I.scale;
+  const px = (cx - r.left) / old, py = (cy - r.top) / old; // 손가락(화면 가운데) 아래의 페이지 자리
+  I.zoom = z; ls('dailybible.inkZoom', String(z));
+  fit();
+  const r2 = page.getBoundingClientRect();
+  scrollBy(0, r2.top + py * I.scale - cy);
+  wrap.scrollLeft += r2.left + px * I.scale - cx;
+}
+const stepZoom = dir => setZoom(dir > 0 ? ZOOMS.find(z => z > I.zoom + 0.01) ?? 3 : [...ZOOMS].reverse().find(z => z < I.zoom - 0.01) ?? 0.5);
+function zoomBar() {
+  return el('div', { class: 'ink-zoom', role: 'group', 'aria-label': t('inkZoom') },
+    el('button', { type: 'button', title: t('inkZoomOut'), 'aria-label': t('inkZoomOut'), onclick: () => stepZoom(-1) }, icon('zoomOut', 19)),
+    el('button', { type: 'button', class: 'pct', id: 'inkZoomPct', title: t('inkZoomFit'), 'aria-label': t('inkZoomFit'), onclick: () => setZoom(1) }, Math.round(I.zoom * 100) + '%'),
+    el('button', { type: 'button', title: t('inkZoomIn'), 'aria-label': t('inkZoomIn'), onclick: () => stepZoom(1) }, icon('zoomIn', 19)));
+}
+function bindZoom() {
+  const wrap = $('inkWrap');
+  if (!wrap || wrap.dataset.zoom) return;
+  wrap.dataset.zoom = '1';
+  wrap.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); setZoom(I.zoom * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); }, { passive: false });
+  let pinch = null;
+  const dist = ts => Math.hypot(ts[0].clientX - ts[1].clientX, ts[0].clientY - ts[1].clientY);
+  const mid = ts => [(ts[0].clientX + ts[1].clientX) / 2, (ts[0].clientY + ts[1].clientY) / 2];
+  wrap.addEventListener('touchstart', e => {
+    if (e.touches.length !== 2) return;
+    e.preventDefault();
+    if (I.cur) { I.cur.el.remove(); I.cur = null; } // 두 번째 손가락이 닿으면 쓰던 선은 버림
+    pinch = { d: dist(e.touches), z: I.zoom };
+  }, { passive: false });
+  wrap.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const [x, y] = mid(e.touches);
+    setZoom(pinch.z * dist(e.touches) / pinch.d, x, y);
+  }, { passive: false });
+  wrap.addEventListener('touchend', e => { if (e.touches.length < 2) pinch = null; });
 }
 addEventListener('resize', () => { if (I.on) { fit(); } });
 
