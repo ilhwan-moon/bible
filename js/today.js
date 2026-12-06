@@ -8,7 +8,14 @@ import { day, readOn, setDone, stats } from './progress.js';
 import { itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes } from './study.js';
 import { notes } from './notes-store.js';
-import { editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
+import { PHOTOS, editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
+// 오늘의 말씀 카드 배경: 날마다 바뀌는 자연 풍경 (🔄 로 오늘 배경만 바꿀 수 있음)
+const BG_KEY = 'dailybible.votdBg';
+function photoOfDay(d) {
+  try { const s = JSON.parse(localStorage.getItem(BG_KEY)); if (s?.d === d && PHOTOS.includes(s.p)) return s.p; } catch {}
+  const n = Math.round(Date.parse(d + 'T12:00Z') / 86400000);
+  return PHOTOS[((n * 5) % PHOTOS.length + PHOTOS.length) % PHOTOS.length];
+}
 
 // 날마다 돌아가며 보이는 말씀 (책 번호는 BOOKS 순서)
 const CODES = 'gen exo lev num deu jos jdg rut 1sa 2sa 1ki 2ki 1ch 2ch ezr neh est job psa pro ecc sng isa jer lam ezk dan hos jol amo oba jon mic nam hab zep hag zec mal mat mrk luk jhn act rom 1co 2co gal eph php col 1th 2th 1ti 2ti tit phm heb jas 1pe 2pe 1jn 2jn 3jn jud rev'.split(' ');
@@ -45,13 +52,16 @@ export async function renderToday() {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;
     if (navigator.share) { try { await navigator.share({ title: label, text: body }); } catch {} } else { try { await navigator.clipboard.writeText(body); } catch {} }
   };
-  const votd = card('votd',
+  const photo = photoOfDay(now);
+  const votd = card('votd votd-photo',
     el('div', { class: 'eyebrow' }, `${new Date(now + 'T12:00').toLocaleDateString(state.lang, { month: 'long', day: 'numeric', weekday: 'long' })} · ${t(picked ? 'votdMine' : 'votd')}`),
     text, second, el('div', { class: 'votd-ref' }, `${label} · ${VERSIONS[v1].short}`),
     el('div', { class: 'chips' },
       el('button', { type: 'button', class: 'chip', onclick: () => go(r) }, '📖 ' + t('readChapter')),
-      el('button', { type: 'button', class: 'chip', onclick: () => openImageFor(text.textContent, `${label} · ${VERSIONS[v1].short}`, VERSIONS[v1].lang.slice(0, 2)) }, '🖼 ' + t('image')),
-      el('button', { type: 'button', class: 'chip', onclick: share }, t('share'))));
+      el('button', { type: 'button', class: 'chip', onclick: () => openImageFor(text.textContent, `${label} · ${VERSIONS[v1].short}`, VERSIONS[v1].lang.slice(0, 2), 'verse.png', photo) }, '🖼 ' + t('image')),
+      el('button', { type: 'button', class: 'chip', onclick: share }, t('share')),
+      el('button', { type: 'button', class: 'chip bg-next', title: t('bgNext'), 'aria-label': t('bgNext'), onclick: () => { localStorage.setItem(BG_KEY, JSON.stringify({ d: now, p: PHOTOS[(PHOTOS.indexOf(photo) + 1) % PHOTOS.length] })); renderToday(); } }, '🔄')));
+  votd.style.backgroundImage = `url(img/bg/${photo}.jpg)`;
   votdText(r, v1).then(s => { text.textContent = s; }, () => { text.textContent = t('error'); });
   if (v2) votdText(r, v2).then(s => { second.textContent = s; }, () => {});
 

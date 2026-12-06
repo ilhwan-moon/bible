@@ -262,7 +262,7 @@ function openIcons() {
 // ── 말씀 이미지
 const BACKS = [['#1F3A5F', '#3B6EA5', '#fff'], ['#2F5D50', '#6AA38F', '#fff'], ['#5B3A29', '#B0835A', '#fff'], ['#4B2E83', '#8B6BC2', '#fff'], ['#F3EAD7', '#E6D3A8', '#33291a'], ['#111827', '#374151', '#fff']];
 // 사진 배경: img/bg 에 앱이 직접 그린 자연 풍경 (저작권 걱정 없음) + 내 사진
-const PHOTOS = ['forest', 'sky', 'sea', 'mountains', 'space', 'meadow', 'dawn', 'lake', 'aurora', 'wheat', 'moon', 'waterfall'];
+export const PHOTOS = ['forest', 'sky', 'sea', 'mountains', 'space', 'meadow', 'dawn', 'lake', 'aurora', 'wheat', 'moon', 'waterfall'];
 const BACK_KEY = 'dailybible.imgBack';
 let back = localStorage.getItem(BACK_KEY) || 'p:sea', imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' }, myPhoto = null;
 const pics = {};
@@ -326,8 +326,9 @@ function openImage() {
     `${bookName(passage.book, 'en').replace(/\s/g, '')}-${passage.chapter}-${Math.min(...sel)}.png`);
 }
 /** 아무 말씀이나 이미지로 (오늘의 말씀 등) */
-export function openImageFor(text, label, lang, name = 'verse.png') {
+export function openImageFor(text, label, lang, name = 'verse.png', photo = '') {
   img = { text, label, name };
+  if (photo && PHOTOS.includes(photo)) back = 'p:' + photo;
   imageLang = lang;
   renderBacks();
   drawImage();
