@@ -15,6 +15,7 @@ import { syncNotes, stopSync } from './notes-store.js';
 import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
+import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { parseRef } from './ref.js';
 import { SIZES } from './brand.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
@@ -38,6 +39,7 @@ function paintMarks() {
   const read = readOn(state, state, today());
   $('readMark').textContent = read ? '✓ ' + t('readMarkOn') : '○ ' + t('readMarkAdd');
   $('readMark').setAttribute('aria-pressed', String(read));
+  renderGuide();
 }
 
 // 장을 끝까지 읽으면(마지막 절이 보이고 15초 넘게 머물면) 읽음 기록·읽기표 체크
@@ -193,7 +195,8 @@ async function renderText(target) {
   checkEnd();
 }
 
-function go({ book, chapter, verse = null }) {
+function go({ book, chapter, verse = null, day = null }) {
+  setGuideDay(day);
   showView('read');
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (book !== state.book || (chapter || 1) !== state.chapter) remember(state, 'opens', `${book}.${chapter || 1}`, today());
@@ -297,6 +300,7 @@ $('readMark').onclick = () => {
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
+initGuide(go);
 initSearch(go);
 initPlanner(go);
 initStudy(go);

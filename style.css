@@ -415,3 +415,13 @@ body.selecting .tabbar{display:none}
 .plan-opt{display:grid;text-align:start;gap:2px;padding:10px 12px}
 .plan-opt small{color:var(--muted);font-size:13px;font-weight:400}
 .plan-opt[aria-checked=true]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}
+
+/* 읽기 화면: 오늘 읽을 곳 안내 */
+.guide-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .4rem .8rem; margin: .2rem 0 .6rem; padding: .45rem .7rem; border-radius: 10px; background: color-mix(in srgb, var(--accent) 10%, var(--card)); }
+.guide-top .link { font-weight: 600; }
+.guide-end { margin: 1rem 0; }
+.guide-end h3 { margin: 0 0 .5rem; font-size: 1rem; }
+.guide-end .chips { margin-bottom: .7rem; }
+.guide-chip.done { opacity: .6; }
+.guide-chip.here { border-color: var(--accent); font-weight: 700; }
+.guide-end .primary { width: 100%; }

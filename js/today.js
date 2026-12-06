@@ -78,7 +78,7 @@ export async function renderToday() {
           const ok = it.done || readOn(state, it, d);
           return el('span', { class: `wk-item${ok ? ' ok' : ''}` },
             el('button', { type: 'button', class: 'check-dot', 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, d, it.i, !it.done, now); save(); renderToday(); } }, ok ? '✓' : ''),
-            el('button', { type: 'button', class: 'link', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null }) }, itemLabel(it)));
+            el('button', { type: 'button', class: 'link', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null, day: d }) }, itemLabel(it)));
         }) : el('span', { class: 'small' }, t('noToday'))));
     });
     week.replaceChildren(el('div', { class: 'card-head' }, el('h3', {}, t('weekReading')), el('button', { type: 'button', class: 'link', onclick: openPlanner }, t('plans') + ' ›')), ...rows, foot);
