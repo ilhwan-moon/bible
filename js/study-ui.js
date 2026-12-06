@@ -7,6 +7,7 @@ import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
 import { today } from './plans.js';
+import { glossOf } from './study.js';
 import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
@@ -35,16 +36,19 @@ export function paintStudy() {
   if (!passage) return;
   const marks = marksIn(state.hl, passage.book, passage.chapter);
   const noted = notesIn(notes, passage.book, passage.chapter);
+  const ko = VERSIONS[passage.shown[0].v].lang === 'ko', gloss = ko ? glossMode() : 'off', seen = new Set();
+  // 낱말 표시를 바꿨으면 장 전체를 다시 (같은 낱말은 장에서 처음 한 번만 뜻을 위에)
+  if ($('text').dataset.gloss !== gloss) { for (const t of $('text').querySelectorAll('.t[data-sig]')) delete t.dataset.sig; $('text').dataset.gloss = gloss; }
   for (const row of $('text').querySelectorAll('.verse')) {
     const v = Number(row.dataset.v), m = marks[v] || {};
     if (m.c) row.dataset.hl = m.c; else delete row.dataset.hl;
     row.classList.toggle('sel', sel.has(v) && !part);
     const span = row.querySelector('p:not(.parallel) .t'), version = passage.shown[0].v;
     const mine = (m.p || []).filter(x => x[3] === version);
-    const sig = JSON.stringify(mine);
-    if (span && span.dataset.sig !== sig && (mine.length || span.dataset.sig)) {
-      span.replaceChildren(...segments(verseText(v), mine, version).map(([txt, c]) => (c ? el('mark', { class: `hl-${c}` }, txt) : txt)));
-      span.dataset.sig = mine.length ? sig : '';
+    const sig = JSON.stringify(mine) + gloss;
+    if (span && span.dataset.sig !== sig) {
+      span.replaceChildren(...segments(verseText(v), mine, version).flatMap(([txt, c]) => { const inner = glossNodes(txt, ko, seen); return c ? [el('mark', { class: `hl-${c}` }, inner)] : inner; }));
+      span.dataset.sig = sig;
     }
     const tags = row.querySelector('.tags');
     const list = noted[v] || [];
@@ -115,6 +119,33 @@ function readSelection() {
   sel.clear(); sel.add(part.v);
   paintStudy();
   renderBar();
+}
+
+// ── 어려운 낱말: 개역한글의 옛말에 짧은 뜻을 위에 (뜻 위에 · 밑줄만 · 끄기)
+const GLOSS_MODES = ['above', 'line', 'off'];
+export const glossMode = () => { const m = lsGet('dailybible.glossMode', 'above'); return GLOSS_MODES.includes(m) ? m : 'above'; };
+function glossNodes(text, ko, seen) {
+  const mode = ko ? glossMode() : 'off';
+  if (mode === 'off') return [text];
+  const out = [];
+  let at = 0, m;
+  const re = /\S+/g;
+  while ((m = re.exec(text))) {
+    const [g] = glossOf(m[0]);
+    if (!g) continue;
+    const first = !seen.has(g[1]);
+    seen.add(g[1]);
+    if (m.index > at) out.push(text.slice(at, m.index));
+    out.push(el('span', { class: 'hw', title: g[2], 'data-g': mode === 'above' && first ? g[3] : null, 'data-w': m[0] }, m[0]));
+    at = re.lastIndex;
+  }
+  if (at < text.length) out.push(text.slice(at));
+  return out;
+}
+export function renderGlossBtn() {
+  const m = glossMode();
+  $('glossBtn').textContent = '📕 ' + t('gloss_' + m);
+  $('glossBtn').setAttribute('aria-pressed', String(m !== 'off'));
 }
 
 // ── 형광펜 바로 칠하기: 켜 두면 끌어 고른 글자가 손을 떼는 대로 칠해집니다 (여러 절도)
@@ -415,6 +446,16 @@ export function initStudy(goTo) {
     selTimer = setTimeout(readSelection, 300);
   });
   $('text').addEventListener('mouseup', e => { if (e.button === 0 && hlAuto()) setTimeout(autoPaint, 0); });
+  $('glossBtn').onclick = () => { lsSet('dailybible.glossMode', GLOSS_MODES[(GLOSS_MODES.indexOf(glossMode()) + 1) % 3]); renderGlossBtn(); paintStudy(); toast('📕 ' + t('glossHelp_' + glossMode())); };
+  // 표시된 낱말을 누르면 그 낱말의 뜻 (절 고르기는 하지 않음)
+  $('text').addEventListener('click', e => {
+    const w = e.target.closest?.('.hw');
+    if (!w || String(getSelection()) || !passage) return;
+    e.stopPropagation();
+    const v = Number(w.closest('.verse').dataset.v);
+    openDict({ book: passage.book, chapter: passage.chapter, lang: 'ko', verses: [{ n: v, text: verseText(v) }], word: w.dataset.w });
+  }, true);
+  renderGlossBtn();
   $('hlAuto').onclick = () => { lsSet('dailybible.hlAuto', hlAuto() ? '0' : '1'); renderHlBar(); };
   renderHlBar();
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && !document.querySelector('dialog[open]')) clearSel(); });
@@ -423,6 +464,7 @@ export function initStudy(goTo) {
 /** 언어를 바꿨을 때 */
 export function renderStudy() {
   renderHlBar();
+  renderGlossBtn();
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-label', t('color_' + b.dataset.c));
   paintStudy();
   renderBar();

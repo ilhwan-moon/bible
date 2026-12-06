@@ -24,6 +24,7 @@ export function openDict(p) {
     v.text.split(/\s+/).filter(Boolean).flatMap((tok, i) => [i ? ' ' : null, el('button', { type: 'button', class: `dc-w${p.lang === 'ko' && glossOf(tok).length ? ' gl' : ''}`, onclick: () => look(tok, v) }, tok)]))));
   $('dictOut').replaceChildren(el('p', { class: 'small' }, t('dictHelp')));
   $('dictDlg').showModal();
+  if (p.word && p.verses[0]) look(p.word, p.verses[0]); // 본문의 어려운 낱말을 눌렀을 때 바로 그 뜻
 }
 
 function look(token, verse) {
