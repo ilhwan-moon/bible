@@ -263,9 +263,9 @@ function openIcons() {
 // ── 말씀 이미지
 const BACKS = [['#1F3A5F', '#3B6EA5', '#fff'], ['#2F5D50', '#6AA38F', '#fff'], ['#5B3A29', '#B0835A', '#fff'], ['#4B2E83', '#8B6BC2', '#fff'], ['#F3EAD7', '#E6D3A8', '#33291a'], ['#111827', '#374151', '#fff']];
 // 사진 배경: img/bg 에 앱이 직접 그린 자연 풍경 (저작권 걱정 없음) + 내 사진
-export const PHOTOS = ['forest', 'sky', 'sea', 'mountains', 'space', 'meadow', 'dawn', 'lake', 'aurora', 'wheat', 'moon', 'waterfall'];
+export const PHOTOS = ['p-oceandawn', 'p-forest', 'p-mountain', 'p-mistsea', 'p-valley', 'p-shore', 'forest', 'sky', 'sea', 'mountains', 'space', 'meadow', 'dawn', 'lake', 'aurora', 'wheat', 'moon', 'waterfall'];
 const BACK_KEY = 'dailybible.imgBack';
-let back = localStorage.getItem(BACK_KEY) || 'p:sea', imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' }, myPhoto = null;
+let back = localStorage.getItem(BACK_KEY) || 'p:p-oceandawn', imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' }, myPhoto = null;
 const pics = {};
 function picture(src) {
   return pics[src] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
