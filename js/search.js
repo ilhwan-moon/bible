@@ -6,6 +6,9 @@ import { parseRef } from './ref.js';
 import { today } from './plans.js';
 import { remember } from './progress.js';
 import { bookName, refLabel, save, state, t } from './store.js';
+import { notes } from './notes-store.js';
+import { listMarks, listNotes } from './study.js';
+import { editNote, openNotes } from './study-ui.js';
 
 let go = () => {};
 let request = 0;
@@ -66,6 +69,7 @@ async function run(e) {
   $('bars').replaceChildren(); $('hits').replaceChildren(); $('searchStatus').textContent = '';
   const refs = parseRef(query).filter(r => r.chapter).slice(0, 4);
   $('searchGo').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => choose(r) }, `${t('go')}: ${refLabel(r)}`)));
+  showMine(query);
   const terms = parseQuery(query, VERSIONS[version].lang);
   if (!terms.length) return;
   if (e) { remember(state, 'terms', query.toLowerCase().slice(0, 40), today()); save(); } // 직접 찾은 것만 (범위·번역 바꿀 때는 빼고)
@@ -77,6 +81,21 @@ async function run(e) {
   } catch {
     if (mine === request) $('searchStatus').textContent = t('error');
   }
+}
+
+/** 내 노트·형광펜·단어장에서도 찾기 */
+function showMine(query) {
+  const q = query.toLowerCase();
+  const chip = (label, onclick) => el('button', { type: 'button', class: 'chip', onclick }, label);
+  const found = q.length < 1 ? [] : [
+    ...listNotes(notes, { q: query }).slice(0, 8).map(n => chip(`📝 ${n.title || n.body.slice(0, 20)}`, () => { $('searcher').close(); editNote(n); })),
+    ...listMarks(state.hl).filter(m => [m.x, ...(m.p || []).map(p => p[4])].some(x => x?.toLowerCase().includes(q))).slice(0, 8)
+      .map(m => chip(`🖍 ${refLabel(m)}`, () => { $('searcher').close(); go(m); })),
+    ...state.words.filter(w => (w.w + ' ' + w.m + ' ' + w.memo).toLowerCase().includes(q)).slice(0, 8)
+      .map(w => chip(`⭐ ${w.w}`, () => { $('searcher').close(); openNotes(); $('notesTabs').querySelector('[data-tab=words]').click(); $('wordsQ').value = w.w; $('wordsQ').oninput(); })),
+  ];
+  $('searchMine').hidden = !found.length;
+  $('searchMine').replaceChildren(...(found.length ? [el('span', { class: 'small' }, t('searchMine')), el('div', { class: 'chips' }, found)] : []));
 }
 
 export function openSearch() {
