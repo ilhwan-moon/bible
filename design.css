@@ -452,3 +452,10 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
 .bm-row .bm-go{margin:0 0 10px}
 .bm-row .mark-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .bm-row .bm-del{margin-bottom:10px}
+
+/* 아이폰·아이패드: 화면이 옆으로 밀리거나 통째로 출렁이지 않게, 입력칸을 눌러도 확대되지 않게 */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;overflow-x:clip;overscroll-behavior:none}
+body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
+@media (pointer:coarse){input,select,textarea{font-size:max(16px,1em)}.sel-chip select{font-size:16px}}
+/* 가로로 놓은 아이폰: 노치 쪽 안전 여백 */
+@media (orientation:landscape) and (max-height:500px){header,main,.page,#viewToday{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
