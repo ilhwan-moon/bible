@@ -245,7 +245,7 @@ test('형광펜·아이콘: 칠하기, 지우기, 정리, 합치기', async () =
   assert.deepEqual(iconCounts(hl), [['❤️', 1]]);
   assert.equal(listMarks(hl, { color: 'green' }).length, 0);
   assert.equal(listMarks(hl, { icon: '❤️' })[0].verse, 16);
-  assert.deepEqual(cleanMarks({ '42.3.16': { c: 'red' }, '99.1.1': { c: 'yellow' }, '42.99.1': { c: 'yellow' }, '0.1.1': { c: 'blue', i: '🙏', x: 1, t: 5 } }), { '0.1.1': { c: 'blue', i: '🙏', t: 5 } });
+  assert.deepEqual(cleanMarks({ '42.3.16': { c: 'magenta' }, '99.1.1': { c: 'yellow' }, '42.99.1': { c: 'yellow' }, '0.1.1': { c: 'blue', i: '🙏', x: 1, t: 5 } }), { '0.1.1': { c: 'blue', i: '🙏', t: 5 } });
   assert.deepEqual(mergeMarks({ a: { c: 'yellow', t: 1 } }, { a: { c: 'blue', t: 2 }, b: { c: 'pink', t: 1 } }), { a: { c: 'blue', t: 2 }, b: { c: 'pink', t: 1 } });
 });
 
