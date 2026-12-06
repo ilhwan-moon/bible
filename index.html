@@ -25,15 +25,28 @@
 <header>
   <div class="bar-top">
     <span id="appName" class="app-name"></span>
-    <button id="openPlanner" type="button" data-t="plans">읽기표</button>
-    <button id="openNotes" type="button" data-t="notes">노트</button>
-    <button id="openSearch" type="button" data-t="search">검색</button>
-    <button id="openSettings" type="button" data-t="settings">설정</button>
+    <span id="viewName" class="view-name"></span>
+    <button id="openSettings" type="button" class="icon-btn" data-label="settings">⚙</button>
   </div>
-  <button id="where" type="button" class="where" aria-haspopup="dialog"></button>
+  <div id="readBar" class="read-bar">
+    <div class="where-row">
+      <button id="prevTop" type="button" class="icon-btn" data-label="prev">‹</button>
+      <button id="where" type="button" class="where" aria-haspopup="dialog"></button>
+      <button id="nextTop" type="button" class="icon-btn" data-label="next">›</button>
+    </div>
+    <div class="read-tools">
+      <form id="quickFind" class="quick-find" role="search"><input id="quickInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search"></form>
+      <select id="quickPar" data-label="version2"></select>
+      <div class="seg"><button id="fontDown" type="button" data-label="smaller">가−</button><button id="fontUp" type="button" data-label="larger">가+</button></div>
+      <button id="inkToggle" type="button" class="ink-btn"></button>
+    </div>
+    <div id="quickSuggest" class="chips quick-suggest" hidden></div>
+  </div>
 </header>
 
-<main id="reader">
+<section id="viewToday" class="view" hidden><div id="todayBox"></div></section>
+
+<main id="reader" class="view">
   <p id="status" role="status"></p>
   <button id="chapterNotes" type="button" class="chip chapter-notes" hidden></button>
   <article id="text"></article>
@@ -41,7 +54,6 @@
   <div class="chips">
     <button id="mark" type="button" class="chip"></button>
     <button id="readMark" type="button" class="chip"></button>
-    <button id="inkToggle" type="button" class="chip"></button>
   </div>
   <div class="pager">
     <button id="prev" type="button" data-t="prev">이전 장</button>
@@ -119,12 +131,8 @@
   <div class="row"><button id="imageSave" type="button" data-t="imageSave">저장</button><button id="imageShare" type="button" class="primary" data-t="share">공유</button></div>
 </dialog>
 
-<dialog id="notesDlg" class="full">
-  <div class="dialog-head">
-    <h2 data-t="notes">노트</h2>
-    <form method="dialog"><button data-t="close">닫기</button></form>
-  </div>
-  <div id="notesTabs" class="tabs"><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="marks" data-t="marksTab">형광펜·아이콘</button><button type="button" data-tab="words" data-t="words">단어장</button></div>
+<section id="notesDlg" class="view page" hidden>
+  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew">새 노트</button></div>
     <div id="notebooks" class="chips"></div>
@@ -140,7 +148,16 @@
     <div id="markFilters" class="chips swatches"></div>
     <div id="markList"></div>
   </section>
-</dialog>
+  <section id="reviewPane" hidden>
+    <p class="small" data-t="reviewHelp"></p>
+    <div id="reviewDates" class="date-chips"></div>
+    <div id="reviewList"></div>
+  </section>
+  <section id="inkPane" hidden>
+    <p class="small" data-t="inkShelfHelp"></p>
+    <div id="inkPaneList"></div>
+  </section>
+</section>
 
 <dialog id="noteDlg" class="full">
   <form id="noteForm">
@@ -206,12 +223,10 @@
   <div id="hits"></div>
 </dialog>
 
-<dialog id="planner" class="full">
-  <div class="dialog-head">
-    <h2 data-t="plans">읽기표</h2>
-    <form method="dialog"><button data-t="close">닫기</button></form>
-  </div>
-  <label class="inline"><span data-t="year">연도</span><select id="planYear"></select></label>
+<section id="planner" class="view page" hidden>
+  <label class="inline year-pick"><span data-t="year">연도</span><select id="planYear"></select></label>
+  <section id="progSum" class="prog-sum"></section>
+  <h3 data-t="plans">읽기표</h3>
   <p id="churchToday" class="church-today" hidden></p>
   <p id="planEmpty" class="small" data-t="planEmpty"></p>
   <div id="planList"></div>
@@ -231,7 +246,7 @@
   <div class="records-head"><h3 data-t="records">내 말씀 기록</h3><select id="recordsScope" data-label="records"></select></div>
   <div id="planRecords"></div>
   <p id="planNote" class="small"></p>
-</dialog>
+</section>
 
 <dialog id="settings">
   <div class="dialog-head">
@@ -275,6 +290,14 @@
     <p id="importStatus" class="small" role="status" data-t="importHelp"></p>
   </section>
 </dialog>
+
+<nav id="tabbar" class="tabbar">
+  <button type="button" data-view="today"><span>☀︎</span><b data-t="tabToday">오늘</b></button>
+  <button type="button" data-view="read"><span>📖</span><b data-t="tabRead">읽기</b></button>
+  <button type="button" data-view="progress"><span>📊</span><b data-t="tabProgress">현황</b></button>
+  <button type="button" data-view="mine"><span>🖍</span><b data-t="tabMine">내 기록</b></button>
+  <button type="button" data-view="search"><span>🔍</span><b data-t="search">검색</b></button>
+</nav>
 
 <script type="module" src="js/app.js"></script>
 </body>

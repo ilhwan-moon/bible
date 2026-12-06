@@ -418,7 +418,7 @@ addEventListener('keydown', e => {
 });
 
 // ── 내 성경책
-function openShelf() {
+export function openShelf() {
   flush();
   const list = books();
   const row = b => {
@@ -437,7 +437,7 @@ function openShelf() {
   if (!$('inkShelf').open) $('inkShelf').showModal();
 }
 function useBook(id) { flush(); I.nb = id; ls('dailybible.inkNb', id); I.onlyDate = ''; $('inkShelf').close(); setInk(true); }
-function openPage(nb, book, chapter, date) {
+export function openPage(nb, book, chapter, date) {
   flush();
   I.nb = nb; ls('dailybible.inkNb', nb);
   I.onlyDate = date;

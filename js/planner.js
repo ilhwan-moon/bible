@@ -8,6 +8,8 @@ import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDo
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { iconCounts } from './study.js';
 import { noteCount } from './study-ui.js';
+import { isView, showView } from './views.js';
+import { progressSummary } from './progress-sum.js';
 
 let go = () => {};
 let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
@@ -29,7 +31,7 @@ function items(plan, d) {
   const list = day(state, plan, d);
   return el('ul', { class: 'items' }, list.map(it => el('li', {},
     el('button', { type: 'button', class: 'check', 'aria-pressed': String(it.done), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => toggle(plan, d, it.i, !it.done) }, it.done ? '✓' : ''),
-    el('button', { type: 'button', class: 'chip', onclick: () => { $('planner').close(); go({ book: it.book, chapter: it.chapter, verse: it.from || null }); } }, itemLabel(it)))));
+    el('button', { type: 'button', class: 'chip', onclick: () => { go({ book: it.book, chapter: it.chapter, verse: it.from || null }); } }, itemLabel(it)))));
 }
 
 function card(plan, now) {
@@ -81,6 +83,7 @@ function render() {
   $('planEmpty').hidden = mine.length > 0;
   renderAdd(now);
 
+  $('progSum').replaceChildren(...progressSummary(year, now, go));
   const st = stats(state, year, now);
   const first = mine[0] && summary(state, mine[0], now);
   const tile = (label, value, sub) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), sub ? el('span', { class: 'small' }, sub) : null);
@@ -98,7 +101,7 @@ function render() {
   $('planHeat').replaceChildren(heatmap(year, heat(state, year), now, t('heatCell')));
   const scroller = $('planHeat').firstChild; // 이번 달이 보이게
   requestAnimationFrame(() => { scroller.scrollLeft = now.startsWith(year) ? scroller.scrollWidth * ((+now.slice(5, 7) - 0.5) / 12) - scroller.clientWidth / 2 : 0; });
-  $('planBooks').replaceChildren(bookGrid(bookMap(state, year), BOOKS.map((_, i) => short(i)), i => { $('planner').close(); go({ book: i, chapter: 1 }); }));
+  $('planBooks').replaceChildren(bookGrid(bookMap(state, year), BOOKS.map((_, i) => short(i)), i => { go({ book: i, chapter: 1 }); }));
   $('planNote').textContent = t('planLocal');
   renderReview(now);
   renderRecords();
@@ -116,8 +119,15 @@ async function renderChurch(now) {
   } catch { box.hidden = true; }
 }
 
+/** 오늘 우리 교회에서 읽은 사람 (로그인 · 교회 · 세기를 켰을 때만) */
+export async function churchLine(now = today()) {
+  const church = CHURCHES.find(c => c.id === state.church);
+  if (!church || !state.churchCount || !churchCounter) return '';
+  try { return '⛪ ' + fill(t('churchToday'), { church: church.name[state.lang], n: await churchCounter(church.id, now) }); } catch { return ''; }
+}
+
 const refOf = k => { const [book, chapter] = k.split('.').map(Number); return { book, chapter }; };
-const open = r => () => { $('planner').close(); go(r); };
+const open = r => () => { go(r); };
 
 /** 연말 되돌아보기: 12월이거나 지난해를 볼 때 */
 function renderReview(now) {
@@ -152,11 +162,12 @@ function renderRecords() {
 
 export async function openPlanner() {
   year ??= today().slice(0, 4);
-  $('planner').showModal();
+  showView('progress');
   render();
   await prepare(state.plans); // 교회 일정표를 받은 뒤 다시 그림
-  if ($('planner').open) render();
+  if (isView('progress')) render();
 }
+export const renderPlanner = () => { if (isView('progress')) render(); };
 
 /** 오늘 읽을 곳 (성경 찾기 맨 위에 보임): 지금 하는 읽기표 모두 */
 export async function todayItems() {

@@ -7,6 +7,8 @@ import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { bookName, refLabel, save, state, t } from './store.js';
+import { isView, showView } from './views.js';
+import { renderInkPane, renderReview } from './mine.js';
 
 let go = () => {};
 let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }] }
@@ -161,7 +163,7 @@ function openIcons() {
 
 // ── 말씀 이미지
 const BACKS = [['#1F3A5F', '#3B6EA5', '#fff'], ['#2F5D50', '#6AA38F', '#fff'], ['#5B3A29', '#B0835A', '#fff'], ['#4B2E83', '#8B6BC2', '#fff'], ['#F3EAD7', '#E6D3A8', '#33291a'], ['#111827', '#374151', '#fff']];
-let back = 0, imageLang = 'ko';
+let back = 0, imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' };
 function wrap(ctx, text, width) {
   const lines = [];
   for (const para of text.split('\n')) {
@@ -182,25 +184,31 @@ function drawImage() {
   ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   const css = getComputedStyle(document.documentElement);
   const family = (imageLang === 'ko' ? css.getPropertyValue('--font-ko') : css.getPropertyValue('--font-latin')) || 'serif';
-  const text = [...sel].sort((x, y) => x - y).map(verseText).join(' ');
+  const text = img.text;
   let size = 64, lines;
   for (; size > 26; size -= 2) { ctx.font = `${size}px ${family}`; lines = wrap(ctx, text, S - 200); if (lines.length * size * 1.55 < S - 380) break; }
   ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
   const h = lines.length * size * 1.55, top = (S - h) / 2 - 40;
   lines.forEach((l, i) => ctx.fillText(l, S / 2, top + size * 1.55 * (i + 0.5)));
   ctx.font = `600 ${Math.max(30, size * 0.62)}px ${family}`;
-  ctx.fillText(`${selLabel()} · ${versionShort()}`, S / 2, top + h + 80);
+  ctx.fillText(img.label, S / 2, top + h + 80);
   ctx.globalAlpha = 0.7; ctx.font = '28px system-ui, sans-serif';
   ctx.fillText($('appName').textContent, S / 2, S - 70);
   ctx.globalAlpha = 1;
 }
 function openImage() {
-  imageLang = VERSIONS[passage.shown[0].v].lang.slice(0, 2);
-  $('imageBacks').replaceChildren(...BACKS.map(([a, b], i) => el('button', { type: 'button', class: 'swatch', style: `background:linear-gradient(135deg,${a},${b})`, 'aria-label': `${t('background')} ${i + 1}`, 'aria-pressed': String(i === back), onclick: () => { back = i; openImage(); } })));
+  openImageFor([...sel].sort((x, y) => x - y).map(verseText).join(' '), `${selLabel()} · ${versionShort()}`, VERSIONS[passage.shown[0].v].lang.slice(0, 2),
+    `${bookName(passage.book, 'en').replace(/\s/g, '')}-${passage.chapter}-${Math.min(...sel)}.png`);
+}
+/** 아무 말씀이나 이미지로 (오늘의 말씀 등) */
+export function openImageFor(text, label, lang, name = 'verse.png') {
+  img = { text, label, name };
+  imageLang = lang;
+  $('imageBacks').replaceChildren(...BACKS.map(([a, b], i) => el('button', { type: 'button', class: 'swatch', style: `background:linear-gradient(135deg,${a},${b})`, 'aria-label': `${t('background')} ${i + 1}`, 'aria-pressed': String(i === back), onclick: e => { back = i; for (const x of $('imageBacks').children) x.setAttribute('aria-pressed', String(x === e.currentTarget)); drawImage(); } })));
   drawImage();
   if (!$('imageDlg').open) $('imageDlg').showModal();
 }
-const imageName = () => `${bookName(passage.book, 'en').replace(/\s/g, '')}-${passage.chapter}-${Math.min(...sel)}.png`;
+const imageName = () => img.name;
 const imageBlob = () => new Promise(r => $('imageCanvas').toBlob(r, 'image/png'));
 async function saveImage() {
   const url = URL.createObjectURL(await imageBlob());
@@ -209,20 +217,21 @@ async function saveImage() {
 }
 async function shareImage() {
   const file = new File([await imageBlob()], imageName(), { type: 'image/png' });
-  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: selLabel() }); } catch {} return; }
+  if (navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file], title: img.label }); } catch {} return; }
   saveImage();
 }
 
 // ── 노트 화면
-let filter = { nb: '', ref: null, q: '' }, tab = 'notes', markFilter = { color: '', icon: '' };
+let filter = { nb: '', ref: null, q: '' }, tab = 'marks', markFilter = { color: '', icon: '' };
 export function openNotes(f = {}) {
-  filter = { nb: '', ref: null, q: '', ...f };
-  tab = 'notes';
+  const { tab: want, ...rest } = f;
+  filter = { nb: '', ref: null, q: '', ...rest };
+  tab = want || (rest.ref || rest.nb || rest.q ? 'notes' : tab);
   $('notesQ').value = filter.q;
-  if (!$('notesDlg').open) $('notesDlg').showModal();
+  showView('mine');
   renderNotes();
 }
-const openRef = r => () => { $('notesDlg').close(); $('noteDlg').close(); go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
+const openRef = r => () => { $('noteDlg').close(); go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
 const when = ms => new Date(ms).toLocaleDateString(state.lang, { year: 'numeric', month: 'short', day: 'numeric' });
 
 function renderNotes() {
@@ -230,7 +239,11 @@ function renderNotes() {
   $('notesPane').hidden = tab !== 'notes';
   $('marksPane').hidden = tab !== 'marks';
   $('wordsPane').hidden = tab !== 'words';
+  $('reviewPane').hidden = tab !== 'review';
+  $('inkPane').hidden = tab !== 'ink';
   if (tab === 'marks') { renderMarks(); return; }
+  if (tab === 'review') { renderReview(go); return; }
+  if (tab === 'ink') { renderInkPane(); return; }
   if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
   $('notebooks').replaceChildren(
@@ -337,15 +350,15 @@ export function initStudy(goTo) {
     const note = putNote({ ...editing, title: $('noteTitle').value.trim(), body: $('noteBody').value, status: editing.nb === 'prayer' ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
-    if ($('notesDlg').open) renderNotes(); else openNotes({ nb: note.nb });
+    if (isView('mine')) renderNotes(); else openNotes({ nb: note.nb });
   };
   $('noteDelete').onclick = () => {
     if (!editing.id || !confirm(t('noteDeleteAsk'))) return;
     deleteNote(editing.id);
     $('noteDlg').close();
-    if ($('notesDlg').open) renderNotes();
+    if (isView('mine')) renderNotes();
   };
-  onNotes(() => { paintStudy(); if ($('notesDlg').open && !$('noteDlg').open) renderNotes(); });
+  onNotes(() => { paintStudy(); if (isView('mine') && !$('noteDlg').open) renderNotes(); });
   document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(readSelection, 300); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && !document.querySelector('dialog[open]')) clearSel(); });
 }
@@ -355,7 +368,7 @@ export function renderStudy() {
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-label', t('color_' + b.dataset.c));
   paintStudy();
   renderBar();
-  if ($('notesDlg').open) renderNotes();
+  if (isView('mine')) renderNotes();
 }
 
 export const noteCount = () => Object.values(notes).filter(n => !n.deleted).length;

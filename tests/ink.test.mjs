@@ -49,3 +49,20 @@ test('필기 되돌리기와 다시', () => {
   assert.equal(t.x, 0);
   assert.deepEqual(rev.edit.before, { x: 1 });
 });
+
+test('현황 요약: 그해 읽은 장, 구약·신약, 달마다', async () => {
+  const { yearRead } = await import('../js/progress-sum.js');
+  const r = yearRead({ '2026-01-02': ['0.1', '0.1', '42.3'], '2026-03-01': ['0.1'], '2025-12-31': ['1.1'] }, '2026');
+  assert.equal(r.all, 2); assert.equal(r.ot, 1); assert.equal(r.nt, 1);
+  assert.equal(r.months[0], 3); assert.equal(r.months[2], 1);
+});
+
+test('오늘의 말씀 목록이 모두 성경 책을 가리킴', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../js/today.js', import.meta.url), 'utf8');
+  const codes = /const CODES = '([^']+)'/.exec(src)[1].split(' ');
+  assert.equal(codes.length, 66);
+  const list = [...src.matchAll(/([1-3]?[a-z]{2,3}) \d+:\d+/g)].map(m => m[1]);
+  assert.ok(list.length > 90);
+  for (const c of list) assert.ok(codes.includes(c), c);
+});

@@ -92,13 +92,13 @@ function showMine(query) {
     ...listMarks(state.hl).filter(m => [m.x, ...(m.p || []).map(p => p[4])].some(x => x?.toLowerCase().includes(q))).slice(0, 8)
       .map(m => chip(`🖍 ${refLabel(m)}`, () => { $('searcher').close(); go(m); })),
     ...state.words.filter(w => (w.w + ' ' + w.m + ' ' + w.memo).toLowerCase().includes(q)).slice(0, 8)
-      .map(w => chip(`⭐ ${w.w}`, () => { $('searcher').close(); openNotes(); $('notesTabs').querySelector('[data-tab=words]').click(); $('wordsQ').value = w.w; $('wordsQ').oninput(); })),
+      .map(w => chip(`⭐ ${w.w}`, () => { $('searcher').close(); openNotes({ tab: 'words' }); $('wordsQ').value = w.w; $('wordsQ').oninput(); })),
   ];
   $('searchMine').hidden = !found.length;
   $('searchMine').replaceChildren(...(found.length ? [el('span', { class: 'small' }, t('searchMine')), el('div', { class: 'chips' }, found)] : []));
 }
 
-export function openSearch() {
+export function openSearch(query) {
   const scope = $('searchScope').value || 'all';
   options($('searchScope'), [['all', t('all')], ['ot', t('ot')], ['nt', t('nt')], ...BOOKS.map((_, i) => [i, bookName(i)])], scope);
   const kept = $('searchVersion').dataset.main === state.versions[0] && $('searchVersion').value;
@@ -106,7 +106,8 @@ export function openSearch() {
   $('searchVersion').dataset.main = state.versions[0];
   $('searchInput').placeholder = t('searchPlaceholder');
   $('searcher').showModal();
-  $('searchInput').focus();
+  if (typeof query === 'string' && query.trim()) { $('searchInput').value = query.trim(); run(new Event('submit')); }
+  else $('searchInput').focus();
 }
 
 export function initSearch(onGo) {

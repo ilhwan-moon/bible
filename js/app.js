@@ -1,7 +1,7 @@
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
 import { EXTERNAL, VERSIONS, loadBook } from './data.js';
-import { $, el } from './dom.js';
+import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
 import { initPlanner, openPlanner, setChurchCounter } from './planner.js';
 import { prepare, today } from './plans.js';
@@ -12,6 +12,10 @@ import { clean, onSave, refLabel, save, state, t } from './store.js';
 import { reconcile } from './sync.js';
 import { syncNotes, stopSync } from './notes-store.js';
 import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
+import { isView, onView, paintViews, showView } from './views.js';
+import { initToday, renderToday } from './today.js';
+import { parseRef } from './ref.js';
+import { SIZES } from './brand.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
 
 let auth = null, user = null, request = 0;
@@ -70,8 +74,15 @@ function renderUI() {
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); });
   $('where').textContent = refLabel({ book: state.book, chapter: state.chapter }) + ' ▾';
-  $('prev').disabled = state.book === 0 && state.chapter === 1;
-  $('next').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
+  $('prev').disabled = $('prevTop').disabled = state.book === 0 && state.chapter === 1;
+  $('next').disabled = $('nextTop').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
+  $('quickInput').placeholder = t('quickPlaceholder');
+  const [v1, v2] = state.versions;
+  options($('quickPar'), [['', t('parNone')], ...Object.entries(VERSIONS).filter(([k]) => k !== v1).map(([k, v]) => [k, '+ ' + v.short])], v2 || '');
+  $('fontDown').disabled = state.size <= 0;
+  $('fontUp').disabled = state.size >= SIZES.length - 1;
+  paintViews();
+  if (isView('today')) renderToday();
   renderSettings();
   paintMarks();
   renderStudy();
@@ -181,6 +192,8 @@ async function renderText(target) {
 }
 
 function go({ book, chapter, verse = null }) {
+  showView('read');
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (book !== state.book || (chapter || 1) !== state.chapter) remember(state, 'opens', `${book}.${chapter || 1}`, today());
   Object.assign(state, { book, chapter: chapter || 1, verse: verse || 1 });
   state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 6);
@@ -211,7 +224,7 @@ let scrollTimer = 0;
 addEventListener('scroll', () => {
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
-    if (document.querySelector('dialog[open]')) return;
+    if (!isView('read') || document.querySelector('dialog[open]')) return;
     const top = document.querySelector('header').getBoundingClientRect().bottom;
     const row = [...$('text').querySelectorAll('.verse')].find(r => r.getBoundingClientRect().bottom > top + 10);
     if (row) { state.verse = scrollY < 20 ? 1 : Number(row.dataset.v); save({ touch: false }); }
@@ -229,15 +242,45 @@ $('reader').addEventListener('touchend', e => {
   swipe = null;
 }, { passive: true });
 addEventListener('keydown', e => {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !isView('read') || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'ArrowLeft') step(-1);
   if (e.key === 'ArrowRight') step(1);
 });
 
 $('where').onclick = openFinder;
-$('openSearch').onclick = openSearch;
-$('openPlanner').onclick = openPlanner;
-$('openNotes').onclick = () => openNotes();
+// 아래 탭
+for (const b of $('tabbar').querySelectorAll('[data-view]')) b.onclick = () => {
+  const v = b.dataset.view;
+  if (v === 'search') openSearch();
+  else if (v === 'progress') openPlanner();
+  else if (v === 'mine') openNotes();
+  else showView(v);
+};
+onView(v => { if (v === 'today') renderToday(); if (v === 'read' && !$('text').childElementCount && !inkOn()) renderText(); });
+// 읽기 위 막대: 앞뒤 장, 한 칸 찾기(구절이면 바로 가고 낱말이면 검색), 함께 볼 번역, 글자 크기
+$('prevTop').onclick = () => step(-1);
+$('nextTop').onclick = () => step(1);
+function quickSuggest() {
+  const q = $('quickInput').value.trim();
+  const refs = q ? parseRef(q).slice(0, 6) : [];
+  $('quickSuggest').hidden = !q;
+  $('quickSuggest').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r) }, refLabel(r))),
+    ...(q ? [el('button', { type: 'button', class: 'chip', onclick: () => quickWord(q) }, '🔍 ' + t('findWord').replace('{q}', q))] : []));
+}
+function quickReset() { $('quickInput').value = ''; $('quickInput').blur(); quickSuggest(); }
+function quickGo(r) { quickReset(); go({ book: r.book, chapter: r.chapter || 1, verse: r.verse || null }); }
+function quickWord(q) { quickReset(); openSearch(q); }
+$('quickInput').oninput = quickSuggest;
+$('quickFind').onsubmit = e => {
+  e.preventDefault();
+  const q = $('quickInput').value.trim();
+  if (!q) return;
+  const [r] = parseRef(q);
+  if (r) quickGo(r); else quickWord(q);
+};
+$('quickPar').onchange = e => update({ versions: [state.versions[0], e.target.value].filter(Boolean) }, true);
+$('fontDown').onclick = () => update({ size: Math.max(0, state.size - 1) });
+$('fontUp').onclick = () => update({ size: Math.min(SIZES.length - 1, state.size + 1) });
 document.addEventListener('marks', paintMarks);
 $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
@@ -251,6 +294,7 @@ $('readMark').onclick = () => {
 };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
+initToday(go);
 initSearch(go);
 initPlanner(go);
 initStudy(go);
@@ -284,6 +328,7 @@ async function signedIn(u) {
   } catch { renderAuth('syncFail'); }
 }
 
+showView(new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
 initAuth(signedIn).then(a => {

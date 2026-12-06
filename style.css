@@ -263,3 +263,95 @@ button.link{border:0;background:none;min-height:40px;padding:4px 6px}
 .ink-page-row .chip{min-height:36px;padding:4px 10px}
 #inkShelf>button{width:100%;margin-top:10px}
 #inkBookColors .swatch[aria-pressed=true]{border:3px solid var(--fg)}
+/* ── 화면 개편: 아래 탭 · 읽기 막대 · 오늘 · 현황 · 내 기록 */
+:root{--tab-h:64px}
+body{padding-bottom:calc(var(--tab-h) + env(safe-area-inset-bottom))}
+.view-name{font-weight:700;font-size:17px}
+.icon-btn{min-width:44px;min-height:44px;padding:4px 10px;font-size:20px;line-height:1}
+.bar-top .icon-btn{border:0;background:none}
+.read-bar{margin-top:6px}
+.where-row{display:grid;grid-template-columns:48px minmax(0,1fr) 48px;gap:6px}
+.where-row .where{margin:0;font-size:18px}
+.read-tools{display:flex;gap:6px;align-items:center;margin-top:6px}
+.quick-find{flex:1;min-width:0}
+.quick-find input{width:100%;min-height:42px}
+.read-tools select,.read-tools button{min-height:42px;font-size:15px;padding:4px 8px}
+.read-tools select{max-width:9em}
+.seg{display:flex}
+.seg button{border-radius:0}
+.seg button:first-child{border-radius:10px 0 0 10px}
+.seg button:last-child{border-radius:0 10px 10px 0;border-left:0}
+.ink-btn{white-space:nowrap}
+.quick-suggest{margin:6px 0 0}
+@media (max-width:560px){
+  .read-tools{flex-wrap:wrap}
+  .quick-find{flex:1 1 100%}
+  .read-tools select{flex:1;max-width:none}
+}
+.tabbar{position:fixed;left:0;right:0;bottom:0;z-index:2;display:grid;grid-template-columns:repeat(5,1fr);background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabbar button{border:0;border-radius:0;background:none;min-height:var(--tab-h);display:grid;place-items:center;gap:0;padding:6px 2px;color:var(--muted)}
+.tabbar button span{font-size:20px;line-height:1.1}
+.tabbar button b{font-size:12px;font-weight:600}
+.tabbar [aria-current=page]{color:var(--accent);box-shadow:inset 0 3px var(--accent)}
+.tabbar [aria-current=page] b{font-weight:800}
+body.selecting .tabbar{display:none}
+.page,#viewToday{max-width:760px;margin:0 auto;padding:12px 16px 24px}
+.page h3,#viewToday h3{font-size:16px;margin:16px 0 8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px}
+.card h3{margin:2px 0 8px}
+.card-head{display:flex;justify-content:space-between;align-items:center}
+.card-head .link,.link{border:0;background:none;color:var(--accent);min-height:36px;padding:4px}
+.grow{flex:1;min-width:0;display:grid;text-align:start}
+.grow small,.row-card small{color:var(--muted);font-size:13px}
+.votd{background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 14%,var(--card)),var(--card))}
+.votd .eyebrow{font-size:13px;color:var(--muted);font-weight:600}
+.votd-text{font-family:var(--font-ko);font-size:calc(var(--size) * 1.12);line-height:1.7;margin:10px 0 4px}
+.votd-2{font-family:var(--font-latin);color:var(--muted);margin:4px 0;line-height:1.6}
+.votd-ref{font-weight:700;color:var(--accent);margin:6px 0 8px}
+.row-card{display:flex;gap:12px;align-items:center}
+.row-card b{font-size:18px}
+.row-btn{display:flex;gap:10px;align-items:center;width:100%;text-align:start;margin:4px 0;background:var(--bg)}
+.row-btn small{color:var(--muted)}
+.row-btn.done{color:var(--muted)}
+.check-dot{width:26px;height:26px;border-radius:50%;border:2px solid var(--line);display:grid;place-items:center;font-weight:800;color:var(--accent);flex:none}
+.row-btn.done .check-dot{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.church-line{text-align:center;margin:0 0 12px}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+.wk{display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;padding:6px 0;background:var(--bg)}
+.wk small{color:var(--muted);font-size:12px}
+.wk.on{background:color-mix(in srgb,var(--accent) 18%,var(--bg));border-color:var(--accent)}
+.wk.now{outline:2px solid var(--accent)}
+.wk.later{opacity:.55}
+.prog-sum{display:grid;grid-template-columns:120px minmax(0,1fr);gap:14px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin:8px 0}
+.ring{--p:0;width:120px;height:120px;border-radius:50%;display:grid;place-items:center;align-content:center;background:radial-gradient(closest-side,var(--card) 76%,transparent 77%),conic-gradient(var(--accent) calc(var(--p)*1%),var(--line) 0)}
+.ring b{font-size:22px}
+.ring small{font-size:11px;color:var(--muted);text-align:center;max-width:80px}
+.sum-nums{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sum-nums div{display:grid}
+.sum-nums b{font-size:19px}
+.sum-nums small{font-size:12px;color:var(--muted)}
+.sum-nums i{display:block;height:5px;border-radius:3px;margin-top:3px;background:linear-gradient(90deg,var(--accent) var(--w),var(--line) 0)}
+.month-bars{grid-column:1/-1;display:grid;grid-template-columns:repeat(12,1fr);gap:4px;height:70px;align-items:end}
+.month-bars div{display:grid;grid-template-rows:1fr auto;height:100%;text-align:center}
+.month-bars i{align-self:end;display:block;background:color-mix(in srgb,var(--accent) 55%,transparent);border-radius:3px 3px 0 0;min-height:2px}
+.month-bars .now i{background:var(--accent)}
+.month-bars small{font-size:10px;color:var(--muted)}
+.year-pick{display:flex;gap:8px;align-items:center}
+.sub-tabs{overflow-x:auto;margin-bottom:10px}
+.sub-tabs button{flex:none;white-space:nowrap;min-height:42px}
+#notesDlg>section{display:block}
+.date-chips{display:flex;gap:6px;overflow-x:auto;padding:4px 2px 8px}
+.date-chip{flex:none;display:grid;place-items:center;min-width:62px;padding:4px 6px}
+.date-chip small{font-size:11px;opacity:.8}
+.date-chip b{font-size:20px}
+.date-chip.sun:not([aria-pressed=true]) b{color:#c53030}
+.review-day{font-size:19px;margin:8px 0 10px}
+.small-cover{width:24px;height:32px;font-size:12px}
+.wide{width:100%;margin-top:8px}
+@media (min-width:760px){
+  .tabbar{grid-template-columns:repeat(5,minmax(0,120px));justify-content:center}
+}
+.page label{display:grid;gap:4px;margin:12px 0}
+.page label.inline{display:flex;gap:8px;align-items:center}
+.page .plan-add button{width:100%}
+.sub-tabs button{flex:1 0 auto;padding:6px 12px}

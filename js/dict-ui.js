@@ -61,7 +61,7 @@ export function renderWords(box, q = '') {
   box.replaceChildren(...(words.length ? words.map(w => el('article', { class: 'note-card word-card' },
     el('div', { class: 'note-top' }, el('h3', {}, w.w), el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { if (!confirm(t('wordDeleteAsk'))) return; state.words.splice(state.words.indexOf(w), 1); save(); renderWords(box, q); } }, '✕')),
     el('p', {}, w.m),
-    w.book !== undefined ? el('button', { type: 'button', class: 'chip', onclick: () => { $('notesDlg').close(); go({ book: w.book, chapter: w.chapter, verse: w.verse }); } }, refLabel(w)) : null,
+    w.book !== undefined ? el('button', { type: 'button', class: 'chip', onclick: () => { go({ book: w.book, chapter: w.chapter, verse: w.verse }); } }, refLabel(w)) : null,
     w.x ? el('p', { class: 'note-snippet' }, w.x) : null,
     el('p', { class: 'small' }, w.s))) : [el('p', { class: 'small' }, t('wordsEmpty'))]));
 }
