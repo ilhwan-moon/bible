@@ -141,6 +141,12 @@
   <label><span data-t="fontLatin">영어·스페인어 글꼴</span><select id="fontLatin"></select></label>
   <label><span data-t="size">글자 크기</span><select id="size"></select></label>
   <label><span data-t="leading">줄 간격</span><select id="leading"></select></label>
+  <fieldset>
+    <legend data-t="notify">매일 알림</legend>
+    <label class="inline"><input id="notifyOn" type="checkbox"><span data-t="notifyOn">매일 알림 받기</span></label>
+    <label><span data-t="notifyTime">시간</span><input id="notifyTime" type="time"></label>
+    <p id="notifyStatus" class="small" role="status"></p>
+  </fieldset>
   <section>
     <p id="who" class="small"></p>
     <button id="login" type="button"></button>

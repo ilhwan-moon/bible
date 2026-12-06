@@ -10,11 +10,15 @@ export const FIREBASE_CONFIG = {
   appId: '1:145911716463:web:632fa80100bf3e9c348b9a'
 };
 
+// 매일 알림(웹 푸시) 공개 키. Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서. 공개되어도 되는 값입니다.
+export const VAPID_KEY = 'BKqD7YOOQdQ-9T0lLQyZ8eCxzQZd8gCdkbuxTwyHxGXo7Zp_qtnPNOmNt1ASEonl9o5uBtbtwPcbwFElfjO3TWg';
+
 // 선택할 수 있는 교회. "교회 없음"은 항상 함께 나옵니다.
 export const CHURCHES = [
   {
     id: 'lacc',
     name: { ko: 'LA 중앙교회', en: 'LA Central Church', es: 'Iglesia Central de LA' },
     readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
+    memoryVerses: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/data.json', // 일요일 알림에 이번 주 성구암송
   },
 ];

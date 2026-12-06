@@ -209,3 +209,25 @@ test('내 말씀 기록과 되돌아보기', () => {
   const c = cleanProgress({ history: { 2027: { opens: { '42.3': 2, '0.999': 1 }, terms: { x: 1.5 } }, bad: {} } }, isPlanId, isDate);
   assert.deepEqual(c.history, { 2027: { opens: { '42.3': 2 } } });
 });
+
+test('매일 알림 글과 보낼 때', async () => {
+  const { message, due, weekVerse, label } = await import('../js/notify-text.js');
+  const state = { plans: [{ id: 'canon', year: 2027, start: '2027-01-01' }], done: {} };
+  const m = message(state, '2027-01-01', 'ko', null);
+  assert.equal(m.title, '매일 성경');
+  assert.match(m.body, /^오늘 읽을 곳: 창세기 1장/);
+  const all = { ...state, done: { '2027:canon': { '2027-01-01': Object.fromEntries(itemsOn(state.plans[0], '2027-01-01').map((_, i) => [i, '2027-01-01'])) } } };
+  assert.equal(message(all, '2027-01-01', 'ko', null), null); // 다 읽었으면 보내지 않음
+  assert.equal(message({ plans: [] }, '2027-01-01', 'en', null).body, 'Spend a moment in the Word today.');
+  assert.equal(label({ book: 18, chapter: 119, from: 25, to: 48 }, 'ko'), '시편 119편 25–48절');
+  const memory = { anchors: [{ week: '2026-09-06', index: 1 }], entries: [{ r: ['a'], v: [] }, { r: ['살후 1:7~9', 'x', 'y'], v: [{ ko: '가' }] }, { r: ['다음', 'n', 'n'], v: [{ ko: '나' }] }] };
+  assert.equal(weekVerse(memory, '2026-09-06', 'ko').ref, '살후 1:7~9');
+  assert.equal(weekVerse(memory, '2026-09-12', 'ko').ref, '살후 1:7~9'); // 같은 주 토요일
+  assert.equal(weekVerse(memory, '2026-09-13', 'ko').ref, '다음');
+  assert.match(message({ plans: [] }, '2026-09-13', 'ko', memory).body, /이번 주 성구암송: 다음 나/);
+  const at = iso => new Date(iso);
+  assert.deepEqual(due({ time: '07:00', tz: 'America/Los_Angeles' }, at('2026-12-06T15:10:00Z')), { date: '2026-12-06', send: true });
+  assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles' }, at('2026-12-06T14:50:00Z')).send, false);
+  assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles', lastSent: '2026-12-06' }, at('2026-12-06T15:10:00Z')).send, false);
+  assert.equal(due({ time: '07:00', tz: 'Asia/Seoul' }, at('2026-12-06T22:30:00Z')).date, '2026-12-07');
+});

@@ -1,0 +1,29 @@
+name: 매일 알림
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency: notify
+jobs:
+  send:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+    steps:
+      - name: 비밀값이 없으면 건너뜀
+        if: env.FIREBASE_SERVICE_ACCOUNT == ''
+        run: echo "FIREBASE_SERVICE_ACCOUNT 비밀값이 아직 없습니다."
+      - uses: actions/checkout@v4
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+      - uses: actions/setup-node@v4
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with:
+          node-version: 22
+      - name: 보내기
+        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        run: |
+          npm install --no-save --no-audit --no-fund firebase-admin@13
+          node scripts/notify.mjs

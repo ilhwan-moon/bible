@@ -76,7 +76,47 @@ function renderAuth(message) {
   $('login').textContent = !authReady ? t('loginPending') : user ? t('logout') : t('login');
   $('login').disabled = !auth;
   $('who').textContent = message ? t(message) : user ? (user.displayName || user.email) : t('guest');
+  renderNotify();
 }
+
+// 매일 알림: 켜면 이 기기의 푸시 토큰을 계정에 저장하고, GitHub Actions(scripts/notify.mjs)가 정한 시간에 보냅니다
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+const prefs = () => ({ on: state.notify, time: state.notifyTime, tz: Intl.DateTimeFormat().resolvedOptions().timeZone, lang: state.lang });
+function renderNotify(message) {
+  $('notifyOn').checked = state.notify;
+  $('notifyOn').disabled = !user;
+  $('notifyTime').value = state.notifyTime;
+  $('notifyStatus').textContent = message ? t(message)
+    : !user ? t('notifyNeedLogin')
+    : state.notify ? t('notifyReady').replace('{t}', state.notifyTime)
+    : ios && !standalone() ? t('notifyIos') : '';
+}
+$('notifyOn').onchange = async e => {
+  if (!user || !auth) { renderNotify(); return; }
+  if (!e.target.checked) {
+    state.notify = false; save(); renderNotify();
+    auth.notify(user.uid, prefs(), false).catch(() => {});
+    return;
+  }
+  if (ios && !standalone()) { renderNotify('notifyIos'); return; }
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) { renderNotify('notifyUnsupported'); return; }
+  $('notifyStatus').textContent = t('notifyWorking');
+  if ((await Notification.requestPermission()) !== 'granted') { renderNotify('notifyDenied'); return; }
+  try {
+    state.notify = true;
+    await auth.notify(user.uid, prefs(), true);
+    save(); renderNotify();
+  } catch (err) {
+    state.notify = false;
+    renderNotify(err?.message === 'unsupported' ? 'notifyUnsupported' : 'notifyFail');
+  }
+};
+$('notifyTime').onchange = e => {
+  if (!/^\d{2}:\d{2}$/.test(e.target.value)) return;
+  state.notifyTime = e.target.value; save(); renderNotify();
+  if (user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => renderNotify('notifyFail'));
+};
 
 function reveal(verse) {
   const row = verse && $('text').querySelector(`[data-v="${verse}"]`);
@@ -139,6 +179,7 @@ function step(d) {
 function update(patch, reload) {
   Object.assign(state, patch);
   if (patch.churchCount || patch.church) setTimeout(joinChurch);
+  if (patch.lang && user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => {});
   save();
   renderUI();
   if (reload) renderText(state.verse > 1 ? state.verse : null);

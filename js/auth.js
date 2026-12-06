@@ -1,4 +1,4 @@
-import { FIREBASE_CONFIG } from './config.js';
+import { FIREBASE_CONFIG, VAPID_KEY } from './config.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const authReady = Boolean(FIREBASE_CONFIG);
@@ -25,6 +25,15 @@ export async function initAuth(onChange) {
       tx.set(me, {});
       tx.set(dayRef, { readers: (day.data()?.readers || 0) + 1 });
     }),
+    // 매일 알림: 이 기기의 푸시 토큰과 시간을 users/{uid}/notify/settings 에 둡니다 (본인만 읽고 씀)
+    notify: async (uid, prefs, subscribe) => {
+      const ref = f.doc(db, 'users', uid, 'notify', 'settings');
+      if (!subscribe) return f.setDoc(ref, prefs, { merge: true });
+      const m = await import(SDK + 'firebase-messaging.js');
+      if (!(await m.isSupported())) throw new Error('unsupported');
+      const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
+      return f.setDoc(ref, { ...prefs, tokens: f.arrayUnion(token) }, { merge: true });
+    },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;
