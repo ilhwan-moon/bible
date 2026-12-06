@@ -10,7 +10,7 @@ import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { glossOf } from './study.js';
 import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
-import { initMemo, openMemo } from './memo.js';
+import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
@@ -546,6 +546,7 @@ export function initStudy(goTo) {
 /** 언어를 바꿨을 때 */
 export function renderStudy() {
   renderHlBar();
+  applyMemos();
   renderGlossBtn();
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-label', t('color_' + b.dataset.c));
   paintStudy();

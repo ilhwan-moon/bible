@@ -432,3 +432,8 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
 .memo-dlg .danger{color:#c0392b}
 .ink-memos{position:absolute;inset:0;pointer-events:none;z-index:3}
 .ink-memo{position:absolute;left:3px;width:24px;height:24px;min-height:0;padding:0;margin-top:8px;border:0;border-radius:7px;background:#fde68a;color:#854d0e;display:grid;place-items:center;pointer-events:auto;box-shadow:0 1px 3px #0002}
+/* 메모 감추기: 읽기 화면은 작은 표시만, 필기 화면은 여백 미리보기 숨김 */
+.memo-hide .memo-box{width:auto;padding:4px 10px;border-radius:999px}
+.memo-hide .memo-box .memo-text{display:none}
+.ink-memo-card{position:absolute;left:490px;width:182px;min-height:0;margin-top:6px;padding:6px 9px;border:0;border-radius:8px;background:#fef3c7ee;color:#5b3a06;box-shadow:0 1px 4px #0002;text-align:left;font:13px/1.45 system-ui,-apple-system,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;pointer-events:auto}
+.memo-hide .ink-memo-card{display:none}

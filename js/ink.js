@@ -11,7 +11,7 @@ import { COVERS, HL_INK, INK_LANGS, INK_MAX, INK_W, PEN_COLORS, SIZES, cleanDoc,
 import { today } from './plans.js';
 import { ICONS, glossOf, iconName, memosAt, newId, segments, setPart, vkey } from './study.js';
 import { notes, onNotes } from './notes-store.js';
-import { openMemo } from './memo.js';
+import { memoShown, openMemo, toggleMemos } from './memo.js';
 import { refLabel, save, state, t } from './store.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -124,6 +124,7 @@ function renderBar() {
     el('span', { class: 'sep' }),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, icon('undo', 20), el('small', {}, t('inkUndo'))),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, icon('redo', 20), el('small', {}, t('inkRedo'))),
+    el('button', { type: 'button', class: 'ink-tool memo-eye', title: t('memoToggle'), 'aria-pressed': String(memoShown()), onclick: toggleMemos }, icon(memoShown() ? 'eye' : 'eyeOff', 20), el('small', {}, t('memoShown'))),
     el('button', { type: 'button', class: `ink-tool${I.finger ? ' on' : ''}`, title: t('inkFinger'), onclick: toggleFinger }, icon('hand', 20), el('small', {}, t('inkFingerShort'))),
     el('button', { type: 'button', class: 'ink-tool', title: t('inkToRead'), onclick: () => setInk(false) }, icon('book', 20), el('small', {}, t('inkToRead'))),
     el('span', { class: 'ink-status', id: 'inkStatus' }, I.status),
@@ -232,11 +233,15 @@ function paintMemos() {
   for (const { v, top } of I.tops) {
     if (!v) continue;
     const list = memosAt(notes, c.book, c.chapter, v);
-    if (list.length) layer.append(el('button', { type: 'button', class: 'ink-memo', style: `top:${top}px`, title: list[0].body.slice(0, 80), 'aria-label': t('inkMemo'), onclick: () => openMemo(list[0].refs, list[0]) }, icon('note', 14)));
+    if (!list.length) continue;
+    const open = () => openMemo(list[0].refs, list[0]);
+    layer.append(el('button', { type: 'button', class: 'ink-memo', style: `top:${top}px`, title: list[0].body.slice(0, 80), 'aria-label': t('inkMemo'), onclick: open }, icon('note', 14)),
+      el('button', { type: 'button', class: 'ink-memo-card', style: `top:${top}px`, onclick: open }, list[0].body));
   }
   page.append(layer);
 }
 onNotes(() => { if (I.on) paintMemos(); });
+document.addEventListener('memoshow', () => { if (I.on) renderBar(); });
 function memoAt(y) {
   const a = anchor(y), c = I.ctx;
   if (!c || !a.v) return;
