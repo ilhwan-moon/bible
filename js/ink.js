@@ -6,6 +6,7 @@
 //  · 저장: 쓰고 나서 잠깐 뒤 이 기기에, 로그인했으면 계정(users/{uid}/ink/…)에도.
 import { loadBook, VERSIONS } from './data.js';
 import { $, el } from './dom.js';
+import { icon } from './icons.js';
 import { COVERS, HL_INK, INK_LANGS, INK_MAX, INK_W, PEN_COLORS, SIZES, cleanDoc, langOf, pageKey, pagesOf, pathD, segDist, summarize, undoOp } from './ink-model.js';
 import { today } from './plans.js';
 import { ICONS, glossOf, iconName, newId, segments, setPart, vkey } from './study.js';
@@ -53,14 +54,14 @@ export function renderInk(book, chapter) {
   document.documentElement.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
   const b = current();
   if (!b) {
-    area.replaceChildren(el('div', { class: 'ink-empty' }, el('div', { class: 'ink-empty-icon' }, '📕'), el('h3', {}, t('inkFirst')), el('p', { class: 'small' }, t('inkFirstHelp')),
-      el('button', { type: 'button', class: 'primary', onclick: () => editBook('') }, '＋ ' + t('inkNewBook'))));
+    area.replaceChildren(el('div', { class: 'ink-empty' }, el('div', { class: 'ink-empty-icon' }, icon('pen', 30)), el('h3', {}, t('inkFirst')), el('p', { class: 'small' }, t('inkFirstHelp')),
+      el('button', { type: 'button', class: 'primary', onclick: () => editBook('') }, icon('plus', 18, 2), t('inkNewBook'))));
     return;
   }
-  area.replaceChildren(
+  area.replaceChildren(...[
     el('div', { class: 'ink-bar', id: 'inkBar' }),
-    I.onlyDate ? el('p', { class: 'ink-note' }, el('span', {}, '📅 ' + fill(t('inkOnlyDate'), { d: I.onlyDate })), el('button', { type: 'button', onclick: () => { I.onlyDate = ''; renderInk(book, chapter); } }, t('showAll'))) : null,
-    el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading'))))));
+    I.onlyDate ? el('p', { class: 'ink-note' }, el('span', {}, icon('cal', 16), ' ' + fill(t('inkOnlyDate'), { d: I.onlyDate })), el('button', { type: 'button', onclick: () => { I.onlyDate = ''; renderInk(book, chapter); } }, t('showAll'))) : null,
+    el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading')))))].filter(Boolean));
   renderBar();
   mount(b, book, chapter);
 }
@@ -72,7 +73,7 @@ function renderBar() {
   let opts = [];
   if (I.tool === 'pen' || I.tool === 'text') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; renderBar(); } }));
   else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; renderBar(); } })),
-    el('button', { type: 'button', class: `ink-snap${I.snap ? ' on' : ''}`, title: t('inkSnapHelp'), onclick: () => { I.snap = !I.snap; ls('dailybible.inkSnap', I.snap ? '1' : '0'); renderBar(); } }, `✨ ${t('inkSnap')} ${I.snap ? 'ON' : 'OFF'}`)];
+    el('button', { type: 'button', class: `ink-snap${I.snap ? ' on' : ''}`, title: t('inkSnapHelp'), onclick: () => { I.snap = !I.snap; ls('dailybible.inkSnap', I.snap ? '1' : '0'); renderBar(); } }, icon('sparkle', 15), ` ${t('inkSnap')} ${I.snap ? 'ON' : 'OFF'}`)];
   else if (I.tool === 'icon') opts = [el('div', { class: 'ink-icons' }, ALL_ICONS.map(e => el('button', { type: 'button', class: I.icon === e ? 'on' : '', title: iconName(e, state.lang), onclick: () => { I.icon = e; renderBar(); } }, e)))];
   else if (I.tool === 'erase') opts = [el('span', { class: 'small' }, t('inkEraseHelp'))];
   const sizes = SIZES[I.tool] ? [el('span', { class: 'sep' }), ...SIZES[I.tool].map((_, i) => { const px = (I.tool === 'pen' ? 4 + i * 3 : 6 + i * 4) + 'px';
@@ -81,12 +82,12 @@ function renderBar() {
   bar.replaceChildren(
     el('button', { type: 'button', class: 'ink-book', title: t('inkShelf'), onclick: openShelf }, el('i', { class: 'cv', style: `background:${b0.color}` }), el('span', {}, b0.name)),
     el('span', { class: 'sep' }),
-    tool('pen', '✍', t('inkPen')), tool('hl', '🖍', t('inkHl')), tool('text', '🔤', t('inkText')), tool('icon', '⭐', t('icon')), tool('erase', '🧽', t('inkErase')),
+    tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')),
     el('span', { class: 'sep' }),
-    el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, '↶', el('small', {}, t('inkUndo'))),
-    el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, '↷', el('small', {}, t('inkRedo'))),
-    el('button', { type: 'button', class: `ink-tool${I.finger ? ' on' : ''}`, title: t('inkFinger'), onclick: toggleFinger }, '☝', el('small', {}, t('inkFingerShort'))),
-    el('button', { type: 'button', class: 'ink-tool', title: t('inkToRead'), onclick: () => setInk(false) }, '📖', el('small', {}, t('inkToRead'))),
+    el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, icon('undo', 20), el('small', {}, t('inkUndo'))),
+    el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, icon('redo', 20), el('small', {}, t('inkRedo'))),
+    el('button', { type: 'button', class: `ink-tool${I.finger ? ' on' : ''}`, title: t('inkFinger'), onclick: toggleFinger }, icon('hand', 20), el('small', {}, t('inkFingerShort'))),
+    el('button', { type: 'button', class: 'ink-tool', title: t('inkToRead'), onclick: () => setInk(false) }, icon('book', 20), el('small', {}, t('inkToRead'))),
     el('span', { class: 'ink-status', id: 'inkStatus' }, I.status),
     el('div', { class: 'ink-opts' }, opts, sizes));
 }
@@ -449,7 +450,7 @@ export function openShelf() {
       el('div', { class: 'ink-shelf-top' },
         el('span', { class: 'ink-cover', style: `background:${b.color}` }, '✝'),
         el('div', { class: 'ink-shelf-name' }, el('b', {}, b.name), el('div', { class: 'small' }, `${langOf(b.lang)[2][state.lang]} · ${fill(t('inkPages'), { n: pages.length })}`)),
-        el('button', { type: 'button', title: t('inkEditBook'), onclick: () => editBook(b.id) }, '✎'),
+        el('button', { type: 'button', title: t('inkEditBook'), onclick: () => editBook(b.id) }, icon('pen', 18)),
         el('button', { type: 'button', class: b.id === I.nb ? '' : 'primary', onclick: () => useBook(b.id) }, b.id === I.nb ? t('inkOpened') : t('inkOpen'))),
       pages.length ? el('div', { class: 'ink-pages' }, pages.slice(0, 30).map(p => el('div', { class: 'ink-page-row' },
         el('button', { type: 'button', class: 'chip', onclick: () => openPage(b.id, p.book, p.chapter, '') }, refLabel(p)),
