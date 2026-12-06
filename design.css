@@ -408,3 +408,15 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
 #quick .quick-row.scroll .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 #quick .quick-row.scroll .chips::-webkit-scrollbar{display:none}
 #quick .quick-row.scroll .chip{flex:none}
+/* 책 고르기: 전체 이름(창세기)을 크게, 줄임말(창)은 위에 작게 */
+.books button{padding:0 8px;gap:1px}
+.books button b{order:-1;font-size:11.5px;font-weight:600;color:var(--ink-3);letter-spacing:0}
+.books button small{font-size:14.5px;font-weight:650;color:var(--fg);white-space:normal;overflow:visible;text-overflow:clip;line-height:1.15;letter-spacing:-.03em;padding-right:6px}
+.books button[aria-current] small{color:var(--accent)}
+.books{grid-template-columns:repeat(4,minmax(0,1fr))}
+.books button small{word-break:break-all;overflow-wrap:anywhere;max-width:100%}
+.books button small{padding-right:0;font-size:14px}
+@media (min-width:760px){
+  .sheet>#panes{grid-template-columns:1.9fr 1fr 1fr}
+  .books{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
