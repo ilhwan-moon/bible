@@ -13,7 +13,7 @@ let verseRequest = 0;
 
 const choose = ref => { $('finder').close(); go(ref); };
 const chip = ref => el('button', { type: 'button', class: 'chip', onclick: () => choose(ref) }, refLabel(ref));
-const group = (title, items) => items.length ? el('div', { class: 'quick-row' }, el('span', { class: 'small' }, title), el('div', { class: 'chips' }, items)) : null;
+const group = (title, items, cls = '') => items.length ? el('div', { class: `quick-row ${cls}` }, el('span', { class: 'small' }, title), el('div', { class: 'chips' }, items)) : null;
 
 function quick() {
   const here = { book: state.book, chapter: state.chapter, verse: state.verse > 1 ? state.verse : null };
@@ -22,7 +22,7 @@ function quick() {
   $('quick').replaceChildren(...[
     group(t('resume'), [chip(here)]),
     today,
-    group(t('recent'), state.recent.filter(r => !same(r)).slice(0, 5).map(chip)),
+    group(t('recent'), state.recent.filter(r => !same(r)).slice(0, 10).map(chip), 'scroll'),
     group(t('bookmark'), state.marks.slice(0, 30).map(chip)),
   ].filter(Boolean));
   todayReading().then(refs => { const g = group(t('today'), refs.map(chip)); if (g) today.replaceChildren(g); });

@@ -404,3 +404,7 @@ body:has(#inkArea:not([hidden])) header{padding-bottom:4px}
 }
 body:has(#inkArea:not([hidden])) #reader{padding-top:8px}
 body:has(#inkArea:not([hidden])) #status:empty{display:none}
+/* 찾기 창의 최근 본 곳: 한 줄로 옆으로 밀어 보기 */
+#quick .quick-row.scroll .chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+#quick .quick-row.scroll .chips::-webkit-scrollbar{display:none}
+#quick .quick-row.scroll .chip{flex:none}

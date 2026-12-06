@@ -31,7 +31,7 @@ export function clean(s) {
   if (!FONTS.latin.some(x => x.id === st.fontLatin)) st.fontLatin = FONTS.latin[0].id;
   if (!SIZES[st.size]) st.size = 1;
   if (!LEADINGS[st.leading]) st.leading = 1;
-  st.recent = (Array.isArray(st.recent) ? st.recent : []).filter(valid).slice(0, 6);
+  st.recent = (Array.isArray(st.recent) ? st.recent : []).filter(valid).slice(0, 12);
   st.marks = (Array.isArray(st.marks) ? st.marks : []).filter(valid).slice(0, 500);
   st.hl = cleanMarks(st.hl);
   st.words = cleanWords(st.words);

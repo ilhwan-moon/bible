@@ -227,7 +227,7 @@ function go({ book, chapter, verse = null, day = null }) {
   for (const d of document.querySelectorAll('dialog[open]')) d.close();
   if (book !== state.book || (chapter || 1) !== state.chapter) remember(state, 'opens', `${book}.${chapter || 1}`, today());
   Object.assign(state, { book, chapter: chapter || 1, verse: verse || 1 });
-  state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 6);
+  state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 12);
   save();
   renderUI();
   renderText(verse);
@@ -298,7 +298,7 @@ $('nextTop').onclick = () => step(1);
 // 찾기 칸을 비운 채 누르면: 최근 찾은 것·최근 칠한 곳·최근 읽은 장
 function quickHistory() {
   const finds = recentFinds(), marks = listMarks(state.hl).filter(m => m.t).slice(0, 6);
-  const reads = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 6);
+  const reads = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 10);
   const sec = (title, items, extra) => items.length ? el('div', { class: 'hist-sec' }, el('div', { class: 'hist-head' }, el('span', { class: 'small' }, title), extra || null), el('div', { class: 'chips' }, items)) : null;
   const parts = [
     sec('🕘 ' + t('histFinds'), finds.map(f => el('button', { type: 'button', class: 'chip', onclick: () => f.r ? quickGo(f.r, f.q) : quickWord(f.q) }, (f.r ? '📖 ' : '🔍 ') + f.q)),
