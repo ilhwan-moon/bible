@@ -348,3 +348,20 @@ test('기도제목: 연도·대상·응답·이력 정리와 거르기', async (
   const st = prayStats(listNotes(notes, { nb: 'prayer' }));
   assert.deepEqual(st.years, [2026, 2025]); assert.deepEqual(st.st, { praying: 0, answered: 1, closed: 1 });
 });
+
+test('노트북마다 칸: 정리·날짜순·설교자로 거르기', async () => {
+  const { cleanNote, listNotes, nbStats, noteDay, fieldsOf } = await import('../js/study.js');
+  for (const nb of ['sermon', 'qt', 'family', 'study']) assert.ok(fieldsOf(nb).some(([k]) => k === 'date'), nb);
+  assert.deepEqual(fieldsOf('memo'), []);
+  const a = cleanNote({ id: 'sss01', nb: 'sermon', title: 'A', updated: 5, f: { date: '2026-11-29', speaker: ' 이재준 목사 ', bogus: 'x', place: '', apply: '감사' } });
+  assert.deepEqual(a.f, { date: '2026-11-29', speaker: '이재준 목사', apply: '감사' });
+  const b = cleanNote({ id: 'sss02', nb: 'sermon', title: 'B', updated: 9, f: { date: '2025-10-05', speaker: '김목사' } });
+  const c = cleanNote({ id: 'sss03', nb: 'sermon', title: 'C', updated: 1, f: { date: 'nope' } , created: Date.UTC(2026, 11, 6) });
+  assert.equal(c.f, undefined === c.f ? undefined : c.f); assert.equal(noteDay(c), '2026-12-06');
+  const notes = { a, b, c };
+  assert.deepEqual(listNotes(notes, { nb: 'sermon' }).map(n => n.title), ['C', 'A', 'B'], '설교 날짜순');
+  assert.deepEqual(listNotes(notes, { nb: 'sermon', tags: { speaker: '김목사' } }).map(n => n.title), ['B']);
+  assert.deepEqual(listNotes(notes, { nb: 'sermon', year: 2025 }).map(n => n.title), ['B']);
+  assert.deepEqual(listNotes(notes, { q: '감사' }).map(n => n.title), ['A'], '칸 내용도 검색');
+  assert.deepEqual(nbStats(Object.values(notes), 'sermon').tags.speaker, ['이재준 목사', '김목사']);
+});

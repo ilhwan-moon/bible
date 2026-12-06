@@ -208,7 +208,7 @@
       <h2 data-t="editNote">노트 고치기</h2>
       <div class="row"><button id="noteDelete" type="button" data-t="noteDelete">지우기</button><button class="primary" data-t="noteSave">저장</button></div>
     </div>
-    <label><span data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
+    <label><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
     <div class="row">
       <label><span data-t="notebook">노트북</span><select id="noteNb"></select></label>
       <label id="noteStatusBox"><span data-t="status">기도 상태</span><select id="noteStatus"></select></label>
@@ -228,9 +228,13 @@
         <div class="row pray-log-add"><input id="prayLogDay" type="date"><input id="prayLogText" class="grow" maxlength="500" autocomplete="off" enterkeyhint="done"><button id="prayLogAdd" type="button" class="chip" data-t="prayLogAdd">추가</button></div>
       </div>
     </div>
-    <div class="note-refs"><span class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="chips"></div>
+    <div id="noteFields" class="note-fields" hidden></div>
+    <div class="note-refs"><span id="noteRefsLbl" class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="chips"></div>
+      <div class="row note-ref-add"><input id="noteRefInput" autocomplete="off" enterkeyhint="done" data-label="noteRefAdd"><button id="noteRefAddBtn" type="button" class="chip" data-t="prayLogAdd">추가</button>
       <button id="noteAddRef" type="button" class="chip" data-t="noteAddRef">지금 보는 장 연결</button></div>
-    <label><span data-t="noteBody">내용</span><textarea id="noteBody" rows="14" maxlength="20000"></textarea></label>
+      <p id="noteRefErr" class="small danger" hidden></p></div>
+    <label><span id="noteBodyLbl" data-t="noteBody">내용</span><textarea id="noteBody" rows="14" maxlength="20000"></textarea></label>
+    <div id="noteFieldsAfter" class="note-fields after" hidden></div>
   </form>
 </dialog>
 

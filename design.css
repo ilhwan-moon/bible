@@ -492,3 +492,13 @@ body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
 .pray-box input,.pray-box textarea{background:var(--card)}
 .pray-log-add button{flex:0 0 auto}
 .pray-filter .chips{margin:0}
+
+/* 노트북마다 정해 둔 칸 */
+.note-fields{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;margin:4px 0 10px;padding:14px;border-radius:16px;background:var(--surface-2)}
+.note-fields.after{grid-template-columns:1fr}
+.note-fields input,.note-fields textarea{background:var(--card)}
+.note-ref-add{flex-wrap:wrap;align-items:center;gap:8px;margin-top:6px}
+.note-ref-add input{flex:1 1 180px;min-width:0}
+.note-ref-add button{flex:0 0 auto}
+.chip-label{align-self:center;margin-right:2px}
+#noteRefErr{color:#c0392b;margin:4px 0 0}

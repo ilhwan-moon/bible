@@ -143,7 +143,42 @@ export function cleanNote(n) {
     status: PRAY_STATUS.includes(n.status) ? n.status : '',
     created: Number.isFinite(n.created) ? n.created : updated, updated,
     ...(n.pray ? { pray: cleanPray(n.pray) } : {}),
+    ...(n.f && typeof n.f === 'object' ? { f: cleanFields(n.f) } : {}),
   };
+}
+
+// 노트 종류마다 적는 칸 [키, 모양] — date 날짜, text 한 줄, area 여러 줄, tag 한 줄(목록에서 골라 거르기)
+// 기도제목은 상태·이력이 있어 pray 로 따로 둡니다.
+export const NOTE_FIELDS = {
+  sermon: [['date', 'date'], ['speaker', 'tag'], ['place', 'tag'], ['series', 'text'], ['apply', 'area']],
+  qt: [['date', 'date'], ['observe', 'area'], ['apply', 'area'], ['prayLine', 'area']],
+  family: [['date', 'date'], ['leader', 'tag'], ['people', 'text'], ['hymn', 'text'], ['share', 'area']],
+  study: [['date', 'date'], ['group', 'tag'], ['leader', 'tag'], ['lesson', 'text'], ['questions', 'area']],
+};
+const FIELD_KINDS = Object.fromEntries(Object.values(NOTE_FIELDS).flat());
+export const fieldsOf = nb => NOTE_FIELDS[nb] || [];
+/** 아는 칸만, 알맞은 길이로 (노트북을 바꿔도 적은 것은 남겨 둡니다) */
+export function cleanFields(f) {
+  const out = {};
+  for (const [k, kind] of Object.entries(FIELD_KINDS)) {
+    const v = typeof f[k] === 'string' ? f[k].slice(0, kind === 'area' ? 4000 : 200) : '';
+    if (kind === 'date' ? isDay(v) : v.trim()) out[k] = kind === 'area' ? v : v.trim();
+  }
+  return out;
+}
+/** 노트의 날짜: 적은 날짜, 없으면 만든 날 */
+export const noteDay = n => n.f?.date || new Date(n.created || n.updated || Date.now()).toISOString().slice(0, 10);
+/** 목록에서 거를 때 쓰는 값 (기도 대상은 pray.who) */
+export const tagOf = (n, k) => (k === 'who' ? n.pray?.who : n.f?.[k]) || '';
+export const tagKeys = nb => (nb === 'prayer' ? ['who'] : fieldsOf(nb).filter(([, kind]) => kind === 'tag').map(([k]) => k));
+/** 그 노트북의 연도·태그 값들 (많이 쓴 것부터) */
+export function nbStats(list, nb) {
+  const years = new Set(), tags = {};
+  for (const n of list) {
+    years.add(nb === 'prayer' ? prayYear(n) : Number(noteDay(n).slice(0, 4)));
+    for (const k of tagKeys(nb)) { const v = tagOf(n, k); if (v) ((tags[k] ||= {})[v] = (tags[k][v] || 0) + 1); }
+  }
+  return { years: [...years].sort((a, b) => b - a), tags: Object.fromEntries(Object.entries(tags).map(([k, c]) => [k, Object.keys(c).sort((a, b) => c[b] - c[a])])) };
 }
 
 // 기도제목 노트: 연도·대상·응답·이력  pray = { year, who, on(응답한 날), answer(응답 내용), log: [{ d, x }] }
@@ -200,13 +235,18 @@ export function notesIn(notes, book, chapter) {
 }
 
 /** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
-export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '' } = {}) {
+export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {} } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  const want = Object.entries({ ...tags, ...(who ? { who } : {}) }).filter(([, v]) => v);
+  const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : [])].join('\n').toLowerCase();
+  const dated = Boolean(fieldsOf(nb).length);
   return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
     && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
-    && (!year || prayYear(n) === year) && (!who || n.pray?.who === who) && (!status || (n.status || 'praying') === status)
-    && words.every(w => (n.title + '\n' + n.body + '\n' + (n.pray ? n.pray.who + '\n' + n.pray.answer + '\n' + n.pray.log.map(e => e.x).join('\n') : '')).toLowerCase().includes(w)))
-    .sort((a, b) => b.updated - a.updated);
+    && (!year || (n.nb === 'prayer' ? prayYear(n) : Number(noteDay(n).slice(0, 4))) === year)
+    && want.every(([k, v]) => tagOf(n, k) === v) && (!status || (n.status || 'praying') === status)
+    && words.every(w => text(n).includes(w)))
+    // 날짜 칸이 있는 노트북(설교·QT 등)은 그 날짜 순, 나머지는 고친 순
+    .sort((a, b) => (dated ? noteDay(b).localeCompare(noteDay(a)) : 0) || b.updated - a.updated);
 }
 
 /** 쓰고 있는 노트북 (기본 다섯 + 직접 만든 것) */
