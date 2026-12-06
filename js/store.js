@@ -6,6 +6,7 @@ import { T } from './i18n.js';
 import { isDate, isPlanId } from './plans.js';
 import { cleanProgress } from './progress.js';
 import { cleanMarks, cleanWords } from './study.js';
+import { cleanInkBooks, cleanInkPages } from './ink-model.js';
 
 const KEY = 'dailybible.v2';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
@@ -14,7 +15,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 export function clean(s) {
   const nav = (navigator.language || 'ko').slice(0, 2);
   const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: '', theme: 'system', accent: 'blue',
-    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], updatedAt: 0, churchCount: true, notify: false, notifyTime: '07:00', ...s };
+    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, notify: false, notifyTime: '07:00', ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
@@ -34,6 +35,8 @@ export function clean(s) {
   st.marks = (Array.isArray(st.marks) ? st.marks : []).filter(valid).slice(0, 500);
   st.hl = cleanMarks(st.hl);
   st.words = cleanWords(st.words);
+  st.inkBooks = cleanInkBooks(st.inkBooks);
+  st.inkPages = cleanInkPages(st.inkPages, st.inkBooks);
   Object.assign(st, cleanProgress(st, isPlanId, isDate));
   return st;
 }

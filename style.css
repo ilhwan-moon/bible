@@ -207,3 +207,59 @@ button.link{border:0;background:none;min-height:40px;padding:4px 6px}
 #dictOut .row input{flex:2}
 .selbar-actions{grid-template-columns:repeat(4,1fr)}
 @media (max-width:420px){.selbar-actions{grid-template-columns:repeat(3,1fr)}}
+/* 성경 필기 (마이홈 필기를 옮김) — 종이는 어두운 테마에서도 밝은 종이색 */
+#inkArea{margin:0 -8px}
+.ink-bar{position:sticky;top:var(--head-h,118px);z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:6px 8px;margin:0 0 10px;background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 2px 10px #0001}
+.ink-bar .sep{width:1px;height:24px;background:var(--line);margin:0 2px}
+.ink-tool{min-width:44px;min-height:44px;padding:2px 4px;border-radius:10px;border:1px solid transparent;background:transparent;font-size:18px;display:inline-grid;place-items:center;line-height:1.1}
+.ink-tool.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent)}
+.ink-tool small{font-size:10px;font-weight:700;color:var(--muted)}
+.ink-opts{flex-basis:100%;display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-height:40px;overflow-x:auto;scrollbar-width:none}
+.ink-opts>*{flex:none}
+.ink-dot{width:28px;height:28px;min-height:28px;border-radius:50%;padding:0;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+.ink-dot.on{box-shadow:0 0 0 2px var(--fg)}
+.ink-size{width:32px;height:32px;min-height:32px;padding:0;border-radius:10px;display:inline-grid;place-items:center}
+.ink-size i{display:block;border-radius:50%;background:var(--fg)}
+.ink-size.on{border-color:var(--fg)}
+.ink-snap{min-height:32px;padding:0 10px;border-radius:999px;font-size:12px;font-weight:700;color:var(--muted)}
+.ink-snap.on{background:#FEF3C7;border-color:#FACC15;color:#854D0E}
+.ink-icons{display:flex;gap:2px}
+.ink-icons button{width:36px;height:36px;min-height:36px;padding:0;border:1px solid transparent;background:transparent;font-size:20px}
+.ink-icons button.on{border-color:var(--accent)}
+.ink-book{display:inline-flex;align-items:center;gap:6px;min-height:44px;max-width:180px;padding:0 10px 0 6px;font-weight:700}
+.ink-book .cv{width:16px;height:22px;border-radius:3px;flex:none;box-shadow:inset -3px 0 0 #0003}
+.ink-book span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ink-status{font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
+.ink-status.err{color:#c0392b;font-weight:700}
+.ink-note{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:14px;background:#FFF4D6;color:#6b4e00;border-radius:12px;padding:6px 12px}
+.ink-wrap{position:relative;width:100%;overflow:hidden;border-radius:6px}
+.ink-page{position:relative;width:680px;transform-origin:0 0;background:#FFFDF7;color:#2a2418;box-shadow:0 1px 0 #e8e1cf,0 8px 24px #3c2d0a14;border-radius:6px;--hl-a:45%}
+.ink-text{padding:34px 212px 48px 30px;font-family:var(--font-ko),serif;font-size:19px;line-height:2.15;word-break:keep-all}
+.ink-text[lang=en],.ink-text[lang=es]{font-family:var(--font-latin),serif;word-break:normal}
+.ink-text h2{font-size:26px;font-weight:600;margin:0 0 14px;line-height:1.4}
+.ink-text h2 small{font-size:13px;font-weight:400;color:#8a7f66;margin-left:8px}
+.ink-text .iv{margin:0 0 6px}
+.ink-text .iv sup{font-size:11px;color:#a3946f;font-weight:600;margin-right:4px;vertical-align:6px}
+.ink-text .iv .en{display:block;font-size:14.5px;line-height:1.95;color:#7d725a;font-style:italic;font-family:Georgia,'Times New Roman',serif}
+.ink-text .ivk span[class^=hl-]{background:color-mix(in srgb,var(--hl) var(--hl-a),transparent);border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+.ink-margin{position:absolute;top:34px;bottom:30px;right:196px;border-left:1px dashed #e6dcc2;pointer-events:none}
+.ink-svg{position:absolute;inset:0;width:680px;touch-action:pan-y pinch-zoom;cursor:crosshair}
+.ink-svg.finger{touch-action:none}
+.ink-svg text{user-select:none;-webkit-user-select:none}
+.ink-hand{font-family:'Nanum Pen Script','Jua',system-ui,sans-serif}
+.ink-tbox{position:absolute;z-index:5;display:grid;gap:6px;width:260px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:8px;box-shadow:0 8px 24px #0003}
+.ink-tbox textarea{width:100%;min-height:70px;font:inherit;font-size:16px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px}
+.ink-empty{text-align:center;border:1px solid var(--line);border-radius:14px;padding:24px 16px;background:var(--card)}
+.ink-empty-icon{font-size:44px}
+.ink-shelf{display:grid;gap:8px}
+.ink-shelf-row{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--card)}
+.ink-shelf-row.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)}
+.ink-shelf-top{display:flex;align-items:center;gap:10px}
+.ink-shelf-top button{width:auto;margin:0}
+.ink-shelf-name{flex:1;min-width:0}
+.ink-cover{width:34px;height:46px;border-radius:4px 6px 6px 4px;flex:none;display:grid;place-items:center;color:#fff;box-shadow:inset -5px 0 0 #0002,0 2px 6px #0002}
+.ink-pages{display:grid;gap:4px;margin-top:8px}
+.ink-page-row{display:flex;flex-wrap:wrap;gap:4px;align-items:center}
+.ink-page-row .chip{min-height:36px;padding:4px 10px}
+#inkShelf>button{width:100%;margin-top:10px}
+#inkBookColors .swatch[aria-pressed=true]{border:3px solid var(--fg)}

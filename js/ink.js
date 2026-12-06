@@ -1,0 +1,502 @@
+// 성경 필기 — 진짜 성경책에 쓰듯이 (아이패드 · 애플펜슬). 마이홈 필기를 옮긴 것.
+//  · 내 성경책: 새로 깨끗하게 쓰고 싶으면 성경책을 한 권 더 만듭니다. 책마다 필기가 따로 쌓입니다.
+//  · 본문은 폭 680 의 고정 종이에 고정 글꼴로 놓고 화면 폭에 맞춰 통째로 줄이거나 키웁니다 — 기기가 달라도 같은 자리.
+//  · 도구: 펜 · 형광펜 · 글자 · 아이콘 · 지우개 · 되돌리기/다시. 애플펜슬로만 쓰고 손가락은 스크롤 (손가락 쓰기를 켜면 손가락도).
+//  · 형광펜 '글자에 맞춰 칠하기'는 읽기 화면의 형광펜과 같이 저장됩니다.
+//  · 저장: 쓰고 나서 잠깐 뒤 이 기기에, 로그인했으면 계정(users/{uid}/ink/…)에도.
+import { loadBook, VERSIONS } from './data.js';
+import { $, el } from './dom.js';
+import { COVERS, HL_INK, INK_LANGS, INK_MAX, INK_W, PEN_COLORS, SIZES, cleanDoc, langOf, pageKey, pagesOf, pathD, segDist, summarize, undoOp } from './ink-model.js';
+import { today } from './plans.js';
+import { ICONS, iconName, newId, segments, setPart, vkey } from './study.js';
+import { refLabel, save, state, t } from './store.js';
+
+const SVG = 'http://www.w3.org/2000/svg';
+const EXTRA_ICONS = ['⭐', '❤️', '✝️', '🙏', '❗', '❓', '💡', '✔️', '👍', '🔥', '📌', '😊'];
+const ALL_ICONS = [...new Set([...EXTRA_ICONS, ...ICONS.map(x => x[0])])];
+const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch { return null; } };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
+
+const I = {
+  on: ls('dailybible.inkOn') === '1', nb: ls('dailybible.inkNb') || '', tool: 'pen',
+  colorI: { pen: 0, hl: 0, text: 0 }, sizeI: { pen: 1, hl: 1, text: 1, icon: 1 }, icon: '⭐',
+  finger: ls('dailybible.inkFinger') === '1', snap: ls('dailybible.inkSnap') !== '0', onlyDate: '',
+  ctx: null, doc: null, undo: [], redo: [], dirty: false, saving: false, again: false, timer: 0,
+  tops: [], scale: 1, cur: null, erased: null, erasedMarks: null, tbox: null, status: '',
+};
+let remote = null; // 로그인했을 때 { get(key), put(key, data) }
+let go = () => {};
+let afterMark = () => {}; // 읽기 화면 형광펜을 바꿨을 때 (app.js 가 다시 칠함)
+
+export const inkOn = () => I.on;
+export const setInkRemote = api => { remote = api; };
+const books = () => state.inkBooks.filter(b => !b.archived).sort((a, b) => a.created - b.created);
+function current() {
+  let b = state.inkBooks.find(x => x.id === I.nb && !x.archived);
+  if (!b) { b = books().slice(-1)[0] || null; if (b) { I.nb = b.id; ls('dailybible.inkNb', b.id); } }
+  return b;
+}
+const colorNow = () => (I.tool === 'hl' ? HL_INK[I.colorI.hl][0] : PEN_COLORS[I.colorI[I.tool === 'text' ? 'text' : 'pen']]);
+
+// ── 화면
+/** 필기 모드 켜기/끄기 (app.js 의 renderText 가 본문 대신 이것을 부릅니다) */
+export function setInk(on) {
+  flush();
+  I.on = on; ls('dailybible.inkOn', on ? '1' : '0');
+  if (!on) I.onlyDate = '';
+  document.dispatchEvent(new Event('inkmode'));
+}
+
+export function renderInk(book, chapter) {
+  const area = $('inkArea');
+  document.documentElement.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
+  const b = current();
+  if (!b) {
+    area.replaceChildren(el('div', { class: 'ink-empty' }, el('div', { class: 'ink-empty-icon' }, '📕'), el('h3', {}, t('inkFirst')), el('p', { class: 'small' }, t('inkFirstHelp')),
+      el('button', { type: 'button', class: 'primary', onclick: () => editBook('') }, '＋ ' + t('inkNewBook'))));
+    return;
+  }
+  area.replaceChildren(
+    el('div', { class: 'ink-bar', id: 'inkBar' }),
+    I.onlyDate ? el('p', { class: 'ink-note' }, el('span', {}, '📅 ' + fill(t('inkOnlyDate'), { d: I.onlyDate })), el('button', { type: 'button', onclick: () => { I.onlyDate = ''; renderInk(book, chapter); } }, t('showAll'))) : null,
+    el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading'))))));
+  renderBar();
+  mount(b, book, chapter);
+}
+
+function renderBar() {
+  const bar = $('inkBar'), b = current();
+  if (!bar || !b) return;
+  const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); I.tool = k; renderBar(); } }, ico, el('small', {}, label));
+  let opts = [];
+  if (I.tool === 'pen' || I.tool === 'text') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; renderBar(); } }));
+  else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; renderBar(); } })),
+    el('button', { type: 'button', class: `ink-snap${I.snap ? ' on' : ''}`, title: t('inkSnapHelp'), onclick: () => { I.snap = !I.snap; ls('dailybible.inkSnap', I.snap ? '1' : '0'); renderBar(); } }, `✨ ${t('inkSnap')} ${I.snap ? 'ON' : 'OFF'}`)];
+  else if (I.tool === 'icon') opts = [el('div', { class: 'ink-icons' }, ALL_ICONS.map(e => el('button', { type: 'button', class: I.icon === e ? 'on' : '', title: iconName(e, state.lang), onclick: () => { I.icon = e; renderBar(); } }, e)))];
+  else if (I.tool === 'erase') opts = [el('span', { class: 'small' }, t('inkEraseHelp'))];
+  const sizes = SIZES[I.tool] ? [el('span', { class: 'sep' }), ...SIZES[I.tool].map((_, i) => { const px = (I.tool === 'pen' ? 4 + i * 3 : 6 + i * 4) + 'px';
+    return el('button', { type: 'button', class: `ink-size${I.sizeI[I.tool] === i ? ' on' : ''}`, 'aria-label': `${t('size')} ${i + 1}`, onclick: () => { I.sizeI[I.tool] = i; renderBar(); } }, el('i', { style: `width:${px};height:${px}` })); })] : [];
+  const b0 = current();
+  bar.replaceChildren(
+    el('button', { type: 'button', class: 'ink-book', title: t('inkShelf'), onclick: openShelf }, el('i', { class: 'cv', style: `background:${b0.color}` }), el('span', {}, b0.name)),
+    el('span', { class: 'sep' }),
+    tool('pen', '✍', t('inkPen')), tool('hl', '🖍', t('inkHl')), tool('text', '🔤', t('inkText')), tool('icon', '⭐', t('icon')), tool('erase', '🧽', t('inkErase')),
+    el('span', { class: 'sep' }),
+    el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, '↶', el('small', {}, t('inkUndo'))),
+    el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, '↷', el('small', {}, t('inkRedo'))),
+    el('button', { type: 'button', class: `ink-tool${I.finger ? ' on' : ''}`, title: t('inkFinger'), onclick: toggleFinger }, '☝', el('small', {}, t('inkFingerShort'))),
+    el('button', { type: 'button', class: 'ink-tool', title: t('inkToRead'), onclick: () => setInk(false) }, '📖', el('small', {}, t('inkToRead'))),
+    el('span', { class: 'ink-status', id: 'inkStatus' }, I.status),
+    el('div', { class: 'ink-opts' }, opts, sizes));
+}
+function refreshButtons() { if ($('inkUndo')) $('inkUndo').disabled = !I.undo.length; if ($('inkRedo')) $('inkRedo').disabled = !I.redo.length; }
+function setStatus(s, err) { I.status = s; const n = $('inkStatus'); if (n) { n.textContent = s; n.classList.toggle('err', Boolean(err)); } }
+function toggleFinger() {
+  I.finger = !I.finger; ls('dailybible.inkFinger', I.finger ? '1' : '0');
+  $('inkSvg')?.classList.toggle('finger', I.finger);
+  renderBar();
+  setStatus(I.finger ? t('inkFingerOn') : t('inkFingerOff'));
+}
+
+// ── 종이 펴기
+function mainText(v) { return I.ctx?.texts[0]?.[v - 1] || ''; }
+function verseHtml(v) {
+  const c = I.ctx, text = mainText(v), m = state.hl[vkey(c.book, c.chapter, v)] || {};
+  if (m.c) return `<span class="hl-${m.c}">${esc(text)}</span>`;
+  return segments(text, m.p || [], c.versions[0]).map(([s, col]) => (col ? `<span class="hl-${col}">${esc(s)}</span>` : esc(s))).join('');
+}
+function paintVerse(v) { const n = document.querySelector(`#inkPage .iv[data-v="${v}"] .ivk`); if (n) n.innerHTML = verseHtml(v); }
+
+async function mount(b, book, chapter) {
+  const key = pageKey(b.id, book, chapter);
+  if (I.ctx && I.ctx.key !== key) flush();
+  const same = I.ctx?.key === key && I.doc;
+  const versions = langOf(b.lang)[1];
+  I.ctx = { nb: b.id, book, chapter, key, versions, texts: [] };
+  if (!same) { I.undo = []; I.redo = []; I.doc = null; }
+  try { I.ctx.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); }
+  catch { const pg = $('inkPage'); if (pg) pg.replaceChildren(el('div', { class: 'ink-text' }, el('p', {}, t('error')))); return; }
+  if (I.ctx?.key !== key || !$('inkPage')) return;
+  const [main, second] = I.ctx.texts;
+  const lang = VERSIONS[versions[0]].lang, lang2 = versions[1] && VERSIONS[versions[1]].lang;
+  $('inkPage').innerHTML = `<div class="ink-text" lang="${lang}">
+      <h2 data-v="0">${esc(refLabel({ book, chapter }))}<small>${esc(b.name)} · ${esc(versions.map(v => VERSIONS[v].short).join(' · '))}</small></h2>
+      ${main.map((_, i) => `<p class="iv" data-v="${i + 1}"><sup>${i + 1}</sup><span class="ivk">${verseHtml(i + 1)}</span>${second ? `<span class="en" lang="${lang2}">${esc(second[i] || '')}</span>` : ''}</p>`).join('')}
+    </div><div class="ink-margin"></div><svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
+  try { await document.fonts?.ready; } catch {}
+  if (I.ctx?.key !== key) return;
+  measure(); fit(); bind();
+  if (same) { render(); return; }
+  await load(key);
+}
+
+async function load(key) {
+  const local = (() => { try { return JSON.parse(ls('dailybible.ink.' + key)); } catch { return null; } })();
+  I.doc = cleanDoc(local?.j ? JSON.parse(local.j) : null);
+  render();
+  if (!remote) return;
+  setStatus(t('inkLoading'));
+  try {
+    const r = await remote.get(key);
+    if (I.ctx?.key !== key) return;
+    if (r && r.u > (local?.u || 0) && !I.dirty) { I.doc = cleanDoc(JSON.parse(r.j)); ls('dailybible.ink.' + key, JSON.stringify({ j: r.j, u: r.u })); render(); }
+    else if (local && (!r || local.u > r.u)) { I.dirty = true; flush(); return; } // 로그인 전에 쓴 것을 계정에
+    setStatus('');
+  } catch { if (I.ctx?.key === key) setStatus(t('inkLoadFail'), true); }
+}
+
+function measure() {
+  const page = $('inkPage'), svg = $('inkSvg');
+  I.tops = page ? [...page.querySelectorAll('[data-v]')].map(n => ({ v: +n.dataset.v, top: n.offsetTop })) : [];
+  if (svg && page) { svg.setAttribute('height', page.offsetHeight); svg.setAttribute('viewBox', `0 0 ${INK_W} ${page.offsetHeight}`); }
+}
+const topOf = v => I.tops.find(x => x.v === v)?.top || 0;
+function anchor(y) { let a = I.tops[0] || { v: 0, top: 0 }; for (const x of I.tops) { if (x.top <= y + 6) a = x; else break; } return a; }
+function fit() {
+  const wrap = $('inkWrap'), page = $('inkPage');
+  if (!wrap || !page) return;
+  I.scale = Math.min(1.6, wrap.clientWidth / INK_W) || 1;
+  page.style.transform = `scale(${I.scale})`;
+  wrap.style.height = Math.ceil(page.offsetHeight * I.scale) + 'px';
+}
+addEventListener('resize', () => { if (I.on) { fit(); } });
+
+// ── 그리기
+const absPts = it => { const top = topOf(it.a); return it.p.map((n, i) => (i % 2 ? n + top : n)); };
+function svgOf(it) {
+  const faded = I.onlyDate && it.d !== I.onlyDate ? ' opacity=".22"' : '';
+  if (it.k === 's') {
+    const hl = it.tool === 'hl';
+    return `<path data-id="${esc(it.id)}" d="${pathD(absPts(it))}" fill="none" stroke="${esc(it.c)}" stroke-width="${+it.w}" stroke-linecap="${hl ? 'butt' : 'round'}" stroke-linejoin="round"${hl ? ' stroke-opacity=".38" style="mix-blend-mode:multiply"' : ''}${faded}/>`;
+  }
+  const y = topOf(it.a) + it.y;
+  if (it.k === 't') return `<text data-id="${esc(it.id)}" x="${it.x}" y="${y + it.s}" font-size="${it.s}" fill="${esc(it.c)}" class="ink-hand"${faded}>${String(it.text).split('\n').map((l, i) => `<tspan x="${it.x}" dy="${i ? it.s * 1.25 : 0}">${esc(l) || ' '}</tspan>`).join('')}</text>`;
+  if (it.k === 'i') return `<text data-id="${esc(it.id)}" x="${it.x}" y="${y + it.s * 0.9}" font-size="${it.s}"${faded}>${esc(it.icon)}</text>`;
+  return '';
+}
+function render() { const svg = $('inkSvg'); if (svg && I.doc) svg.innerHTML = I.doc.items.map(svgOf).join(''); }
+function pt(e) { const r = $('inkPage').getBoundingClientRect(); return { x: (e.clientX - r.left) / I.scale, y: (e.clientY - r.top) / I.scale }; }
+const uid = () => Math.random().toString(36).slice(2, 9);
+
+function bind() {
+  const svg = $('inkSvg');
+  if (!svg) return;
+  // 애플펜슬로 쓸 때 화면이 같이 밀리지 않게 (손가락은 그대로 스크롤)
+  const stop = e => { const tt = e.touches?.[0]; if (tt && (tt.touchType === 'stylus' || I.finger)) e.preventDefault(); };
+  svg.addEventListener('touchstart', stop, { passive: false });
+  svg.addEventListener('touchmove', stop, { passive: false });
+  svg.addEventListener('pointerdown', down);
+  svg.addEventListener('pointermove', move);
+  svg.addEventListener('pointerup', up);
+  svg.addEventListener('pointercancel', up);
+}
+
+function down(e) {
+  if (!I.doc || (e.pointerType === 'touch' && !I.finger) || I.tbox) return;
+  e.preventDefault();
+  const p = pt(e);
+  if (I.tool === 'text') { textAt(p); return; }
+  if (I.tool === 'icon') {
+    const s = SIZES.icon[I.sizeI.icon], a = anchor(p.y - s / 2);
+    add([{ id: uid(), k: 'i', a: a.v, x: Math.round(p.x - s / 2), y: Math.round(p.y - s / 2 - a.top), icon: I.icon, s, d: today() }]);
+    return;
+  }
+  try { $('inkSvg').setPointerCapture(e.pointerId); } catch {}
+  if (I.tool === 'erase') { I.erased = []; I.erasedMarks = []; eraseAt(p); eraseMark(e); return; }
+  const hl = I.tool === 'hl';
+  const path = document.createElementNS(SVG, 'path');
+  I.cur = { pts: [p.x, p.y], hl, c: colorNow(), w: SIZES[hl ? 'hl' : 'pen'][I.sizeI[hl ? 'hl' : 'pen']], raw0: { x: e.clientX, y: e.clientY }, raw1: { x: e.clientX, y: e.clientY }, el: path };
+  for (const [k, v] of Object.entries({ fill: 'none', stroke: I.cur.c, 'stroke-width': I.cur.w, 'stroke-linecap': hl ? 'butt' : 'round', 'stroke-linejoin': 'round' })) path.setAttribute(k, v);
+  if (hl) { path.setAttribute('stroke-opacity', '.38'); path.style.mixBlendMode = 'multiply'; }
+  $('inkSvg').appendChild(path);
+}
+function move(e) {
+  if (I.erased) { e.preventDefault(); eraseAt(pt(e)); eraseMark(e); return; }
+  const c = I.cur;
+  if (!c) return;
+  e.preventDefault();
+  c.raw1 = { x: e.clientX, y: e.clientY };
+  for (const ev of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+    const p = pt(ev);
+    if (c.hl && c.pts.length >= 2) p.y = c.pts[1] + (p.y - c.pts[1]) * 0.15; // 형광펜은 줄을 따라 곧게
+    if (Math.hypot(p.x - c.pts[c.pts.length - 2], p.y - c.pts[c.pts.length - 1]) < 1.2) continue;
+    c.pts.push(p.x, p.y);
+  }
+  c.el.setAttribute('d', pathD(c.pts.length === 2 ? [...c.pts, c.pts[0] + 0.1, c.pts[1]] : c.pts));
+}
+function up() {
+  if (I.erased) {
+    const op = {};
+    if (I.erased.length) op.del = I.erased;
+    if (I.erasedMarks.length) op.marks = I.erasedMarks;
+    if (op.del || op.marks) { I.undo.push(op); I.redo = []; if (op.del) changed(); else refreshButtons(); }
+    I.erased = I.erasedMarks = null;
+    return;
+  }
+  const c = I.cur;
+  if (!c) return;
+  I.cur = null;
+  c.el.remove();
+  if (c.hl && I.snap && markText(c)) return;
+  const pts = c.pts.length === 2 ? [...c.pts, c.pts[0] + 0.1, c.pts[1]] : c.pts;
+  let minY = Infinity;
+  for (let i = 1; i < pts.length; i += 2) minY = Math.min(minY, pts[i]);
+  const a = anchor(minY), r = n => Math.round(n * 10) / 10;
+  add([{ id: uid(), k: 's', tool: c.hl ? 'hl' : 'pen', c: c.c, w: c.w, a: a.v, p: pts.map((n, i) => r(i % 2 ? n - a.top : n)), d: today() }]);
+}
+
+function add(items) {
+  I.doc.items.push(...items);
+  I.undo.push({ add: items }); I.redo = [];
+  $('inkSvg')?.insertAdjacentHTML('beforeend', items.map(svgOf).join(''));
+  changed();
+}
+
+function eraseAt(p) {
+  const R = 10, items = I.doc.items;
+  for (let i = items.length - 1; i >= 0; i--) {
+    const it = items[i];
+    let hit = false;
+    if (it.k === 's') {
+      const pts = absPts(it), rr = R + it.w / 2;
+      if (pts.length <= 2) hit = Math.hypot(pts[0] - p.x, pts[1] - p.y) < rr;
+      for (let j = 0; j + 3 < pts.length && !hit; j += 2) hit = segDist(p.x, p.y, pts[j], pts[j + 1], pts[j + 2], pts[j + 3]) < rr;
+    } else {
+      const y = topOf(it.a) + it.y, lines = it.k === 't' ? String(it.text).split('\n') : [it.icon];
+      const w = it.k === 't' ? Math.max(...lines.map(l => l.length)) * it.s * 0.95 : it.s * 1.2;
+      hit = p.x >= it.x - 4 && p.x <= it.x + w + 4 && p.y >= y - 4 && p.y <= y + lines.length * it.s * 1.25 + 4;
+    }
+    if (!hit) continue;
+    I.erased.push({ it, idx: i });
+    items.splice(i, 1);
+    document.querySelector(`#inkSvg [data-id="${CSS.escape(it.id)}"]`)?.remove();
+  }
+}
+
+// ── 글자에 맞춰 칠하기: 읽기 화면 형광펜(state.hl 의 글자 칠하기)으로 저장
+function caretAt(x, y) {
+  const svg = $('inkSvg'), old = svg.style.pointerEvents;
+  svg.style.pointerEvents = 'none';
+  try {
+    if (document.caretRangeFromPoint) { const r = document.caretRangeFromPoint(x, y); return r && { n: r.startContainer, o: r.startOffset }; }
+    if (document.caretPositionFromPoint) { const q = document.caretPositionFromPoint(x, y); return q && { n: q.offsetNode, o: q.offset }; }
+    return null;
+  } finally { svg.style.pointerEvents = old; }
+}
+const offIn = (box, n, o) => { const r = document.createRange(); r.setStart(box, 0); r.setEnd(n, o); return r.toString().length; };
+const hlKey = v => vkey(I.ctx.book, I.ctx.chapter, v);
+const clone = x => (x ? structuredClone(x) : null);
+function putMarks(list, side) {
+  for (const x of list) { if (x[side]) state.hl[x.k] = clone(x[side]); else delete state.hl[x.k]; paintVerse(x.v); }
+  save();
+  afterMark();
+}
+function markText(c) {
+  const page = $('inkPage');
+  // 절 번호 위에서 시작하면 그 절 첫 글자부터
+  const fix = q => { const sup = q?.n?.parentElement?.closest('.iv sup'); return sup ? { n: sup.parentElement.querySelector('.ivk'), o: 0 } : q; };
+  const a = fix(caretAt(c.raw0.x, c.raw0.y)), b = fix(caretAt(c.raw1.x, c.raw1.y));
+  const inText = q => q?.n && page.contains(q.n) && (q.n.nodeType === 1 ? q.n : q.n.parentElement)?.closest('.ivk');
+  if (!inText(a) || !inText(b)) return false;
+  const r = document.createRange();
+  r.setStart(a.n, a.o); r.setEnd(a.n, a.o);
+  if (r.comparePoint(b.n, b.o) < 0) { r.setStart(b.n, b.o); r.setEnd(a.n, a.o); } else r.setEnd(b.n, b.o);
+  if (r.collapsed) return false;
+  const color = HL_INK[I.colorI.hl][1], list = [];
+  for (const box of page.querySelectorAll('.iv .ivk')) {
+    if (!r.intersectsNode(box)) continue;
+    const v = +box.parentElement.dataset.v, text = mainText(v);
+    const s = box.contains(r.startContainer) ? offIn(box, r.startContainer, r.startOffset) : 0;
+    const e = box.contains(r.endContainer) ? offIn(box, r.endContainer, r.endOffset) : text.length;
+    if (e <= s) continue;
+    const k = hlKey(v), before = clone(state.hl[k]);
+    setPart(state.hl, I.ctx, v, s, e, color, I.ctx.versions[0], text.slice(s, e), text);
+    list.push({ k, v, before, after: clone(state.hl[k]) });
+  }
+  if (!list.length) return false;
+  for (const x of list) paintVerse(x.v);
+  save(); afterMark();
+  I.undo.push({ marks: list }); I.redo = [];
+  refreshButtons();
+  return true;
+}
+/** 지우개가 칠한 글자 위를 지나가면 그 조각을 지웁니다 */
+function eraseMark(e) {
+  const q = caretAt(e.clientX, e.clientY), sp = q?.n?.parentElement;
+  if (!sp || !/^hl-/.test(sp.className) || !sp.parentElement?.classList.contains('ivk')) return;
+  const box = sp.parentElement, v = +box.parentElement.dataset.v, k = hlKey(v), m = state.hl[k];
+  if (!m) return;
+  const before = clone(m), at = offIn(box, q.n, q.o);
+  if (m.c) { delete m.c; if (!m.i && !m.p?.length) delete state.hl[k]; }
+  else {
+    const part = (m.p || []).find(p => p[3] === I.ctx.versions[0] && at >= p[0] && at <= p[1]);
+    if (!part) return;
+    setPart(state.hl, I.ctx, v, part[0], part[1], null, part[3], '');
+  }
+  const rec = I.erasedMarks.find(x => x.k === k);
+  if (rec) rec.after = clone(state.hl[k]); else I.erasedMarks.push({ k, v, before, after: clone(state.hl[k]) });
+  paintVerse(v);
+  save(); afterMark();
+}
+
+// ── 글자 쓰기: 누른 자리에 입력 칸, 이미 쓴 글자를 누르면 고치기
+function closeTbox() { I.tbox?.remove(); I.tbox = null; }
+function textAt(p) {
+  const items = I.doc.items;
+  const hit = items.slice().reverse().find(it => {
+    if (it.k !== 't') return false;
+    const y = topOf(it.a) + it.y, lines = String(it.text).split('\n');
+    return p.x >= it.x - 4 && p.x <= it.x + Math.max(...lines.map(l => l.length)) * it.s * 0.95 && p.y >= y - 4 && p.y <= y + lines.length * it.s * 1.25 + 4;
+  });
+  const wrap = $('inkWrap'), x0 = hit ? hit.x : p.x, y0 = hit ? topOf(hit.a) + hit.y : p.y - 10;
+  const ta = el('textarea', { placeholder: t('inkTextHere') });
+  ta.value = hit ? hit.text : '';
+  const done = act => {
+    const val = ta.value.replace(/\s+$/, '');
+    closeTbox();
+    if (act === 'no') return;
+    if (hit) {
+      const before = { ...hit };
+      if (act === 'del' || !val) { const idx = items.indexOf(hit); items.splice(idx, 1); I.undo.push({ del: [{ it: hit, idx }] }); }
+      else { hit.text = val; hit.d = today(); I.undo.push({ edit: { it: hit, before, after: { ...hit } } }); }
+      I.redo = []; render(); changed();
+      return;
+    }
+    if (!val) return;
+    const s = SIZES.text[I.sizeI.text], a = anchor(y0);
+    add([{ id: uid(), k: 't', a: a.v, x: Math.round(x0), y: Math.round(y0 - a.top), text: val, c: colorNow(), s, d: today() }]);
+  };
+  I.tbox = el('div', { class: 'ink-tbox', style: `left:${Math.min(Math.max(4, x0 * I.scale), wrap.clientWidth - 268)}px;top:${Math.max(4, y0 * I.scale)}px` }, ta,
+    el('div', { class: 'row' }, hit ? el('button', { type: 'button', onclick: () => done('del') }, t('noteDelete')) : null,
+      el('button', { type: 'button', onclick: () => done('no') }, t('inkCancel')), el('button', { type: 'button', class: 'primary', onclick: () => done('ok') }, t('inkPut'))));
+  wrap.appendChild(I.tbox);
+  setTimeout(() => ta.focus(), 30);
+}
+
+function doUndo(from, to) {
+  const op = from.pop();
+  if (!op) return;
+  if (op.marks) putMarks(op.marks, 'before');
+  to.push(undoOp(I.doc.items, op));
+  if (op.add || op.del || op.edit) { render(); changed(); } else refreshButtons();
+}
+
+// ── 저장
+function changed() {
+  I.dirty = true;
+  setStatus(t('inkWaiting'));
+  clearTimeout(I.timer);
+  I.timer = setTimeout(flush, 1500);
+  refreshButtons();
+}
+export function flush() {
+  clearTimeout(I.timer);
+  if (!I.dirty || !I.ctx || !I.doc) return;
+  const ctx = I.ctx, j = JSON.stringify({ v: 1, w: INK_W, items: I.doc.items }), u = Date.now();
+  if (j.length > INK_MAX) { setStatus(t('inkTooBig'), true); return; }
+  I.dirty = false;
+  ls('dailybible.ink.' + ctx.key, JSON.stringify({ j, u }));
+  const { counts, dates } = summarize(I.doc.items);
+  state.inkPages[ctx.key] = { counts, dates, u };
+  save();
+  if (!remote) { setStatus(t('inkSavedHere')); return; }
+  if (I.saving) { I.again = true; return; }
+  I.saving = true;
+  setStatus(t('inkSaving'));
+  remote.put(ctx.key, { nb: ctx.nb, book: ctx.book, chapter: ctx.chapter, j, counts, dates, u })
+    .then(() => { if (I.ctx === ctx) setStatus(t('inkSaved')); }, () => { I.dirty = true; if (I.ctx === ctx) setStatus(t('inkSaveFail'), true); })
+    .then(() => { I.saving = false; if (I.again) { I.again = false; if (I.dirty) flush(); } });
+}
+addEventListener('pagehide', flush);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flush(); });
+addEventListener('keydown', e => {
+  if (!I.on || !(e.ctrlKey || e.metaKey) || !I.doc || I.tbox || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '') || document.querySelector('dialog[open]')) return;
+  const k = e.key.toLowerCase();
+  if (k === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(I.undo, I.redo); }
+  else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); doUndo(I.redo, I.undo); }
+});
+
+// ── 내 성경책
+function openShelf() {
+  flush();
+  const list = books();
+  const row = b => {
+    const pages = pagesOf(state.inkPages, b.id);
+    return el('article', { class: `ink-shelf-row${b.id === I.nb ? ' on' : ''}` },
+      el('div', { class: 'ink-shelf-top' },
+        el('span', { class: 'ink-cover', style: `background:${b.color}` }, '✝'),
+        el('div', { class: 'ink-shelf-name' }, el('b', {}, b.name), el('div', { class: 'small' }, `${langOf(b.lang)[2][state.lang]} · ${fill(t('inkPages'), { n: pages.length })}`)),
+        el('button', { type: 'button', title: t('inkEditBook'), onclick: () => editBook(b.id) }, '✎'),
+        el('button', { type: 'button', class: b.id === I.nb ? '' : 'primary', onclick: () => useBook(b.id) }, b.id === I.nb ? t('inkOpened') : t('inkOpen'))),
+      pages.length ? el('div', { class: 'ink-pages' }, pages.slice(0, 30).map(p => el('div', { class: 'ink-page-row' },
+        el('button', { type: 'button', class: 'chip', onclick: () => openPage(b.id, p.book, p.chapter, '') }, refLabel(p)),
+        p.dates.slice(-3).reverse().map(d => el('button', { type: 'button', class: 'chip small', title: t('inkOnlyDateHelp'), onclick: () => openPage(b.id, p.book, p.chapter, d) }, d.slice(5)))))) : null);
+  };
+  $('inkShelfList').replaceChildren(...(list.length ? list.map(row) : [el('p', { class: 'small' }, t('inkNoBooks'))]));
+  if (!$('inkShelf').open) $('inkShelf').showModal();
+}
+function useBook(id) { flush(); I.nb = id; ls('dailybible.inkNb', id); I.onlyDate = ''; $('inkShelf').close(); setInk(true); }
+function openPage(nb, book, chapter, date) {
+  flush();
+  I.nb = nb; ls('dailybible.inkNb', nb);
+  I.onlyDate = date;
+  $('inkShelf').close();
+  I.on = true; ls('dailybible.inkOn', '1');
+  go({ book, chapter });
+}
+
+let editing = '';
+function editBook(id) {
+  editing = id;
+  const b = state.inkBooks.find(x => x.id === id);
+  const n = state.inkBooks.length + 1, y = today().slice(0, 4);
+  $('inkBookTitle').textContent = b ? t('inkEditBook') : t('inkNewBook');
+  $('inkBookName').value = b ? b.name : fill(t('inkDefaultName'), { y }) + (n > 1 ? ' ' + n : '');
+  const color = b ? b.color : COVERS[(n - 1) % COVERS.length];
+  $('inkBookColors').replaceChildren(...COVERS.map(c => el('button', { type: 'button', class: 'swatch', style: `background:${c}`, 'aria-pressed': String(c === color), 'data-c': c,
+    onclick: e => { for (const x of $('inkBookColors').children) x.setAttribute('aria-pressed', String(x === e.currentTarget)); } })));
+  $('inkBookLang').replaceChildren(...INK_LANGS.map(([lid, , names]) => new Option(names[state.lang], lid)));
+  $('inkBookLang').value = b ? b.lang : ({ ko: 'krv', en: 'web', es: 'rvr' }[state.lang]);
+  $('inkBookLang').disabled = Boolean(b);
+  $('inkBookLangHelp').textContent = b ? t('inkLangFixed') : t('inkLangHelp');
+  $('inkBookArchive').hidden = !b;
+  $('inkBook').showModal();
+}
+function saveBook(e) {
+  e.preventDefault();
+  const name = $('inkBookName').value.trim().slice(0, 60);
+  if (!name) return;
+  const color = $('inkBookColors').querySelector('[aria-pressed=true]')?.dataset.c || COVERS[0];
+  const b = state.inkBooks.find(x => x.id === editing);
+  if (b) Object.assign(b, { name, color });
+  else {
+    const id = newId();
+    state.inkBooks.push({ id, name, color, lang: $('inkBookLang').value, created: Date.now(), archived: false });
+    I.nb = id; ls('dailybible.inkNb', id);
+  }
+  save();
+  $('inkBook').close();
+  if ($('inkShelf').open) openShelf();
+  setInk(true);
+}
+function archiveBook() {
+  if (!confirm(t('inkArchiveAsk'))) return;
+  const b = state.inkBooks.find(x => x.id === editing);
+  if (b) b.archived = true;
+  if (I.nb === editing) { I.nb = ''; ls('dailybible.inkNb', ''); }
+  save();
+  $('inkBook').close();
+  if ($('inkShelf').open) openShelf();
+  setInk(I.on);
+}
+
+/** 마지막 절 (끝까지 읽었는지 볼 때) */
+export const inkLastVerse = () => document.querySelector('#inkPage .iv:last-of-type');
+
+export function initInk(goTo, onMark) {
+  go = goTo; afterMark = onMark;
+  $('inkBookForm').onsubmit = saveBook;
+  $('inkBookArchive').onclick = archiveBook;
+  $('inkNewBook').onclick = () => editBook('');
+}

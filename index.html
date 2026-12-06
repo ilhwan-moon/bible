@@ -37,9 +37,11 @@
   <p id="status" role="status"></p>
   <button id="chapterNotes" type="button" class="chip chapter-notes" hidden></button>
   <article id="text"></article>
+  <div id="inkArea" hidden></div>
   <div class="chips">
     <button id="mark" type="button" class="chip"></button>
     <button id="readMark" type="button" class="chip"></button>
+    <button id="inkToggle" type="button" class="chip"></button>
   </div>
   <div class="pager">
     <button id="prev" type="button" data-t="prev">이전 장</button>
@@ -71,6 +73,31 @@
   </div>
   <div id="iconGrid" class="icon-grid"></div>
   <button id="iconClear" type="button" data-t="iconClear">아이콘 빼기</button>
+</dialog>
+
+<dialog id="inkShelf" class="full">
+  <div class="dialog-head">
+    <h2 data-t="inkShelf">내 성경책</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <div id="inkShelfList" class="ink-shelf"></div>
+  <p class="small" data-t="inkShelfHelp"></p>
+  <button id="inkNewBook" type="button" class="primary" data-t="inkNewBook">새 성경책</button>
+</dialog>
+
+<dialog id="inkBook">
+  <form id="inkBookForm">
+    <div class="dialog-head">
+      <h2 id="inkBookTitle"></h2>
+      <button class="primary" data-t="noteSave">저장</button>
+    </div>
+    <label><span data-t="inkBookName">이름</span><input id="inkBookName" maxlength="60" autocomplete="off"></label>
+    <span class="small" data-t="inkCover">표지 색</span>
+    <div id="inkBookColors" class="swatches"></div>
+    <label><span data-t="inkLang">본문</span><select id="inkBookLang"></select></label>
+    <p id="inkBookLangHelp" class="small"></p>
+    <div class="row"><button id="inkBookArchive" type="button" data-t="inkArchive">보관</button><button type="button" data-t="inkCancel" onclick="this.closest('dialog').close()">취소</button></div>
+  </form>
 </dialog>
 
 <dialog id="dictDlg" class="full">

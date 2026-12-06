@@ -11,7 +11,8 @@ import { applyBrand, applyLook, initSettings, openSettings, renderSettings } fro
 import { clean, onSave, refLabel, save, state, t } from './store.js';
 import { reconcile } from './sync.js';
 import { syncNotes, stopSync } from './notes-store.js';
-import { initStudy, openNotes, renderStudy, setPassage, toggleVerse } from './study-ui.js';
+import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
+import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
 
 let auth = null, user = null, request = 0;
 
@@ -27,6 +28,8 @@ function paintMarks() {
   $('mark').textContent = on ? '★ ' + t('bookmarkOn') : '☆ ' + t('bookmarkAdd');
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
+  $('inkToggle').textContent = inkOn() ? '📖 ' + t('inkToRead') : '✍ ' + t('inkMode');
+  $('inkToggle').setAttribute('aria-pressed', String(inkOn()));
   const read = readOn(state, state, today());
   $('readMark').textContent = read ? '✓ ' + t('readMarkOn') : '○ ' + t('readMarkAdd');
   $('readMark').setAttribute('aria-pressed', String(read));
@@ -51,9 +54,9 @@ function joinChurch() {
   auth.join(state.church, now, user.uid).catch(() => { joined = ''; });
 }
 function checkEnd() {
-  const rows = $('text').querySelectorAll('.verse');
-  if (!rows.length || !shownAt || readOn(state, state, today())) return;
-  const visible = rows[rows.length - 1].getBoundingClientRect().top < innerHeight;
+  const last = inkOn() ? inkLastVerse() : [...$('text').querySelectorAll('.verse')].pop();
+  if (!last || !shownAt || readOn(state, state, today())) return;
+  const visible = last.getBoundingClientRect().top < innerHeight;
   const wait = READ_AFTER - (Date.now() - shownAt);
   if (!visible) return;
   if (wait > 0) { clearTimeout(endTimer); endTimer = setTimeout(checkEnd, wait + 50); return; }
@@ -133,6 +136,17 @@ function reveal(verse) {
 async function renderText(target) {
   const mine = ++request;
   const { book, chapter, versions } = state;
+  $('text').hidden = inkOn();
+  $('inkArea').hidden = !inkOn();
+  if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
+    $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
+    renderInk(book, chapter);
+    paintMarks();
+    reveal(target);
+    shownAt = Date.now(); clearTimeout(endTimer); setTimeout(checkEnd, 1500);
+    return;
+  }
+  $('inkArea').replaceChildren();
   $('text').replaceChildren();
   shownAt = 0;
   $('status').textContent = t('loading');
@@ -229,6 +243,8 @@ $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 $('mark').onclick = () => toggleMark(null);
+$('inkToggle').onclick = () => setInk(!inkOn());
+document.addEventListener('inkmode', () => { paintMarks(); renderText(); });
 $('readMark').onclick = () => {
   if (readOn(state, state, today())) return;
   readChapter();
@@ -238,6 +254,7 @@ initFinder(go);
 initSearch(go);
 initPlanner(go);
 initStudy(go);
+initInk(go, paintStudy);
 initSettings(update);
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
@@ -250,7 +267,7 @@ onSave(() => {
 });
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
-  if (!u) { setChurchCounter(null); stopSync(); return; }
+  if (!u) { setChurchCounter(null); stopSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
@@ -260,6 +277,8 @@ async function signedIn(u) {
     await push();
     synced = true;
     syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
+    setInkRemote(auth.inkApi(u.uid));
+    if (inkOn()) renderText();
     setChurchCounter(auth.count);
     joinChurch();
   } catch { renderAuth('syncFail'); }

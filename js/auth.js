@@ -39,6 +39,11 @@ export async function initAuth(onChange) {
       pull: async () => (await f.getDocs(f.collection(db, 'users', uid, 'notes'))).docs.map(d => d.data()),
       put: n => f.setDoc(f.doc(db, 'users', uid, 'notes', n.id), n),
     }),
+    // 성경 필기: 장마다 users/{uid}/ink/{성경책_권_장} (본인만 읽고 씀)
+    inkApi: uid => ({
+      get: async key => (await f.getDoc(f.doc(db, 'users', uid, 'ink', key))).data() || null,
+      put: (key, data) => f.setDoc(f.doc(db, 'users', uid, 'ink', key), data),
+    }),
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;
