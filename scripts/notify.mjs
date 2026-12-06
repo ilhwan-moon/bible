@@ -14,10 +14,12 @@ const now = new Date();
 const memoryCache = new Map();
 const memory = url => { if (!memoryCache.has(url)) memoryCache.set(url, fetch(url).then(r => r.json()).catch(() => null)); return memoryCache.get(url); };
 
-const snap = await db.collectionGroup('notify').where('on', '==', true).get();
+// 'on' 으로 거르려면 컬렉션 그룹 색인이 따로 필요해서, 모두 읽고 여기서 거릅니다 (알림 설정 문서는 사람마다 하나)
+const snap = await db.collectionGroup('notify').get();
 let sent = 0;
 for (const doc of snap.docs) {
   const prefs = doc.data();
+  if (doc.id !== 'settings' || prefs.on !== true) continue;
   const { date, send } = due(prefs, now);
   if (!send || !prefs.tokens?.length) continue;
   const uid = doc.ref.parent.parent.id;
