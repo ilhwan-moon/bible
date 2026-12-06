@@ -1,4 +1,5 @@
 import { ACCENTS, BRAND, FONTS, LEADINGS, SIZES, THEMES } from './brand.js';
+import { hasChurchFeed } from './church.js';
 import { CHURCHES } from './config.js';
 import { VERSIONS, loadAll, loadBook, switchVersions } from './data.js';
 import { $, el, options } from './dom.js';
@@ -45,6 +46,8 @@ export function renderSettings() {
   options($('church'), [['', t('churchNone')], ...CHURCHES.map(c => [c.id, c.name[state.lang]])], state.church);
   $('churchCount').checked = state.churchCount;
   $('churchCount').disabled = !state.church;
+  $('churchEventsBox').hidden = !hasChurchFeed(state.church);
+  $('churchEvents').checked = state.churchEvents;
   const versions = Object.entries(VERSIONS).map(([k, v]) => [k, v.short]);
   ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, state.versions[i] || ''));
   options($('theme'), names(THEMES), state.theme);
@@ -70,6 +73,7 @@ export function initSettings(update) {
   };
   on('church', church => ({ church }));
   $('churchCount').onchange = e => update({ churchCount: e.target.checked }, false);
+  $('churchEvents').onchange = e => update({ churchEvents: e.target.checked }, false);
   for (const id of ['v1', 'v2', 'v3']) $(id).onchange = () => update({ versions: [...new Set(['v1', 'v2', 'v3'].map(x => $(x).value).filter(Boolean))] }, true);
   for (const id of ['theme', 'accent', 'fontKo', 'fontLatin']) on(id, v => ({ [id]: v }));
   for (const id of ['size', 'leading']) on(id, v => ({ [id]: Number(v) }));

@@ -15,7 +15,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 export function clean(s) {
   const nav = (navigator.language || 'ko').slice(0, 2);
   const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: '', theme: 'system', accent: 'blue',
-    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, notify: false, notifyTime: '07:00', ...s };
+    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, churchEvents: true, notify: false, notifyTime: '07:00', ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
@@ -23,6 +23,7 @@ export function clean(s) {
   if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
   st.churchCount = st.churchCount !== false;
+  st.churchEvents = st.churchEvents !== false;
   st.notify = st.notify === true;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(st.notifyTime)) st.notifyTime = '07:00';
   if (!THEMES.some(x => x.id === st.theme)) st.theme = 'system';

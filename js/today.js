@@ -6,6 +6,7 @@ import { churchLine, openPlanner } from './planner.js';
 import { addDays, planEnd, planName, prepare, today, weekday } from './plans.js';
 import { icon } from './icons.js';
 import { schoolCard } from './school.js';
+import { churchCard } from './church.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
 import { itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes, noteLabel } from './study.js';
@@ -135,7 +136,8 @@ export async function renderToday() {
     : el('p', { class: 'small' }, t('myVersesEmpty')));
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
-  $('todayBox').replaceChildren(...[votd, resume, church, week, school, mine, verses].filter(Boolean));
+  const feed = churchCard(go); // 교회 일정·주일 소식지 (설정에서 켜고 끔)
+  $('todayBox').replaceChildren(...[votd, resume, church, feed, week, school, mine, verses].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }
