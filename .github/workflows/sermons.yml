@@ -21,7 +21,7 @@ jobs:
         with:
           node-version: 22
       - name: 모으기
-        run: node scripts/sermons/collect.mjs ${{ inputs.full && '' || '--recent' }}
+        run: node scripts/sermons/collect.mjs ${{ inputs.full && '' || '--recent' }} --check 400
       - name: 바뀐 것이 있으면 올리기
         run: |
           git add data/sermons

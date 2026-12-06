@@ -85,6 +85,28 @@ for (const it of fresh) {
   known.set(it.id, { id: it.id, cat: it.cat, yt: it.yt, t: it.title, d: it.date, r: it.ref || it.title, by: it.by, k: it.kind, refs, ...(it.tags.length ? { tg: it.tags } : {}) });
 }
 
+// 유튜브에서 지워졌거나 비공개로 바뀐 영상 빼기: 날마다 일부(--check N편)씩 돌아가며 확인합니다
+// (유튜브 공식 oEmbed 주소: 있으면 200, 퍼가기만 막혀 있으면 401 = 있음, 없으면 400/404)
+const GONE = new URL('gone.json', ROOT);
+const gone = new Set(existsSync(GONE) ? JSON.parse(readFileSync(GONE)) : []);
+const checkN = Number(process.argv[process.argv.indexOf('--check') + 1]) || 0;
+if (process.argv.includes('--check') && checkN) {
+  const ids = [...new Set([...known.values()].map(s => s.yt).concat(allPieces.map(p => p.yt)).filter(Boolean))].sort();
+  const day = Math.floor(Date.now() / 86400000), from = (day * checkN) % Math.max(ids.length, 1);
+  const slice = ids.concat(ids).slice(from, from + Math.min(checkN, ids.length));
+  let removed = 0;
+  for (const id of slice) {
+    await sleep(150);
+    try {
+      const r = await fetch(`https://www.youtube.com/oembed?format=json&url=${encodeURIComponent('https://www.youtube.com/watch?v=' + id)}`, { headers: UA });
+      if (r.status === 400 || r.status === 404 || r.status === 403) { gone.add(id); removed++; }
+    } catch {}
+  }
+  console.log('checked', slice.length, 'gone', removed);
+}
+for (const [k, s] of known) if (gone.has(s.yt)) known.delete(k);
+for (let i = allPieces.length - 1; i >= 0; i--) if (gone.has(allPieces[i].yt)) allPieces.splice(i, 1);
+
 // 권별 파일로 나누기: 각 설교는 걸친 모든 권에 들어갑니다
 mkdirSync(ROOT, { recursive: true });
 const books = Array.from({ length: 66 }, () => []);
@@ -95,6 +117,7 @@ books.forEach((list, b) => {
   counts[b] = list.length;
   writeFileSync(new URL(`b${b}.json`, ROOT), JSON.stringify({ b, s: list }));
 });
+writeFileSync(GONE, JSON.stringify([...gone].sort()));
 writeFileSync(new URL('pieces.json', ROOT), JSON.stringify({ s: allPieces }));
 writeFileSync(new URL('index.json', ROOT), JSON.stringify({ updated: new Date().toISOString().slice(0, 10), total: known.size, counts }));
 console.log('total', known.size, 'new/updated', fresh.length - skipped, 'no ref', skipped);
