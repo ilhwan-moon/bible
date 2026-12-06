@@ -237,19 +237,20 @@
 </dialog>
 
 <section id="planner" class="view page" hidden>
-  <label class="inline year-pick"><span data-t="year">연도</span><select id="planYear"></select></label>
-  <section id="progSum" class="prog-sum"></section>
-  <section id="churchTable" class="card" hidden></section>
-  <h3 data-t="plans">읽기표</h3>
+  <div class="row-head"><h2 data-t="myPlans">내 읽기표</h2><label class="inline year-pick"><span data-t="year">연도</span><select id="planYear"></select></label></div>
   <p id="churchToday" class="church-today" hidden></p>
   <p id="planEmpty" class="small" data-t="planEmpty"></p>
   <div id="planList"></div>
-  <section id="planAddBox" class="plan-add">
-    <label><span data-t="planPick">읽기표</span><select id="planPick"></select></label>
+  <section id="churchTable" class="card" hidden></section>
+  <details id="planAddBox" class="plan-add">
+    <summary data-t="planChoose">읽기표 고르기</summary>
+    <div id="planCards" class="plan-cards" role="radiogroup"></div>
     <label><span data-t="planStart">시작일</span><input id="planStart" type="date"></label>
     <button id="planAdd" type="button" class="primary" data-t="planAdd">읽기표 추가</button>
-  </section>
+  </details>
   <p id="planMax" class="small" data-t="planMax"></p>
+  <h2 data-t="sumTitle">읽은 기록</h2>
+  <section id="progSum" class="prog-sum"></section>
   <section id="planReview" class="plan-card review" hidden></section>
   <div id="planStats" class="tiles"></div>
   <section id="planLineBox"><h3 data-t="chartLine">계획 대비 실제</h3><div id="planLine"></div></section>

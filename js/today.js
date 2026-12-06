@@ -2,10 +2,10 @@
 import { BOOKS } from './books.js';
 import { VERSIONS, loadBook } from './data.js';
 import { $, el } from './dom.js';
-import { churchLine, openPlanner, todayItems } from './planner.js';
-import { addDays, today, weekday } from './plans.js';
-import { readOn, stats } from './progress.js';
-import { itemLabel, refLabel, state, t } from './store.js';
+import { churchLine, openPlanner } from './planner.js';
+import { addDays, planEnd, prepare, today, weekday } from './plans.js';
+import { day, readOn, setDone, stats } from './progress.js';
+import { itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes } from './study.js';
 import { notes } from './notes-store.js';
 import { editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
@@ -59,27 +59,30 @@ export async function renderToday() {
   const resume = card('row-card', el('div', { class: 'grow' }, el('small', {}, t('resume')), el('b', {}, refLabel(here))),
     el('button', { type: 'button', class: 'primary', onclick: () => go(here) }, t('tabRead') + ' ›'));
 
-  // 오늘 읽을 곳
-  const plan = card('', el('h3', {}, t('today')), el('p', { class: 'small' }, t('loading')));
-  todayItems().then(items => {
-    const rows = items.map(it => {
-      const done = readOn(state, it, now);
-      return el('button', { type: 'button', class: `row-btn${done ? ' done' : ''}`, onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null }) },
-        el('span', { class: 'check-dot' }, done ? '✓' : ''), el('span', { class: 'grow' }, itemLabel(it)), el('span', {}, '›'));
-    });
-    plan.replaceChildren(el('h3', {}, t('today')), ...(rows.length ? rows
-      : [el('p', { class: 'small' }, state.plans.length ? t('noToday') : t('todayNoPlan')), el('button', { type: 'button', class: 'chip', onclick: openPlanner }, t('plans') + ' ›')]));
-  }, () => plan.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
-
-  // 이번 주
+  // 이번 주 읽을 곳: 고른 읽기표의 날짜별 본문 (일~토), 읽었으면 ✓
   const start = addDays(now, -weekday(now)), st = stats(state, now.slice(0, 4), now);
-  const week = card('', el('h3', {}, t('thisWeek')),
-    el('div', { class: 'week' }, Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(start, i), n = (state.log[d] || []).length;
-      return el('div', { class: `wk${d === now ? ' now' : ''}${n ? ' on' : ''}${d > now ? ' later' : ''}` },
-        el('small', {}, new Date(d + 'T12:00').toLocaleDateString(state.lang, { weekday: 'short' })), el('b', {}, n ? String(n) : '·'));
-    })),
-    el('p', { class: 'small' }, `🔥 ${t('streak')} ${fill(t('days'), { n: st.streak })} · ${t('thisWeek')} ${st.week}${t('chapterUnit')} · ${t('thisMonth')} ${st.month}${t('chapterUnit')}`));
+  const foot = el('p', { class: 'small' }, `🔥 ${t('streak')} ${fill(t('days'), { n: st.streak })} · ${t('thisWeek')} ${st.week}${t('chapterUnit')}`);
+  const week = card('', el('h3', {}, t('weekReading')), el('p', { class: 'small' }, t('loading')));
+  const active = state.plans.filter(p => p.start <= addDays(start, 6) && planEnd(p) >= start);
+  if (!active.length) {
+    week.replaceChildren(el('h3', {}, t('weekReading')), el('p', { class: 'small' }, t('todayNoPlan')),
+      el('button', { type: 'button', class: 'primary', onclick: openPlanner }, t('planChoose') + ' ›'), foot);
+  } else prepare(active).then(() => {
+    const rows = Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(start, i);
+      const items = active.flatMap(p => day(state, p, d).map(it => ({ ...it, plan: p })));
+      const done = items.length && items.every(it => it.done || readOn(state, it, d));
+      return el('div', { class: `wk-row${d === now ? ' now' : ''}${d < now ? ' past' : ''}${done ? ' done' : ''}` },
+        el('div', { class: 'wk-d' }, el('b', {}, new Date(d + 'T12:00').toLocaleDateString(state.lang, { weekday: 'short' })), el('small', {}, `${+d.slice(5, 7)}/${+d.slice(8)}`)),
+        el('div', { class: 'wk-items' }, items.length ? items.map(it => {
+          const ok = it.done || readOn(state, it, d);
+          return el('span', { class: `wk-item${ok ? ' ok' : ''}` },
+            el('button', { type: 'button', class: 'check-dot', 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, d, it.i, !it.done, now); save(); renderToday(); } }, ok ? '✓' : ''),
+            el('button', { type: 'button', class: 'link', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null }) }, itemLabel(it)));
+        }) : el('span', { class: 'small' }, t('noToday'))));
+    });
+    week.replaceChildren(el('div', { class: 'card-head' }, el('h3', {}, t('weekReading')), el('button', { type: 'button', class: 'link', onclick: openPlanner }, t('plans') + ' ›')), ...rows, foot);
+  }, () => week.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
   const church = el('p', { class: 'small church-line' });
   churchLine(now).then(s => { church.textContent = s; church.hidden = !s; });
 
@@ -97,7 +100,7 @@ export async function renderToday() {
     ? el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))
     : el('p', { class: 'small' }, t('myVersesEmpty')));
 
-  $('todayBox').replaceChildren(...[votd, resume, church, plan, week, mine, verses].filter(Boolean));
+  $('todayBox').replaceChildren(...[votd, resume, church, week, mine, verses].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }

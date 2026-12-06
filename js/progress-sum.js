@@ -57,8 +57,8 @@ export function weekSet(log, d) {
   return out;
 }
 let tableMonth = '';
-export async function churchTable(box, year, now, go) {
-  const church = CHURCHES.find(c => c.id === state.church);
+export async function churchTable(box, year, now, go, churchId = state.church) {
+  const church = CHURCHES.find(c => c.id === churchId);
   box.hidden = true;
   if (!church) return;
   let plan;
@@ -93,7 +93,7 @@ export async function churchTable(box, year, now, go) {
   });
   box.replaceChildren(
     el('div', { class: 'card-head' }, el('h3', {}, '⛪ ' + fill(t('churchTable'), { church: church.name[state.lang] })),
-      el('select', { 'aria-label': t('month'), onchange: e => { tableMonth = e.target.value; churchTable(box, year, now, go); } },
+      el('select', { 'aria-label': t('month'), onchange: e => { tableMonth = e.target.value; churchTable(box, year, now, go, churchId); } },
         months.map(m => { const o = new Option(new Date(m + '-15T12:00').toLocaleDateString(state.lang, { month: 'long' }), m); o.selected = m === tableMonth; return o; }))),
     el('p', { class: 'small' }, fill(t('churchTableSum'), { done, past })),
     el('div', { class: 'ct-wrap' }, el('table', { class: 'ct' }, el('tbody', {}, rows))));

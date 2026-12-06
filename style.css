@@ -394,3 +394,24 @@ body.selecting .tabbar{display:none}
 .peek-body{white-space:pre-wrap;line-height:1.7;margin:8px 0;font-family:var(--font-ko);overflow-wrap:anywhere}
 .peek-note .row button{min-height:40px}
 @media (max-width:560px){.peek{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0}}
+/* 이번 주 읽을 곳 */
+.wk-row{display:grid;grid-template-columns:48px minmax(0,1fr);gap:8px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
+.wk-row:first-of-type{border-top:0}
+.wk-row.now{background:color-mix(in srgb,var(--accent) 9%,transparent);border-radius:10px;padding:8px 6px;margin:0 -6px}
+.wk-row.past:not(.done) .wk-d b{color:#c53030}
+.wk-d{display:grid;text-align:center}
+.wk-d small{color:var(--muted);font-size:12px}
+.wk-items{display:flex;flex-wrap:wrap;gap:4px 12px}
+.wk-item{display:inline-flex;align-items:center;gap:4px}
+.wk-item .check-dot{width:28px;height:28px;min-height:28px;padding:0;font-size:14px;background:var(--card)}
+.wk-item.ok .check-dot{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 15%,transparent)}
+.wk-item .link{min-height:32px;padding:2px;color:var(--fg);text-align:start}
+.wk-item.ok .link{color:var(--muted);text-decoration:line-through}
+/* 읽기표 고르기 */
+.row-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.row-head h2,.page>h2{font-size:19px;margin:12px 0 8px}
+.plan-add summary{cursor:pointer;font-weight:700;padding:10px 0;color:var(--accent)}
+.plan-cards{display:grid;gap:6px}
+.plan-opt{display:grid;text-align:start;gap:2px;padding:10px 12px}
+.plan-opt small{color:var(--muted);font-size:13px;font-weight:400}
+.plan-opt[aria-checked=true]{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--card))}

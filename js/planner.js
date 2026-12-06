@@ -14,7 +14,7 @@ import { churchTable, progressSummary } from './progress-sum.js';
 let go = () => {};
 let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
 export const setChurchCounter = fn => { churchCounter = fn; };
-let year = null;
+let year = null, picked = ''; // 고르기 전에는 아무것도 고르지 않은 상태
 
 const fmt = d => new Date(d + 'T12:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric', weekday: 'short' });
 const short = i => state.lang === 'ko' ? BOOKS[i][4] : bookName(i).length > 5 ? bookName(i).slice(0, 4) : bookName(i);
@@ -67,8 +67,12 @@ function renderAdd(now) {
   const mine = plansIn(state, year);
   const open = choices(state.church).filter(c => !mine.some(p => p.id === c.id));
   $('planAddBox').hidden = mine.length >= MAX_PLANS || !open.length;
+  $('planAddBox').open = !mine.length; // 아직 없으면 펼쳐서, 있으면 접어 둠
   $('planMax').hidden = mine.length < MAX_PLANS;
-  options($('planPick'), open.map(c => [c.id, c.name[state.lang]]), open[0]?.id || '');
+  if (!open.some(c => c.id === picked)) picked = '';
+  $('planCards').replaceChildren(...open.map(c => el('button', { type: 'button', role: 'radio', class: 'plan-opt', 'aria-checked': String(c.id === picked), onclick: () => { picked = c.id; renderAdd(now); } },
+    el('b', {}, c.name[state.lang]), el('small', {}, t('planDesc_' + c.id.replace(/:.*/, '')) || ''))));
+  $('planAdd').disabled = !picked;
   $('planStart').min = `${year}-01-01`;
   $('planStart').max = `${year}-12-31`;
   if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`;
@@ -85,7 +89,8 @@ function render() {
   renderAdd(now);
 
   $('progSum').replaceChildren(...progressSummary(year, now, go));
-  churchTable($('churchTable'), year, now, go);
+  const churchPlan = mine.find(p => p.id.startsWith('church:'));
+  if (churchPlan) churchTable($('churchTable'), year, now, go, churchPlan.id.slice(7)); else $('churchTable').hidden = true;
   const st = stats(state, year, now);
   const first = mine[0] && summary(state, mine[0], now);
   const tile = (label, value, sub) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), sub ? el('span', { class: 'small' }, sub) : null);
@@ -185,9 +190,10 @@ export function initPlanner(onGo) {
   $('planYear').onchange = e => { year = e.target.value; render(); };
   $('recordsScope').onchange = renderRecords;
   $('planAdd').onclick = async () => {
-    const id = $('planPick').value, start = $('planStart').value;
+    const id = picked, start = $('planStart').value;
     if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
     state.plans.push({ id, year: +year, start, added: Date.now() });
+    picked = '';
     save();
     await prepare(state.plans);
     render();
