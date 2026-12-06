@@ -6,14 +6,14 @@ import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
 import { initPlanner, openPlanner, renderPlanner, setChurchCounter } from './planner.js';
 import { prepare, today } from './plans.js';
-import { markRead, readOn, remember } from './progress.js';
+import { markRead, readOn, remember, unmarkRead } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
-import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
+import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
@@ -357,7 +357,12 @@ $('mark').onclick = () => toggleMark(null);
 $('inkToggle').onclick = () => setInk(!inkOn());
 document.addEventListener('inkmode', () => { paintMarks(); renderText(); });
 $('readMark').onclick = () => {
-  if (readOn(state, state, today())) return;
+  if (readOn(state, state, today())) {
+    if (!confirm(t('readUndoAsk'))) return;
+    clearTimeout(endTimer); shownAt = 0; // 끝까지 머물러도 다시 저절로 체크하지 않게
+    if (unmarkRead(state, state, today())) { save(); paintMarks(); toast(t('readUndone')); }
+    return;
+  }
   readChapter();
 };
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });

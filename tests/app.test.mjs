@@ -7,7 +7,7 @@ import { reconcile } from '../js/sync.js';
 import { switchVersions } from '../js/data.js';
 import { makeEntry, matches, parseQuery, ranges } from '../js/match.js';
 import { PLANS, addDays, itemsOn, planEnd, setChurchData, split, weekday } from '../js/plans.js';
-import { bookMap, cleanProgress, day, markRead, mergeProgress, remember, review, setDone, stats, summary, top, topBooks } from '../js/progress.js';
+import { bookMap, cleanProgress, day, markRead, mergeProgress, remember, review, setDone, stats, summary, top, topBooks, unmarkRead } from '../js/progress.js';
 import { isDate, isPlanId } from '../js/plans.js';
 
 const one = s => parseRef(s)[0];
@@ -154,6 +154,20 @@ test('끝까지 읽으면 체크: 오늘 것 먼저, 없으면 밀린 날', () =
   assert.ok(sum.missed.includes('2027-01-01') && sum.missed.includes('2027-01-02'));
   assert.equal(sum.actual.at(-1)[1], 2);
   assert.equal(sum.planned.at(-1)[1], 1189);
+});
+
+test('읽음 취소: 그날 기록과 그날 한 체크만 풀기', () => {
+  const s = { plans: [{ id: 'canon', year: 2027, start: '2027-01-01' }], done: {}, log: {} };
+  const plan = s.plans[0];
+  const [d1] = itemsOn(plan, '2027-01-01');
+  markRead(s, d1, '2027-01-01');
+  const [d2] = itemsOn(plan, '2027-01-02');
+  markRead(s, d2, '2027-01-02');
+  assert.ok(unmarkRead(s, d2, '2027-01-02'));
+  assert.equal(s.log['2027-01-02'], undefined);
+  assert.equal(day(s, plan, '2027-01-02')[0].done, false);
+  assert.ok(day(s, plan, '2027-01-01')[0].done);
+  assert.equal(unmarkRead(s, d2, '2027-01-02'), false);
 });
 
 test('통계: 연속 읽은 날·이번 주·66권', () => {

@@ -75,6 +75,22 @@ export function markRead(state, r, now) {
   return changed;
 }
 
+/** 읽음 취소: 그날 기록에서 빼고, 그날 그 장 때문에 체크된 읽기표 칸도 풉니다. → 바뀌었으면 true */
+export function unmarkRead(state, r, now) {
+  const key = ref(r);
+  let changed = false;
+  const log = state.log[now];
+  if (log?.includes(key)) { log.splice(log.indexOf(key), 1); if (!log.length) delete state.log[now]; changed = true; }
+  for (const plan of state.plans) {
+    for (const [d, marks] of Object.entries(state.done[planKey(plan)] || {})) {
+      for (const it of day(state, plan, d)) {
+        if (it.done && marks[it.i] === now && it.book === r.book && it.chapter === r.chapter) { setDone(state, plan, d, it.i, false); changed = true; }
+      }
+    }
+  }
+  return changed;
+}
+
 export const readOn = (state, r, d) => (state.log[d] || []).includes(ref(r));
 
 /** 하루라도 읽거나 체크한 날 */

@@ -250,7 +250,7 @@ async function share() {
   copy();
 }
 let toastTimer = 0;
-function toast(msg) {
+export function toast(msg) {
   $('toast').textContent = msg; $('toast').hidden = false;
   clearTimeout(toastTimer); toastTimer = setTimeout(() => { $('toast').hidden = true; }, 2200);
 }
@@ -404,7 +404,12 @@ function renderNotes() {
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
     el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
-    n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null)) : [el('p', { class: 'small' }, t('noteEmpty'))]));
+    n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null,
+    el('button', { type: 'button', class: 'x-btn note-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
+      e.stopPropagation();
+      if (!confirm(t('noteDeleteAsk'))) return;
+      deleteNote(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted'));
+    } }, '✕'))) : [el('p', { class: 'small' }, t('noteEmpty'))]));
 }
 
 // 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기

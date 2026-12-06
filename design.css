@@ -470,3 +470,6 @@ body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
   .ink-bar .ink-book span{display:none}
   .ink-bar .ink-book{padding:0 12px}
 }
+
+.note-card{padding-right:52px}
+.note-del{position:absolute;top:10px;right:10px}
