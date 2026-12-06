@@ -154,7 +154,7 @@
 </dialog>
 
 <section id="notesDlg" class="view page" hidden>
-  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
+  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew">새 노트</button></div>
     <div id="notebooks" class="chips"></div>
@@ -169,6 +169,10 @@
   <section id="marksPane" hidden>
     <div id="markFilters" class="chips swatches"></div>
     <div id="markList"></div>
+  </section>
+  <section id="bookmarksPane" hidden>
+    <div id="bmSort" class="chips"></div>
+    <div id="bmList"></div>
   </section>
   <section id="reviewPane" hidden>
     <p class="small" data-t="reviewHelp"></p>

@@ -445,3 +445,10 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
 .memo-hide .ink-near{display:none}
 .ink-stage-host{position:absolute!important;left:-10000px;top:0;width:100%;visibility:hidden;pointer-events:none}
 .ink-near .ink-stage{position:absolute;left:0;top:0}
+/* 내 기록 > 책갈피 */
+#bmSort{align-items:center;margin:0 0 10px}
+#bmSort .bm-count{margin-left:auto;color:var(--ink-3)}
+.bm-row{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
+.bm-row .bm-go{margin:0 0 10px}
+.bm-row .mark-text{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.bm-row .bm-del{margin-bottom:10px}

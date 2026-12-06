@@ -386,6 +386,8 @@ function renderNotes() {
   $('wordsPane').hidden = tab !== 'words';
   $('reviewPane').hidden = tab !== 'review';
   $('inkPane').hidden = tab !== 'ink';
+  $('bookmarksPane').hidden = tab !== 'bookmarks';
+  if (tab === 'bookmarks') { renderBookmarks(); return; }
   if (tab === 'marks') { renderMarks(); return; }
   if (tab === 'review') { renderReview(go); return; }
   if (tab === 'ink') { renderInkPane(); return; }
@@ -405,6 +407,28 @@ function renderNotes() {
     n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null)) : [el('p', { class: 'small' }, t('noteEmpty'))]));
 }
 
+// 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기
+let bmOrder = 'recent';
+function renderBookmarks() {
+  const chip = (k, label) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(bmOrder === k), onclick: () => { bmOrder = k; renderBookmarks(); } }, label);
+  $('bmSort').replaceChildren(chip('recent', t('bmRecent')), chip('bible', t('bmBible')), el('span', { class: 'small bm-count' }, fill(t('bmCount'), { n: state.marks.length })));
+  const list = state.marks.map((m, i) => ({ ...m, i }));
+  if (bmOrder === 'bible') list.sort((a, b) => a.book - b.book || a.chapter - b.chapter || (a.verse || 0) - (b.verse || 0));
+  if (!list.length) { $('bmList').replaceChildren(el('p', { class: 'small' }, t('bmEmpty'))); return; }
+  const version = state.versions[0];
+  $('bmList').replaceChildren(...list.map(m => {
+    const text = el('span', { class: 'mark-text' });
+    if (m.verse) loadBook(version, m.book).then(bk => { text.textContent = bk[m.chapter - 1]?.[m.verse - 1] || ''; }).catch(() => {});
+    else text.textContent = t('bmChapter');
+    return el('div', { class: 'bm-row' },
+      el('button', { type: 'button', class: 'mark-row bm-go', onclick: openRef(m) }, el('span', { class: 'mark-ref' }, refLabel(m)), text),
+      el('button', { type: 'button', class: 'x-btn bm-del', 'aria-label': t('bmRemove'), onclick: () => {
+        const k = state.marks.findIndex(x => x.book === m.book && x.chapter === m.chapter && (x.verse || null) === (m.verse || null));
+        if (k >= 0) state.marks.splice(k, 1);
+        save(); document.dispatchEvent(new Event('marks')); renderBookmarks();
+      } }, icon('close', 14)));
+  }));
+}
 function renderMarks() {
   const chip = (label, on, onclick, cls = 'chip') => el('button', { type: 'button', class: cls, 'aria-pressed': String(on), onclick }, label);
   $('markFilters').replaceChildren(
