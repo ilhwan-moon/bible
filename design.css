@@ -362,3 +362,14 @@ label.inline span{color:var(--fg);font-size:14px}
 /* 오프라인 표시: 화면 위 가운데 작은 알약 */
 .offline-badge{position:fixed;z-index:60;top:calc(env(safe-area-inset-top) + 6px);left:50%;transform:translateX(-50%);padding:3px 10px;border-radius:999px;background:var(--fg);color:var(--bg);font-size:12px;font-weight:600;opacity:.85;pointer-events:none}
 .offline-badge[hidden]{display:none}
+
+/* 아이패드 가로·큰 화면: 빈 옆자리 없이 넓게 */
+@media (min-width:1000px){
+  header,main{max-width:min(1400px,100%)}
+  #text{max-width:calc(600px * var(--cols,1) + 300px)}
+  .page,#viewToday{max-width:min(1400px,100%);padding-left:24px;padding-right:24px}
+  #todayBox{columns:2;column-gap:20px}
+  #todayBox>*{break-inside:avoid;margin-top:0;margin-bottom:14px}
+  #todayBox>[hidden]{display:none}
+  .selbar{max-width:900px}
+}
