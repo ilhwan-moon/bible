@@ -3,7 +3,7 @@
 //  Highlights: { book, chap, verse, color, text, date, start, end, icon }  (book 0 = 창세기, start/end 는 개역한글 글자 위치)
 //  BibleNotes: { id, date, passage, title, body, notebook, series, status }
 import { parseRef } from './ref.js';
-import { HL_COLORS, cleanMarks, cleanNote, cleanRef, mergeMarks, vkey } from './study.js';
+import { HL_COLORS, cleanMarks, cleanNote, cleanRef, cleanWords, mergeMarks, vkey } from './study.js';
 
 const NB = { '설교 노트': 'sermon', 'QT 묵상': 'qt', '기도제목': 'prayer', '가정예배': 'family', '성경공부': 'study' };
 const VERSION = 'krv'; // 마이홈 본문 = 개역한글
@@ -76,7 +76,9 @@ export function convertMyHome(data, verse) {
       refs, status: NB[nbName] === 'prayer' ? r.status || 'praying' : '', created: t, updated: t });
     if (n && (n.title || n.body)) notes.push(n);
   }
-  return { hl: cleanMarks(hl), notes, counts: { whole, parts, notes: notes.length, skipped } };
+  const words = cleanWords((data.words || []).map(r => ({ w: r.word, m: r.meaning, s: r.source, book: Number(r.book), chapter: Number(r.chap), verse: Number(r.verse),
+    x: r.verseText, memo: r.memo, t: toTime(r.createdAt) })));
+  return { hl: cleanMarks(hl), notes, words, counts: { whole, parts, notes: notes.length, words: words.length, skipped } };
 }
 
 /** 이미 있는 표시와 합치기 (이 앱에서 칠한 것이 더 나중이면 그대로) */

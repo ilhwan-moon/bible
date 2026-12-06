@@ -194,3 +194,16 @@ button.link{border:0;background:none;min-height:40px;padding:4px 6px}
 #text mark{color:inherit;background:color-mix(in srgb,var(--hl) var(--hl-a),transparent);border-radius:3px;padding:0 1px}
 .file-btn{display:flex!important;justify-content:center;align-items:center;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;margin:0 0 6px}
 .file-btn input{position:absolute;width:1px;height:1px;opacity:0}
+.dc-text{font-size:var(--size);line-height:2;margin-bottom:10px}
+.dc-verse{margin:.3em 0}
+.dc-verse sup{color:var(--muted);font-size:.6em;margin-right:2px}
+.dc-w{display:inline;min-height:0;padding:1px 3px;border:0;border-radius:6px;background:none;font:inherit;line-height:inherit}
+.dc-w.gl{text-decoration:underline 2px var(--accent);text-underline-offset:4px}
+.dc-w:hover,.dc-w:focus-visible{background:color-mix(in srgb,var(--accent) 18%,transparent)}
+.dc-row{display:flex;gap:10px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
+.dc-row button{flex:none}
+.dc-own{display:flex;gap:8px;margin:10px 0}
+.dc-own input{flex:1}
+#dictOut .row input{flex:2}
+.selbar-actions{grid-template-columns:repeat(4,1fr)}
+@media (max-width:420px){.selbar-actions{grid-template-columns:repeat(3,1fr)}}

@@ -2,6 +2,8 @@
 import { VERSIONS, loadBook } from './data.js';
 import { $, el, options } from './dom.js';
 import { convertMyHome, mergeImported } from './myhome.js';
+import { initDict, openDict, renderWords } from './dict-ui.js';
+import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { bookName, refLabel, save, state, t } from './store.js';
@@ -227,7 +229,9 @@ function renderNotes() {
   for (const b of $('notesTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
   $('notesPane').hidden = tab !== 'notes';
   $('marksPane').hidden = tab !== 'marks';
+  $('wordsPane').hidden = tab !== 'words';
   if (tab === 'marks') { renderMarks(); return; }
+  if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
   $('notebooks').replaceChildren(
     chip(t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
@@ -287,12 +291,13 @@ async function importFile(file) {
     status.textContent = t('importing');
     const books = [...new Set((data.highlights || []).map(r => Number(r.book)).filter(b => b >= 0 && b < 66))];
     const texts = Object.fromEntries(await Promise.all(books.map(async b => [b, await loadBook('krv', b).catch(() => [])])));
-    const { hl, notes: list, counts } = convertMyHome(data, (b, c, v) => texts[b]?.[c - 1]?.[v - 1] || '');
+    const { hl, notes: list, words, counts } = convertMyHome(data, (b, c, v) => texts[b]?.[c - 1]?.[v - 1] || '');
     state.hl = mergeImported(state.hl, hl);
+    state.words = mergeWords(state.words, words);
     save();
     for (const n of list) putNote(n);
     paintStudy();
-    status.textContent = fill(t('imported'), { h: counts.whole + counts.parts, n: counts.notes }) + (counts.skipped ? ' ' + fill(t('importSkipped'), { n: counts.skipped }) : '');
+    status.textContent = fill(t('imported'), { h: counts.whole + counts.parts, n: counts.notes, w: counts.words }) + (counts.skipped ? ' ' + fill(t('importSkipped'), { n: counts.skipped }) : '');
   } catch { status.textContent = t('importFail'); }
 }
 
@@ -308,6 +313,10 @@ export function initStudy(goTo) {
   $('selCopy').onclick = copy;
   $('selShare').onclick = share;
   $('selImage').onclick = openImage;
+  $('selDict').onclick = () => openDict({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
+    verses: [...sel].sort((a, b) => a - b).map(n => ({ n, text: verseText(n) })) });
+  $('wordsQ').oninput = () => renderWords($('wordList'), $('wordsQ').value.trim());
+  initDict(goTo);
   $('imageSave').onclick = saveImage;
   $('imageShare').onclick = shareImage;
   $('chapterNotes').onclick = () => openNotes({ ref: { book: passage.book, chapter: passage.chapter, verse: null } });

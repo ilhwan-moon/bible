@@ -285,7 +285,7 @@ test('마이홈 기록 옮기기: 글자 위치 맞추기, 노트북, 구절', a
     { id: 'bi_1_ab', title: '기도', body: '응답', notebook: '기도제목', passage: '빌2', date: '12/1/2026' },
     { id: 'bi_2_cd', title: '', body: '', notebook: '' },
   ] }, (b, c, v) => text[`${b}.${c}.${v}`] || '');
-  assert.deepEqual(r.counts, { whole: 1, parts: 1, notes: 1, skipped: 1 });
+  assert.deepEqual(r.counts, { whole: 1, parts: 1, notes: 1, words: 0, skipped: 1 });
   assert.equal(r.hl['42.3.16'].c, 'pink');
   const p = r.hl['18.28.1'].p[0];
   assert.equal(text['18.28.1'].slice(p[0], p[1]), '반석이여');
@@ -293,4 +293,21 @@ test('마이홈 기록 옮기기: 글자 위치 맞추기, 노트북, 구절', a
   assert.equal(r.notes[0].nb, 'prayer');
   assert.equal(r.notes[0].status, 'praying');
   assert.deepEqual(r.notes[0].refs, [{ book: 49, chapter: 2, verse: null }]);
+});
+
+test('낱말 뜻·단어장', async () => {
+  const { addWord, candidates, cleanWords, glossOf, hasWord, mergeWords } = await import('../js/study.js');
+  assert.deepEqual(glossOf('긍휼히').map(g => g[1]), ['긍휼']);
+  assert.equal(glossOf('객사').length, 0, '흔한 짧은 앞부분은 토씨가 올 때만');
+  assert.equal(glossOf('객이').length, 1);
+  assert.equal(candidates('상고하여')[0], '상고하다');
+  assert.equal(candidates('은혜를')[0], '은혜');
+  assert.deepEqual(candidates('Grace,'), ['grace']);
+  const words = [];
+  const e = { w: '긍휼', m: '불쌍히 여겨 돌보아 줌.', s: '성경 낱말 풀이', book: 39, chapter: 5, verse: 7, x: '', memo: '' };
+  addWord(words, e, 1); addWord(words, e, 2);
+  assert.equal(words.length, 1);
+  assert.ok(hasWord(words, e));
+  assert.equal(cleanWords([{ w: '', m: 'x' }, { w: '은혜', book: 99, chapter: 1, verse: 1 }])[0].book, undefined);
+  assert.equal(mergeWords(words, [{ ...e, t: 5 }, { ...e, w: '은혜', t: 3 }]).length, 2);
 });

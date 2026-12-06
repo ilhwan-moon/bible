@@ -84,12 +84,12 @@ function render() {
   const st = stats(state, year, now);
   const first = mine[0] && summary(state, mine[0], now);
   const tile = (label, value, sub) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), sub ? el('span', { class: 'small' }, sub) : null);
-  $('planStats').replaceChildren(
+  $('planStats').replaceChildren(...[
     first ? tile(t('progress'), `${first.total ? Math.round((first.done / first.total) * 100) : 0}%`, planName(mine[0].id, state.lang)) : null,
     tile(t('chaptersRead'), String(st.chapters), year),
     tile(t('streak'), fill(t('days'), { n: st.streak }), fill(t('best'), { n: st.best })),
     tile(t('thisWeek'), String(st.week), t('chapterUnit')),
-    tile(t('thisMonth'), String(st.month), t('chapterUnit')));
+    tile(t('thisMonth'), String(st.month), t('chapterUnit'))].filter(Boolean));
   $('planLine').replaceChildren(...mine.map(p => {
     const s = summary(state, p, now);
     return s.total ? el('div', {}, mine.length > 1 ? el('p', { class: 'small' }, planName(p.id, state.lang)) : null, lineChart({ ...s, now }, { plan: t('chartPlan'), actual: t('chartActual') })) : null;
@@ -125,12 +125,12 @@ function renderReview(now) {
   const r = show && review(state, year, now);
   $('planReview').hidden = !r || !r.days;
   if (!r || !r.days) return;
-  $('planReview').replaceChildren(el('h3', {}, fill(t('reviewTitle'), { y: year })),
+  $('planReview').replaceChildren(...[el('h3', {}, fill(t('reviewTitle'), { y: year })),
     el('p', {}, fill(t('reviewDays'), { n: r.days, c: r.chapters })),
     el('p', {}, fill(t('reviewBest'), { n: r.best })),
     r.finished.length ? el('p', {}, fill(t('reviewFinished'), { list: r.finished.map(i => bookName(i)).join(', ') })) : null,
     r.opened ? el('p', {}, fill(t('reviewOpened'), { ref: refLabel(refOf(r.opened[0])) })) : null,
-    r.term ? el('p', {}, fill(t('reviewTerm'), { w: r.term[0] })) : null);
+    r.term ? el('p', {}, fill(t('reviewTerm'), { w: r.term[0] })) : null].filter(Boolean));
 }
 
 /** 「내 말씀 기록」 */

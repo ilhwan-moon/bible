@@ -184,3 +184,54 @@ export function rangesOf(ref, verses) {
   }
   return out;
 }
+
+// ── 낱말 뜻·단어장
+//  state.words = [{ w: 낱말, m: 뜻, s: 출처, book, chapter, verse, x: 본문, memo, t }]  최근 것이 앞
+import { GLOSSARY } from './glossary.js';
+export const MAX_WORDS = 1000;
+const hangul = t => String(t || '').replace(/[^가-힣]/g, '');
+const RARE = ['객', '보수', '기업', '박사', '소제', '전제', '요제', '거제', '에바', '스아', '구속', '권고'];
+const TAIL = /^(|은|는|이|가|을|를|의|에|와|과|도|로|으로|들|들이|들을|하다|하리라|하시고|하시며|하사|하였|함|하여|하는|하신|하며|하고)$/;
+
+/** 풀이집에서 찾기: 어절의 앞부분으로 (흔한 짧은 앞부분은 뒤에 토씨만 올 때만) → [[앞부분, 기본형, 뜻, 짧은 뜻]] */
+export function glossOf(token) {
+  const t = hangul(token);
+  return GLOSSARY.filter(g => g[0].split('|').some(k => t.startsWith(k) && (!RARE.includes(k) || TAIL.test(t.slice(k.length)))));
+}
+
+/** 어절 → 사전에서 찾아볼 꼴: 토씨를 떼고 '…하다' 꼴도 */
+export function candidates(token) {
+  const t = hangul(token);
+  if (!t) return [String(token || '').replace(/[^\p{L}'-]/gu, '').toLowerCase()].filter(Boolean);
+  const out = [];
+  const verb = /^(.+?)(하|한|할|함|해|했|히)/.exec(t);
+  const josa = /(들)?(으로부터|에게서|께서는|께서|에게|에서|으로|까지|부터|처럼|보다|이라|이니|이요|은|는|이|가|을|를|의|에|와|과|도|로|만|여)$/;
+  if (verb) out.push(verb[1] + '하다');
+  if (josa.test(t) && t.replace(josa, '')) out.push(t.replace(josa, ''));
+  out.push(t);
+  if (verb && verb[1].length >= 2) out.push(verb[1]);
+  return [...new Set(out)].slice(0, 4);
+}
+
+const sameWord = (a, b) => a.w === b.w && a.m === b.m && a.book === b.book && a.chapter === b.chapter && a.verse === b.verse;
+export function addWord(words, entry, now = Date.now()) {
+  const i = words.findIndex(w => sameWord(w, entry));
+  if (i >= 0) words.splice(i, 1);
+  words.unshift({ ...entry, t: now });
+  if (words.length > MAX_WORDS) words.length = MAX_WORDS;
+}
+export const hasWord = (words, entry) => words.some(w => sameWord(w, entry));
+
+export function cleanWords(list) {
+  const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');
+  return (Array.isArray(list) ? list : []).filter(w => w && str(w.w, 40).trim()).map(w => {
+    const r = cleanRef({ book: w.book, chapter: w.chapter, verse: w.verse });
+    return { w: str(w.w, 40).trim(), m: str(w.m, 600), s: str(w.s, 80), ...(r?.verse ? { book: r.book, chapter: r.chapter, verse: r.verse } : {}), x: str(w.x, 300), memo: str(w.memo, 1000), t: Number.isFinite(w.t) ? w.t : 0 };
+  }).slice(0, MAX_WORDS);
+}
+
+export function mergeWords(a = [], b = []) {
+  const out = [...a];
+  for (const w of b) if (!hasWord(out, w)) out.push(w);
+  return out.sort((x, y) => y.t - x.t).slice(0, MAX_WORDS);
+}

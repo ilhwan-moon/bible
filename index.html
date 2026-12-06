@@ -59,6 +59,7 @@
     <button id="selCopy" type="button" data-t="copy">복사</button>
     <button id="selShare" type="button" data-t="share">공유</button>
     <button id="selImage" type="button" data-t="image">말씀 이미지</button>
+    <button id="selDict" type="button" data-t="dict">단어 뜻</button>
   </div>
 </div>
 <p id="toast" class="toast" role="status" hidden></p>
@@ -70,6 +71,15 @@
   </div>
   <div id="iconGrid" class="icon-grid"></div>
   <button id="iconClear" type="button" data-t="iconClear">아이콘 빼기</button>
+</dialog>
+
+<dialog id="dictDlg" class="full">
+  <div class="dialog-head">
+    <h2 data-t="dict">단어 뜻</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <div id="dictText" class="dc-text"></div>
+  <div id="dictOut"></div>
 </dialog>
 
 <dialog id="imageDlg">
@@ -87,13 +97,17 @@
     <h2 data-t="notes">노트</h2>
     <form method="dialog"><button data-t="close">닫기</button></form>
   </div>
-  <div id="notesTabs" class="tabs"><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="marks" data-t="marksTab">형광펜·아이콘</button></div>
+  <div id="notesTabs" class="tabs"><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="marks" data-t="marksTab">형광펜·아이콘</button><button type="button" data-tab="words" data-t="words">단어장</button></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew">새 노트</button></div>
     <div id="notebooks" class="chips"></div>
     <p id="notesRef" class="notes-ref" hidden></p>
     <div id="noteList"></div>
     <p id="notesLocal" class="small" data-t="noteLocal"></p>
+  </section>
+  <section id="wordsPane" hidden>
+    <input id="wordsQ" type="search" autocomplete="off" data-label="wordsSearch">
+    <div id="wordList"></div>
   </section>
   <section id="marksPane" hidden>
     <div id="markFilters" class="chips swatches"></div>
