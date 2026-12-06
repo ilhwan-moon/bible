@@ -99,6 +99,7 @@
     <form method="dialog"><button data-t="close">닫기</button></form>
   </div>
   <label class="inline"><span data-t="year">연도</span><select id="planYear"></select></label>
+  <p id="churchToday" class="church-today" hidden></p>
   <p id="planEmpty" class="small" data-t="planEmpty"></p>
   <div id="planList"></div>
   <section id="planAddBox" class="plan-add">
@@ -127,6 +128,7 @@
   <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
   <label><span data-t="church">교회</span><select id="church"></select></label>
+  <label class="inline"><input id="churchCount" type="checkbox"><span data-t="churchCount">오늘 우리 교회에서 읽은 사람 수 (나도 함께 세기)</span></label>
   <fieldset>
     <legend data-t="versions">번역</legend>
     <label><span data-t="version1">본문</span><select id="v1"></select></label>

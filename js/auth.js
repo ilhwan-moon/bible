@@ -17,6 +17,15 @@ export async function initAuth(onChange) {
     pull: async uid => (await f.getDoc(ref(uid))).data()?.state || null,
     push: (uid, state) => f.setDoc(ref(uid), { state }),
     listen: () => a.onAuthStateChanged(auth, onChange),
+    // 교회별 「오늘 N명이 읽었어요」: 사람마다 하루 한 번만 셉니다. 누가 읽었는지는 본인만 볼 수 있습니다 (firestore.rules)
+    join: (church, date, uid) => f.runTransaction(db, async tx => {
+      const dayRef = f.doc(db, 'churches', church, 'days', date), me = f.doc(dayRef, 'readers', uid);
+      if ((await tx.get(me)).exists()) return;
+      const day = await tx.get(dayRef);
+      tx.set(me, {});
+      tx.set(dayRef, { readers: (day.data()?.readers || 0) + 1 });
+    }),
+    count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;
 }

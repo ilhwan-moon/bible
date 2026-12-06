@@ -1,5 +1,6 @@
 // 읽기표 화면: 연도별 읽기표(2개까지)·오늘 읽을 곳 체크·빠진 날·통계·차트
 import { BOOKS } from './books.js';
+import { CHURCHES } from './config.js';
 import { bookGrid, heatmap, lineChart } from './charts.js';
 import { $, el, options } from './dom.js';
 import { choices, isPlanId, itemsOn, planName, prepare, today } from './plans.js';
@@ -7,6 +8,8 @@ import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDo
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 
 let go = () => {};
+let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
+export const setChurchCounter = fn => { churchCounter = fn; };
 let year = null;
 
 const fmt = d => new Date(d + 'T12:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric', weekday: 'short' });
@@ -97,6 +100,18 @@ function render() {
   $('planNote').textContent = t('planLocal');
   renderReview(now);
   renderRecords();
+  renderChurch(now);
+}
+
+async function renderChurch(now) {
+  const church = CHURCHES.find(c => c.id === state.church);
+  const box = $('churchToday');
+  if (!church || !state.churchCount || !churchCounter || !now.startsWith(year)) { box.hidden = true; return; }
+  try {
+    const n = await churchCounter(church.id, now);
+    box.textContent = '⛪ ' + fill(t('churchToday'), { church: church.name[state.lang], n });
+    box.hidden = false;
+  } catch { box.hidden = true; }
 }
 
 const refOf = k => { const [book, chapter] = k.split('.').map(Number); return { book, chapter }; };

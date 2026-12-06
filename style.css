@@ -137,4 +137,5 @@ button.link{border:0;background:none;color:var(--muted);text-decoration:underlin
 .book-map button{min-height:44px;padding:2px;font-size:12px;border-left:4px solid var(--g);background:linear-gradient(to top,color-mix(in srgb,var(--accent) 45%,transparent) var(--fill),var(--card) var(--fill));overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
 .records-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .review p{margin:6px 0}
+.church-today{background:color-mix(in srgb,var(--accent) 12%,var(--card));border-radius:12px;padding:10px 14px;font-weight:700}
 [hidden]{display:none!important}

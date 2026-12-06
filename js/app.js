@@ -3,7 +3,7 @@ import { BOOKS } from './books.js';
 import { EXTERNAL, VERSIONS, loadBook } from './data.js';
 import { $, el } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
-import { initPlanner, openPlanner } from './planner.js';
+import { initPlanner, openPlanner, setChurchCounter } from './planner.js';
 import { prepare, today } from './plans.js';
 import { markRead, readOn, remember } from './progress.js';
 import { initSearch, openSearch } from './search.js';
@@ -37,6 +37,16 @@ async function readChapter() {
   const ref = { book: state.book, chapter: state.chapter };
   await prepare(state.plans).catch(() => {}); // 교회 일정표를 받아 둔 뒤 체크
   if (markRead(state, ref, today())) { save(); paintMarks(); }
+  joinChurch();
+}
+
+// 오늘 한 장이라도 끝까지 읽었으면 교회 집계에 한 번 들어갑니다 (설정에서 끌 수 있음)
+let joined = '';
+function joinChurch() {
+  const now = today(), key = `${state.church}|${now}|${user?.uid}`;
+  if (!auth || !user || !state.church || !state.churchCount || joined === key || !(state.log[now] || []).length) return;
+  joined = key;
+  auth.join(state.church, now, user.uid).catch(() => { joined = ''; });
 }
 function checkEnd() {
   const rows = $('text').querySelectorAll('.verse');
@@ -128,6 +138,7 @@ function step(d) {
 
 function update(patch, reload) {
   Object.assign(state, patch);
+  if (patch.churchCount || patch.church) setTimeout(joinChurch);
   save();
   renderUI();
   if (reload) renderText(state.verse > 1 ? state.verse : null);
@@ -188,6 +199,7 @@ onSave(() => {
 });
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
+  if (!u) setChurchCounter(null);
   if (!u) return;
   try {
     const remote = await auth.pull(u.uid);
@@ -197,6 +209,8 @@ async function signedIn(u) {
     renderUI(); renderText();
     await push();
     synced = true;
+    setChurchCounter(auth.count);
+    joinChurch();
   } catch { renderAuth('syncFail'); }
 }
 

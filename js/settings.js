@@ -43,6 +43,8 @@ export function renderSettings() {
   const names = list => list.map(x => [x.id, x.name[state.lang]]);
   options($('lang'), Object.entries(LANGS), state.lang);
   options($('church'), [['', t('churchNone')], ...CHURCHES.map(c => [c.id, c.name[state.lang]])], state.church);
+  $('churchCount').checked = state.churchCount;
+  $('churchCount').disabled = !state.church;
   const versions = Object.entries(VERSIONS).map(([k, v]) => [k, v.short]);
   ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, state.versions[i] || ''));
   options($('theme'), names(THEMES), state.theme);
@@ -67,6 +69,7 @@ export function initSettings(update) {
     update({ lang, versions: switchVersions(state.versions, state.lang, lang) }, true);
   };
   on('church', church => ({ church }));
+  $('churchCount').onchange = e => update({ churchCount: e.target.checked }, false);
   for (const id of ['v1', 'v2', 'v3']) $(id).onchange = () => update({ versions: [...new Set(['v1', 'v2', 'v3'].map(x => $(x).value).filter(Boolean))] }, true);
   for (const id of ['theme', 'accent', 'fontKo', 'fontLatin']) on(id, v => ({ [id]: v }));
   for (const id of ['size', 'leading']) on(id, v => ({ [id]: Number(v) }));

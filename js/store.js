@@ -13,13 +13,14 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 export function clean(s) {
   const nav = (navigator.language || 'ko').slice(0, 2);
   const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: '', theme: 'system', accent: 'blue',
-    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], updatedAt: 0, ...s };
+    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], updatedAt: 0, churchCount: true, ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
   st.versions = [...new Set(Array.isArray(st.versions) ? st.versions.filter(v => VERSIONS[v]) : [])].slice(0, 3);
   if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
+  st.churchCount = st.churchCount !== false;
   if (!THEMES.some(x => x.id === st.theme)) st.theme = 'system';
   if (!ACCENTS.some(x => x.id === st.accent)) st.accent = 'blue';
   if (!FONTS.ko.some(x => x.id === st.fontKo)) st.fontKo = FONTS.ko[0].id;
