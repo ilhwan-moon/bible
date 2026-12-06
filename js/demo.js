@@ -4,6 +4,7 @@ import { day, markRead, remember } from './progress.js';
 import { save, state } from './store.js';
 import { putNote } from './notes-store.js';
 import { addFind } from './finds.js';
+import { DEMO_SEED } from './demo-boot.js';
 
 const V = (book, chapter, verse) => ({ book, chapter, verse });
 const HL = [
@@ -46,11 +47,25 @@ export async function seedDemo() {
   for (const [k, n] of [['42.3', 6], ['18.23', 4], ['44.8', 3], ['39.5', 2]]) for (let i = 0; i < n; i++) remember(state, 'opens', k, now);
   for (const w of ['사랑', '믿음', '평안']) remember(state, 'terms', w, now);
   save();
-  const day1 = 86400000;
-  putNote({ nb: 'sermon', title: '주일 설교 · 하나님의 큰 사랑', body: '요한복음 3:16 — 사랑은 주시는 것.\n· 세상을 이처럼\n· 독생자를 주심\n· 믿는 자마다 영생', refs: [{ book: 42, chapter: 3, verse: 16 }], created: t0 - 2 * day1 });
-  putNote({ nb: 'qt', title: '시편 23편 묵상', body: '목자 되신 주님이 나를 쉴 만한 물가로 이끄신다. 오늘 하루도 부족함이 없다.', refs: [{ book: 18, chapter: 23, verse: 1, to: 3 }], created: t0 - day1 });
-  putNote({ nb: 'prayer', title: '가족 건강', body: '부모님 건강을 위해', refs: [], status: 'praying', created: t0 - 7 * day1 });
-  putNote({ nb: 'prayer', title: '새 직장', body: '길을 열어 주셨다. 감사!', refs: [{ book: 19, chapter: 3, verse: 5, to: 6 }], status: 'answered', created: t0 - 20 * day1 });
+  const day1 = 86400000, D = k => addDays(now, -k);
+  // 노트북마다 칸을 채운 예시 노트
+  const cnt = days => Object.fromEntries(days.map(([k, n]) => [D(k), n]));
+  for (const n of [
+    { nb: 'sermon', title: '하나님의 큰 사랑', body: '1. 세상을 이처럼 사랑하사\n2. 독생자를 주셨으니\n3. 믿는 자마다 멸망하지 않고 영생을', refs: [{ book: 42, chapter: 3, verse: 16, to: 18 }], f: { date: D(0), speaker: '김은혜 목사', place: '주일 2부 예배', series: '요한복음 강해', apply: '이번 주 감사한 일 세 가지를 날마다 적기' }, created: t0 - day1 },
+    { nb: 'sermon', title: '거듭남의 은혜', body: '니고데모의 질문 — 사람이 늙으면 어떻게 날 수 있사옵나이까\n물과 성령으로 나는 것', refs: [{ book: 42, chapter: 3, verse: 1, to: 8 }], f: { date: D(7), speaker: '김은혜 목사', place: '주일 2부 예배', series: '요한복음 강해', apply: '말씀 앞에 솔직하게 묻기' }, created: t0 - 7 * day1 },
+    { nb: 'sermon', title: '목자 되신 주님', body: '부족함이 없는 삶은 가진 것이 많아서가 아니라 목자가 계셔서', refs: [{ book: 18, chapter: 23, verse: 1, to: 6 }], f: { date: D(14), speaker: '박소망 전도사', place: '수요 예배' }, created: t0 - 14 * day1 },
+    { nb: 'qt', title: '쉴 만한 물가', body: '목자 되신 주님이 나를 쉴 만한 물가로 이끄신다. 오늘 하루도 부족함이 없다.', refs: [{ book: 18, chapter: 23, verse: 1, to: 3 }], f: { date: D(1), observe: '인도하시는 분은 주님, 나는 따라가는 양', apply: '바쁜 중에 10분 조용히 머물기', prayLine: '오늘도 주님 뒤를 따라가게 하소서' }, created: t0 - day1 },
+    { nb: 'qt', title: '모든 것이 합력하여', body: '지금 이해되지 않는 일도 선을 이루시는 하나님', refs: [{ book: 44, chapter: 8, verse: 28 }], f: { date: D(3), observe: '「우리가 알거니와」 — 믿음은 아는 것', apply: '걱정을 적고 하나님께 맡기기' }, created: t0 - 3 * day1 },
+    { nb: 'family', title: '사랑의 계명', body: '아이들과 서로 사랑하는 법 나누기', refs: [{ book: 42, chapter: 13, verse: 34, to: 35 }], f: { date: D(2), leader: '아빠', people: '아빠, 엄마, 하은, 하준', hymn: '찬송 304장', share: '하은: 친구에게 먼저 인사하기\n하준: 동생에게 양보하기' }, created: t0 - 2 * day1 },
+    { nb: 'study', title: '믿음장 공부', body: '믿음의 정의와 믿음의 선진들', refs: [{ book: 57, chapter: 11, verse: 1, to: 6 }], f: { date: D(4), group: '수요 성경공부', leader: '이믿음 집사', lesson: '히브리서 5과', questions: '믿음은 바라는 것들의 실상 — 내가 바라는 것은?' }, created: t0 - 4 * day1 },
+    { nb: 'prayer', title: '부모님 건강', body: '어머니 무릎 수술 회복과 아버지 혈압', refs: [], status: 'praying', pray: { year, who: '부모님', log: [{ d: D(30), x: '기도 시작' }, { d: D(10), x: '수술 날짜가 잡힘' }], cnt: cnt([[0, 1], [1, 2], [2, 1], [3, 1], [5, 2], [6, 1], [8, 1], [9, 1], [12, 2], [15, 1], [20, 1]]) }, created: t0 - 30 * day1 },
+    { nb: 'prayer', title: '교회 겨울 수련회', body: '참석하는 모든 가정이 은혜 받도록', refs: [], status: 'praying', pray: { year, who: '교회', log: [{ d: D(12), x: '기도 시작' }], cnt: cnt([[0, 1], [2, 1], [4, 1], [7, 1], [11, 1]]) }, created: t0 - 12 * day1 },
+    { nb: 'prayer', title: '하은이 친구 관계', body: '새 학교에서 좋은 친구를 만나도록', refs: [{ book: 19, chapter: 17, verse: 17 }], status: 'praying', pray: { year, who: '하은', log: [{ d: D(20), x: '기도 시작' }], cnt: cnt([[1, 1], [3, 1], [6, 1], [13, 1], [19, 1]]) }, created: t0 - 20 * day1 },
+    { nb: 'prayer', title: '새 직장', body: '길을 열어 주시기를', refs: [{ book: 19, chapter: 3, verse: 5, to: 6 }], status: 'answered', pray: { year, who: '나', on: D(15), answer: '원하던 곳에서 연락이 와 첫 출근했습니다. 감사!', log: [{ d: D(60), x: '기도 시작' }, { d: D(25), x: '면접을 봄' }, { d: D(15), x: '상태: 응답됨' }], cnt: cnt([[16, 2], [18, 1], [22, 2], [25, 3], [27, 1]]) }, created: t0 - 60 * day1 },
+    // 구절 메모 (읽기 화면 절 아래에 보임)
+    { nb: 'memo', title: '', body: '사랑은 주시는 것. 오늘 내가 줄 수 있는 것은?', refs: [{ book: 42, chapter: 3, verse: 16 }], created: t0 - day1 },
+    { nb: 'memo', title: '', body: '하나님 나라를 보려면 다시 나야 한다', refs: [{ book: 42, chapter: 3, verse: 3 }], created: t0 - 2 * day1 },
+  ]) putNote(n);
   for (const f of [{ q: '사랑' }, { q: '로마서 8장 28절', r: V(44, 8, 28) }, { q: '평안' }]) addFind(f);
-  localStorage.setItem('dailybible.demoSeeded', '1');
+  localStorage.setItem('dailybible.demoSeeded', DEMO_SEED);
 }

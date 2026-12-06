@@ -24,7 +24,12 @@
 <link rel="stylesheet" href="design.css">
 </head>
 <body>
-<div id="demoBar" class="demo-bar" hidden><span data-t="demoBar">체험 모드 · 예시 데이터입니다. 실제 기록과 섞이지 않고, 이 탭을 닫으면 사라집니다.</span> <button id="demoLeave" type="button" class="link" data-t="demoLeave" data-icon="logout" data-icon-size="16">나가기</button></div>
+<div id="demoBar" class="demo-bar" hidden role="status">
+  <span class="demo-pill">DEMO</span>
+  <span class="demo-text"><b data-t="demoTitle">체험용 데모입니다</b> <span data-t="demoBar">예시 데이터이며 실제 기록과 섞이지 않고, 탭을 닫으면 사라집니다.</span></span>
+  <span class="demo-acts"><a id="demoReal" class="demo-real" href="./" data-icon="right" data-icon-size="15"><span data-t="demoReal">실제 앱 열기</span></a><button id="demoLeave" type="button" class="link" data-t="demoLeave" data-icon="logout" data-icon-size="16">나가기</button></span>
+  <span class="demo-url"><span data-t="demoUrl">원본 주소</span> <a id="demoUrl" href="./"></a></span>
+</div>
 <span id="offlineBadge" class="offline-badge" hidden role="status" data-t="offline">오프라인</span>
 <header>
   <div class="bar-top">

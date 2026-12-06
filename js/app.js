@@ -459,6 +459,11 @@ setTimeout(saveBibleForOffline, 8000);
 
 if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
   $('demoBar').hidden = false;
+  document.documentElement.classList.add('is-demo');
+  const real = location.origin + location.pathname; // 원본 주소 (체험 표시 없이)
+  for (const id of ['demoReal', 'demoUrl']) $(id).href = real;
+  $('demoUrl').textContent = real.replace(/^https?:\/\//, '');
+  $('demoReal').onclick = e => { e.preventDefault(); leaveDemo(); };
   $('demoLeave').onclick = leaveDemo;
   if (!demoSeeded()) { const { seedDemo } = await import('./demo.js'); await seedDemo(); }
 }

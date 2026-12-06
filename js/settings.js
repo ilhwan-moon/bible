@@ -103,7 +103,7 @@ export function initSettings(update) {
 
 export function applyBrand() {
   const name = BRAND.name[state.lang];
-  document.title = name;
+  document.title = (document.documentElement.classList.contains('is-demo') ? '[DEMO] ' : '') + name;
   const manifest = state.lang === BRAND.defaultLang ? 'manifest.webmanifest' : `manifest.${state.lang}.webmanifest`;
   const link = document.querySelector('link[rel="manifest"]');
   if (link.getAttribute('href') !== manifest) link.setAttribute('href', manifest);
