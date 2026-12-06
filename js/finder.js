@@ -45,13 +45,14 @@ function openBook(book, extra) {
   render(true);
 }
 
+const abbr = i => state.lang === 'ko' ? BOOKS[i][4] : (s => s[0].toUpperCase() + s.slice(1))(BOOKS[i][5].split(' ')[0].replace(/^(\d)/, '$1 '));
 function books() {
   const names = t('genres').split('|');
   const from = pick.testament ? OT_COUNT : 0, to = pick.testament ? BOOKS.length : OT_COUNT;
   $('tabs').replaceChildren(...['ot', 'nt'].map((k, i) => el('button', { type: 'button', 'aria-pressed': String(pick.testament === i), onclick: () => { pick.testament = i; books(); } }, t(k))));
   const list = [];
   for (let i = from; i < to; i++) {
-    list.push(el('button', { type: 'button', class: 'g-' + genre(i), 'aria-current': i === pick.book ? 'true' : null, onclick: () => openBook(i) }, bookName(i)));
+    list.push(el('button', { type: 'button', class: 'g-' + genre(i), 'aria-current': i === pick.book ? 'true' : null, onclick: () => openBook(i) }, el('b', {}, abbr(i)), el('small', {}, bookName(i))));
   }
   $('bookGrid').replaceChildren(...list);
   const used = GENRES.filter(g => Array.from({ length: to - from }, (_, i) => genre(from + i)).includes(g));

@@ -1,0 +1,55 @@
+// 선 아이콘 한 벌 (24 그리드, 1.6px). 디자인 시안 icons.jsx 와 같은 모양
+const P = {
+  sun: "<circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2.5v2M12 19.5v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M2.5 12h2M19.5 12h2M4.6 19.4L6 18M18 6l1.4-1.4\"/>",
+  book: "<path d=\"M12 6.5C10.3 5.2 7.8 4.5 4 4.5v14c3.8 0 6.3.7 8 2 1.7-1.3 4.2-2 8-2v-14c-3.8 0-6.3.7-8 2z\"/><path d=\"M12 6.5v14\"/>",
+  chart: "<path d=\"M4 20V10M10 20V4M16 20v-7M21 20H3\"/>",
+  pen: "<path d=\"M4 20h4L19 9a2.8 2.8 0 00-4-4L4 16v4z\"/><path d=\"M13.5 6.5l4 4\"/>",
+  search: "<circle cx=\"11\" cy=\"11\" r=\"6.5\"/><path d=\"M20 20l-4.2-4.2\"/>",
+  gear: "<circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M19.4 15a1.6 1.6 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.6 1.6 0 00-2.7 1.1V21a2 2 0 11-4 0v-.1a1.6 1.6 0 00-2.7-1.1l-.1.1a2 2 0 11-2.8-2.8l.1-.1A1.6 1.6 0 003 15.4H3a2 2 0 110-4h.1a1.6 1.6 0 001.1-2.7l-.1-.1A2 2 0 117 5.8l.1.1a1.6 1.6 0 002.7-1.1V3a2 2 0 114 0v.1a1.6 1.6 0 002.7 1.1l.1-.1a2 2 0 112.8 2.8l-.1.1a1.6 1.6 0 001.1 2.7H21a2 2 0 110 4h-.1a1.6 1.6 0 00-1.5 1z\"/>",
+  left: "<path d=\"M15 5l-7 7 7 7\"/>",
+  right: "<path d=\"M9 5l7 7-7 7\"/>",
+  down: "<path d=\"M6 9l6 6 6-6\"/>",
+  close: "<path d=\"M6 6l12 12M18 6L6 18\"/>",
+  check: "<path d=\"M5 12.5l4.5 4.5L19 7.5\"/>",
+  share: "<path d=\"M12 3v12M7.5 7.5L12 3l4.5 4.5\"/><path d=\"M5 12v6.5A2.5 2.5 0 007.5 21h9a2.5 2.5 0 002.5-2.5V12\"/>",
+  image: "<rect x=\"3.5\" y=\"3.5\" width=\"17\" height=\"17\" rx=\"3\"/><circle cx=\"9\" cy=\"9\" r=\"1.6\"/><path d=\"M20.5 15.5l-4.5-4.5-9 9\"/>",
+  refresh: "<path d=\"M20 11a8 8 0 00-14.3-4.3L4 8.5M4 4v4.5h4.5\"/><path d=\"M4 13a8 8 0 0014.3 4.3l1.7-1.8M20 20v-4.5h-4.5\"/>",
+  bookmark: "<path d=\"M6.5 3.5h11v17L12 16l-5.5 4.5z\"/>",
+  note: "<path d=\"M14 3.5H6.5a2 2 0 00-2 2v13a2 2 0 002 2h11a2 2 0 002-2V9z\"/><path d=\"M14 3.5V9h5.5M8.5 13h7M8.5 16.5h4.5\"/>",
+  copy: "<rect x=\"8.5\" y=\"8.5\" width=\"12\" height=\"12\" rx=\"2.5\"/><path d=\"M15.5 8.5V6a2.5 2.5 0 00-2.5-2.5H6A2.5 2.5 0 003.5 6v7A2.5 2.5 0 006 15.5h2.5\"/>",
+  dict: "<path d=\"M4 19.5V5a1.5 1.5 0 011.5-1.5H20v15H5.5A1.5 1.5 0 004 20a1.5 1.5 0 001.5 1.5H20\"/><path d=\"M9 8h7M9 11.5h5\"/>",
+  star: "<path d=\"M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z\"/>",
+  text: "<path d=\"M4 7V5h11v2M9.5 5v14M7.5 19h4\"/><path d=\"M14 12v-1.5h7V12M17.5 10.5V19M16 19h3\"/>",
+  columns: "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2.5\"/><path d=\"M12 4.5v15\"/>",
+  flame: "<path d=\"M12 21c-3.9 0-6.5-2.6-6.5-6.2 0-3.4 2.5-5.4 3.7-8.3.5 1.8 1.6 2.9 2.6 3.4.3-2.7 1.6-5.1 3.6-6.4-.2 3 1.2 4.6 2.4 6.3 1 1.4 1.7 3 1.7 5 0 3.6-3.6 6.2-7.5 6.2z\"/>",
+  plus: "<path d=\"M12 5v14M5 12h14\"/>",
+  sparkle: "<path d=\"M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5L18 18M6 18l2.5-2.5M15.5 8.5L18 6\"/>",
+  aa: "<path d=\"M3 18l4.5-12L12 18M4.6 14h5.8\"/><path d=\"M14 18l3-8 3 8M15 15.5h4\"/>",
+  globe: "<circle cx=\"12\" cy=\"12\" r=\"8.5\"/><path d=\"M3.5 12h17M12 3.5c2.3 2.4 3.5 5.2 3.5 8.5s-1.2 6.1-3.5 8.5c-2.3-2.4-3.5-5.2-3.5-8.5S9.7 5.9 12 3.5z\"/>",
+  bell: "<path d=\"M6 16.5V11a6 6 0 0112 0v5.5l1.5 2h-15z\"/><path d=\"M10 20.5a2 2 0 004 0\"/>",
+  download: "<path d=\"M12 4v11M7.5 10.5L12 15l4.5-4.5\"/><path d=\"M4.5 19.5h15\"/>",
+  church: "<path d=\"M12 2.5v4M10 4.5h4M12 6.5l-6 5v9h12v-9z\"/><path d=\"M10 20.5v-4a2 2 0 014 0v4\"/>",
+  marker: "<path d=\"M14.5 4.5l5 5-8.5 8.5H6v-5z\"/><path d=\"M4 20.5h9\"/>",
+  trash: "<path d=\"M4.5 6.5h15M9.5 6.5V4.5h5v2M6.5 6.5l1 13.5h9l1-13.5\"/>",
+  cal: "<rect x=\"3.5\" y=\"5\" width=\"17\" height=\"15.5\" rx=\"2.5\"/><path d=\"M3.5 10h17M8 3v4M16 3v4\"/>",
+};
+const NS = 'http://www.w3.org/2000/svg';
+/** 아이콘 svg 요소 */
+export function icon(name, size = 22, width = 1.6) {
+  const s = document.createElementNS(NS, 'svg');
+  s.setAttribute('class', 'ic'); s.setAttribute('width', size); s.setAttribute('height', size); s.setAttribute('viewBox', '0 0 24 24');
+  s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', width);
+  s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.setAttribute('aria-hidden', 'true');
+  s.innerHTML = P[name] || '';
+  return s;
+}
+/** data-icon="이름" 이 붙은 요소 앞에 아이콘을 넣습니다 (글자를 다시 쓴 뒤에도 불러도 됨) */
+export function paintIcons(root = document) {
+  for (const n of root.querySelectorAll('[data-icon]')) {
+    const want = n.dataset.icon, first = n.firstElementChild;
+    if (first?.classList.contains('ic') && first.dataset.n === want) continue;
+    if (first?.classList.contains('ic')) first.remove();
+    const s = icon(want, +n.dataset.iconSize || 20); s.dataset.n = want; n.prepend(s);
+  }
+}
+export const ICON_NAMES = Object.keys(P);

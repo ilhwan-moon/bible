@@ -1,6 +1,6 @@
 // 아래 탭으로 바꾸는 화면: 오늘 · 읽기 · 현황 · 내 기록 (검색은 전체 화면 창)
 import { $ } from './dom.js';
-import { t } from './store.js';
+import { state, t } from './store.js';
 
 const VIEWS = { today: 'viewToday', read: 'reader', progress: 'planner', mine: 'notesDlg' };
 const NAMES = { today: 'tabToday', read: 'tabRead', progress: 'tabProgress', mine: 'tabMine' };
@@ -24,5 +24,8 @@ export function paintViews() {
   document.body.dataset.view = current;
   $('readBar').hidden = current !== 'read';
   $('viewName').textContent = current === 'read' ? '' : t(NAMES[current]);
+  const now = new Date();
+  $('eyebrow').textContent = current === 'today' ? now.toLocaleDateString(state.lang, { month: 'long', day: 'numeric', weekday: 'long' })
+    : current === 'progress' ? now.toLocaleDateString(state.lang, { year: 'numeric' }) : '';
   for (const b of $('tabbar').querySelectorAll('[data-view]')) b.setAttribute('aria-current', b.dataset.view === current ? 'page' : 'false');
 }

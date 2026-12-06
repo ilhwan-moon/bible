@@ -6,8 +6,8 @@ export const BRAND = {
   shortName: { ko: '매일 성경', en: 'Daily Bible', es: 'Biblia' },
   description: { ko: '한국어 · English · Español 성경 읽기', en: 'Read the Bible in Korean, English and Spanish', es: 'Lea la Biblia en coreano, inglés y español' },
   defaultLang: 'ko',
-  color: '#005599',
-  background: '#f7f9fc',
+  color: '#1f5492',
+  background: '#f6f5f1',
   logo: { 180: 'icons/icon-180.png', 192: 'icons/icon-192.png', 512: 'icons/icon-512.png' },
 };
 
@@ -20,10 +20,10 @@ export const THEMES = [
 
 // color: 밝은 화면, dark: 어두운 화면
 export const ACCENTS = [
-  { id: 'blue', color: BRAND.color, dark: '#6cb8f0', name: { ko: '선교회 파랑', en: 'Mission blue', es: 'Azul misión' } },
-  { id: 'green', color: '#2f5d43', dark: '#8fcfa5', name: { ko: '숲 초록', en: 'Forest green', es: 'Verde bosque' } },
-  { id: 'violet', color: '#5b4a8b', dark: '#bcaaf0', name: { ko: '저녁 보라', en: 'Evening violet', es: 'Violeta' } },
-  { id: 'gray', color: '#4a4f57', dark: '#c2c7cf', name: { ko: '회색', en: 'Gray', es: 'Gris' } },
+  { id: 'blue', color: BRAND.color, dark: '#93b9e8', name: { ko: '선교회 파랑', en: 'Mission blue', es: 'Azul misión' } },
+  { id: 'green', color: '#2c5f44', dark: '#99cdaa', name: { ko: '숲 초록', en: 'Forest green', es: 'Verde bosque' } },
+  { id: 'violet', color: '#56478a', dark: '#c0b2ea', name: { ko: '저녁 보라', en: 'Evening violet', es: 'Violeta' } },
+  { id: 'gray', color: '#3a3f46', dark: '#d2d5d9', name: { ko: '회색', en: 'Gray', es: 'Gris' } },
 ];
 
 // Google Fonts. 고른 글꼴만 불러옵니다. 첫 항목이 기본값입니다.

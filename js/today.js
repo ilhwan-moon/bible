@@ -3,8 +3,9 @@ import { BOOKS } from './books.js';
 import { VERSIONS, loadBook } from './data.js';
 import { $, el } from './dom.js';
 import { churchLine, openPlanner } from './planner.js';
-import { addDays, planEnd, prepare, today, weekday } from './plans.js';
-import { day, readOn, setDone, stats } from './progress.js';
+import { addDays, planEnd, planName, prepare, today, weekday } from './plans.js';
+import { icon } from './icons.js';
+import { day, readOn, setDone, stats, summary } from './progress.js';
 import { itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes } from './study.js';
 import { notes } from './notes-store.js';
@@ -43,66 +44,88 @@ async function votdText(r, version) {
   return book[r.chapter - 1].slice(r.verse - 1, r.to || r.verse).filter(Boolean).join(' ');
 }
 
+let pickDay = ''; // 이번 주에서 고른 날 (없으면 오늘)
+function miniRing(v) {
+  const r = 21, c = 2 * Math.PI * r, NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', 48); svg.setAttribute('height', 48);
+  svg.innerHTML = `<circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--surface-2)" stroke-width="4"/><circle cx="24" cy="24" r="${r}" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round" stroke-dasharray="${c}" stroke-dashoffset="${c * (1 - v)}"/>`;
+  return el('div', { class: 'mini-ring' }, svg, el('b', {}, Math.round(v * 100) + '%'));
+}
+
 export async function renderToday() {
   const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), [v1, v2] = state.versions;
   const label = rangeLabel(r);
-  const text = el('p', { class: 'votd-text', lang: VERSIONS[v1].lang }, '…');
-  const second = el('p', { class: 'votd-2', lang: v2 ? VERSIONS[v2].lang : '' });
+  const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
+  const second = el('p', { class: 'hero-2', lang: v2 ? VERSIONS[v2].lang : '' });
   const share = async () => {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;
     if (navigator.share) { try { await navigator.share({ title: label, text: body }); } catch {} } else { try { await navigator.clipboard.writeText(body); } catch {} }
   };
   const photo = photoOfDay(now);
-  const votd = card('votd votd-photo',
-    el('div', { class: 'eyebrow' }, `${new Date(now + 'T12:00').toLocaleDateString(state.lang, { month: 'long', day: 'numeric', weekday: 'long' })} · ${t(picked ? 'votdMine' : 'votd')}`),
-    text, second, el('div', { class: 'votd-ref' }, `${label} · ${VERSIONS[v1].short}`),
-    el('div', { class: 'chips' },
-      el('button', { type: 'button', class: 'chip', onclick: () => go(r) }, '📖 ' + t('readChapter')),
-      el('button', { type: 'button', class: 'chip', onclick: () => openImageFor(text.textContent, `${label} · ${VERSIONS[v1].short}`, VERSIONS[v1].lang.slice(0, 2), 'verse.png', photo) }, '🖼 ' + t('image')),
-      el('button', { type: 'button', class: 'chip', onclick: share }, t('share')),
-      el('button', { type: 'button', class: 'chip bg-next', title: t('bgNext'), 'aria-label': t('bgNext'), onclick: () => { localStorage.setItem(BG_KEY, JSON.stringify({ d: now, p: PHOTOS[(PHOTOS.indexOf(photo) + 1) % PHOTOS.length] })); renderToday(); } }, '🔄')));
-  votd.style.backgroundImage = `url(img/bg/${photo}.jpg)`;
+  const nextBg = () => { localStorage.setItem(BG_KEY, JSON.stringify({ d: now, p: PHOTOS[(PHOTOS.indexOf(photo) + 1) % PHOTOS.length] })); renderToday(); };
+  const votd = el('section', { class: 'hero' },
+    el('div', { class: 'hero-img', style: `background-image:url(img/bg/${photo}.jpg)` }),
+    el('div', { class: 'hero-top' }, el('span', { class: 'pill-tag' }, t(picked ? 'votdMine' : 'votd')),
+      el('button', { type: 'button', class: 'ibtn bg-next', title: t('bgNext'), 'aria-label': t('bgNext'), onclick: nextBg }, icon('refresh', 17))),
+    text, v2 ? second : null,
+    el('div', { class: 'hero-ref' }, `${label} · ${VERSIONS[v1].short}`),
+    el('div', { class: 'hero-actions' },
+      el('button', { type: 'button', class: 'btn white', onclick: () => go(r) }, icon('book', 18), t('readChapter')),
+      el('button', { type: 'button', class: 'btn glass round', 'aria-label': t('image'), title: t('image'), onclick: () => openImageFor(text.textContent, `${label} · ${VERSIONS[v1].short}`, VERSIONS[v1].lang.slice(0, 2), 'verse.png', photo) }, icon('image', 19)),
+      el('button', { type: 'button', class: 'btn glass round', 'aria-label': t('share'), title: t('share'), onclick: share }, icon('share', 19))));
   votdText(r, v1).then(s => { text.textContent = s; }, () => { text.textContent = t('error'); });
   if (v2) votdText(r, v2).then(s => { second.textContent = s; }, () => {});
 
+  // 이어 읽기 (읽기표 진행률 고리)
   const here = { book: state.book, chapter: state.chapter, verse: state.verse > 1 ? state.verse : null };
-  const resume = card('row-card', el('div', { class: 'grow' }, el('small', {}, t('resume')), el('b', {}, refLabel(here))),
-    el('button', { type: 'button', class: 'primary', onclick: () => go(here) }, t('tabRead') + ' ›'));
+  const ringBox = el('div', {});
+  const resume = card('resume', ringBox, el('div', { class: 'grow' }, el('small', {}, t('resume')), el('strong', {}, refLabel(here))),
+    el('button', { type: 'button', class: 'btn pri', onclick: () => go(here) }, t('tabRead')));
 
-  // 이번 주 읽을 곳: 고른 읽기표의 날짜별 본문 (일~토), 읽었으면 ✓
+  // 이번 주: 요일 동그라미(다 읽은 날 ✓) → 고른 날의 읽을 곳
   const start = addDays(now, -weekday(now)), st = stats(state, now.slice(0, 4), now);
-  const foot = el('p', { class: 'small' }, `🔥 ${t('streak')} ${fill(t('days'), { n: st.streak })} · ${t('thisWeek')} ${st.week}${t('chapterUnit')}`);
-  const week = card('', el('h3', {}, t('weekReading')), el('p', { class: 'small' }, t('loading')));
+  if (!pickDay || pickDay < start || pickDay > addDays(start, 6)) pickDay = now;
+  const foot = el('div', { class: 'streak' }, icon('flame', 16), el('span', {}, el('b', {}, fill(t('days'), { n: st.streak })), ` ${t('streak')} · ${t('thisWeek')} `, el('b', {}, `${st.week}${t('chapterUnit')}`)));
+  const head = el('div', { class: 'card-head' }, el('h3', {}, t('weekReading')), el('button', { type: 'button', class: 'link', onclick: openPlanner }, t('plans'), icon('right', 14)));
+  const week = card('', head, el('p', { class: 'small' }, t('loading')));
   const active = state.plans.filter(p => p.start <= addDays(start, 6) && planEnd(p) >= start);
   if (!active.length) {
-    week.replaceChildren(el('h3', {}, t('weekReading')), el('p', { class: 'small' }, t('todayNoPlan')),
-      el('button', { type: 'button', class: 'primary', onclick: openPlanner }, t('planChoose') + ' ›'), foot);
+    ringBox.replaceWith(miniRing(Math.min(1, st.chapters / 1189)));
+    week.replaceChildren(head, el('div', { class: 'empty-plan' }, el('p', {}, t('todayNoPlan')),
+      el('button', { type: 'button', class: 'btn pri', onclick: openPlanner }, t('planChoose'))), foot);
   } else prepare(active).then(() => {
-    const rows = Array.from({ length: 7 }, (_, i) => {
-      const d = addDays(start, i);
-      const items = active.flatMap(p => day(state, p, d).map(it => ({ ...it, plan: p })));
-      const done = items.length && items.every(it => it.done || readOn(state, it, d));
-      return el('div', { class: `wk-row${d === now ? ' now' : ''}${d < now ? ' past' : ''}${done ? ' done' : ''}` },
-        el('div', { class: 'wk-d' }, el('b', {}, new Date(d + 'T12:00').toLocaleDateString(state.lang, { weekday: 'short' })), el('small', {}, `${+d.slice(5, 7)}/${+d.slice(8)}`)),
-        el('div', { class: 'wk-items' }, items.length ? items.map(it => {
-          const ok = it.done || readOn(state, it, d);
-          return el('span', { class: `wk-item${ok ? ' ok' : ''}` },
-            el('button', { type: 'button', class: 'check-dot', 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, d, it.i, !it.done, now); save(); renderToday(); } }, ok ? '✓' : ''),
-            el('button', { type: 'button', class: 'link', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null, day: d }) }, itemLabel(it)));
-        }) : el('span', { class: 'small' }, t('noToday'))));
-    });
-    week.replaceChildren(el('div', { class: 'card-head' }, el('h3', {}, t('weekReading')), el('button', { type: 'button', class: 'link', onclick: openPlanner }, t('plans') + ' ›')), ...rows, foot);
+    const sm = summary(state, active[0], now);
+    ringBox.replaceWith(miniRing(sm.total ? sm.done / sm.total : 0));
+    const itemsOf = d => active.flatMap(p => day(state, p, d).map(it => ({ ...it, plan: p })));
+    const okOf = (it, d) => it.done || readOn(state, it, d);
+    const days = el('div', { class: 'days' }, Array.from({ length: 7 }, (_, i) => {
+      const d = addDays(start, i), items = itemsOf(d), done = items.length > 0 && items.every(it => okOf(it, d));
+      return el('button', { type: 'button', class: `day${done ? ' done' : ''}${d === now ? ' now' : ''}`, 'aria-pressed': String(d === pickDay && d !== now), onclick: () => { pickDay = d; renderToday(); } },
+        el('span', {}, new Date(d + 'T12:00').toLocaleDateString(state.lang, { weekday: 'short' })),
+        el('i', {}, done ? icon('check', 15, 2.2) : String(+d.slice(8))));
+    }));
+    const items = itemsOf(pickDay), doneN = items.filter(it => okOf(it, pickDay)).length;
+    const when = pickDay === now ? t('guideToday') : t('guideDay').replace('{d}', `${+pickDay.slice(5, 7)}/${+pickDay.slice(8)}`);
+    const todos = items.length ? items.map(it => {
+      const ok = okOf(it, pickDay);
+      return el('div', { class: `todo${ok ? ' ok' : ''}` },
+        el('button', { type: 'button', class: 'chk' + (ok ? ' on' : ''), 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, pickDay, it.i, !it.done, now); save(); renderToday(); } }, icon('check', 14, 2.4)),
+        el('button', { type: 'button', class: 'go', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null, day: pickDay }) },
+          el('span', {}, itemLabel(it), active.length > 1 ? el('small', { class: 'todo-plan' }, planName(it.plan.id, state.lang)) : null), icon('right', 16)));
+    }) : [el('p', { class: 'small' }, t('noToday'))];
+    week.replaceChildren(head, days, el('p', { class: 'plan-name' }, el('span', {}, when), el('span', {}, `${doneN}/${items.length}`)), ...todos, foot);
   }, () => week.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
   const church = el('p', { class: 'small church-line' });
   churchLine(now).then(s => { church.textContent = s; church.hidden = !s; });
 
-  // 최근 기록
+  // 최근 형광펜 · 노트
   const marks = listMarks(state.hl).filter(m => m.t).sort((a, b) => b.t - a.t).slice(0, 3);
   const recent = listNotes(notes).slice(0, 2);
-  const mine = marks.length || recent.length ? card('', el('div', { class: 'card-head' }, el('h3', {}, t('recentMine')), el('button', { type: 'button', class: 'link', onclick: () => openNotes({ tab: 'marks' }) }, t('showAll') + ' ›')),
-    ...marks.map(m => el('button', { type: 'button', class: `mark-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => go(m) },
-      el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(p => `“${p[4]}”`).join(' · ')))),
-    ...recent.map(n => el('button', { type: 'button', class: 'row-btn', onclick: () => editNote(n) }, '📝 ', el('span', { class: 'grow' }, el('b', {}, n.title || t('noteUntitled')))))) : null;
+  const mine = marks.length || recent.length ? card('', el('div', { class: 'card-head' }, el('h3', {}, t('recentMine')), el('button', { type: 'button', class: 'link', onclick: () => openNotes({ tab: 'marks' }) }, t('showAll'), icon('right', 14))),
+    ...marks.map(m => el('button', { type: 'button', class: `hl-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => go(m) },
+      el('i', { class: 'dot' }), el('div', {}, el('div', { class: 'ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('p', {}, m.c || !m.p ? m.x || '' : m.p.map(p => `“${p[4]}”`).join(' · '))))),
+    ...recent.map(n => el('button', { type: 'button', class: 'hl-row', onclick: () => editNote(n) }, icon('note', 18), el('div', {}, el('div', { class: 'ref' }, t('notes')), el('p', {}, n.title || t('noteUntitled')))))) : null;
 
   // 내가 고른 오늘의 말씀들
   const chosen = state.myVerses.slice(0, 10);

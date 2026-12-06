@@ -9,7 +9,7 @@ import { prepare, today } from './plans.js';
 import { markRead, readOn, remember } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
-import { clean, onSave, refLabel, save, state, t } from './store.js';
+import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
@@ -20,6 +20,7 @@ import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, recentFinds } from './finds.js';
 import { listMarks } from './study.js';
+import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
 
@@ -34,13 +35,14 @@ function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 �
 }
 function paintMarks() {
   const on = findMark(state.book, state.chapter, null) >= 0;
-  $('mark').textContent = on ? '★ ' + t('bookmarkOn') : '☆ ' + t('bookmarkAdd');
+  $('mark').replaceChildren(icon('bookmark', 16), on ? t('bookmarkOn') : t('bookmarkAdd'));
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
-  $('inkToggle').textContent = inkOn() ? '📖 ' + t('inkToRead') : '✍ ' + t('inkMode');
+  $('inkToggle').replaceChildren(icon(inkOn() ? 'book' : 'pen', 15), inkOn() ? t('inkToRead') : t('inkMode'));
   $('inkToggle').setAttribute('aria-pressed', String(inkOn()));
   const read = readOn(state, state, today());
-  $('readMark').textContent = read ? '✓ ' + t('readMarkOn') : '○ ' + t('readMarkAdd');
+  $('readMark').replaceChildren(el('span', { class: 'chk' + (read ? ' on' : '') }, icon('check', 16, 2.4)),
+    el('div', {}, el('b', {}, read ? t('readMarkOn') : t('readMarkAdd')), el('small', {}, read ? t('readMarkDoneHelp') : t('readMarkHelp'))));
   $('readMark').setAttribute('aria-pressed', String(read));
   renderGuide();
 }
@@ -79,7 +81,12 @@ function renderUI() {
   applyBrand();
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); });
-  $('where').textContent = refLabel({ book: state.book, chapter: state.chapter }) + ' ▾';
+  paintIcons();
+  $('where').replaceChildren(refLabel({ book: state.book, chapter: state.chapter }), icon('down', 16));
+  const nb = (b, c) => { let book = b, ch = state.chapter + c; if (ch < 1) { if (!book) return null; book--; ch = BOOKS[book][3]; } if (ch > BOOKS[book][3]) { if (book === BOOKS.length - 1) return null; book++; ch = 1; } return { book, chapter: ch }; };
+  const pv = nb(state.book, -1), nx = nb(state.book, 1);
+  $('prevName').textContent = pv ? refLabel(pv) : '—'; $('nextName').textContent = nx ? refLabel(nx) : '—';
+  $('chapTitle').replaceChildren(el('span', { class: 'no' }, String(state.chapter)), el('span', { class: 'bk' }, bookName(state.book)));
   $('prev').disabled = $('prevTop').disabled = state.book === 0 && state.chapter === 1;
   $('next').disabled = $('nextTop').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
   $('quickInput').placeholder = t('quickPlaceholder');
@@ -178,6 +185,8 @@ async function renderText(target) {
   if (!shown.length) return;
   $('text').style.setProperty('--cols', shown.length);
   const count = Math.max(...shown.map(s => s.verses.length));
+  $('chapTitle').querySelector('.meta')?.remove();
+  $('chapTitle').append(el('span', { class: 'meta' }, t('verses').replace('{n}', count)));
   const rows = shown.length > 1 ? [el('div', { class: 'heads' }, el('span', {}), shown.map(s => el('span', { class: 'small' }, VERSIONS[s.v].short)))] : [];
   for (let n = 1; n <= count; n++) {
     if (!shown.some(s => s.verses[n - 1])) continue;

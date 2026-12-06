@@ -1,5 +1,6 @@
 // 절 고르기 막대(형광펜·아이콘·책갈피·복사·공유·말씀 이미지)와 노트 화면
 import { VERSIONS, loadBook } from './data.js';
+import { icon } from './icons.js';
 import { $, el, options } from './dom.js';
 import { convertMyHome, mergeImported } from './myhome.js';
 import { initDict, openDict, renderWords } from './dict-ui.js';
@@ -168,7 +169,7 @@ function glossNodes(text, ko, seen) {
 }
 export function renderGlossBtn() {
   const m = glossMode();
-  $('glossBtn').textContent = '📕 ' + t('gloss_' + m);
+  $('glossBtn').replaceChildren(icon('dict', 15), t('gloss_' + m));
   $('glossBtn').setAttribute('aria-pressed', String(m !== 'off'));
 }
 
@@ -199,7 +200,7 @@ function autoPaint() {
   if (!n) return false;
   s.removeAllRanges(); part = null; sel.clear();
   save(); paintStudy(); renderBar();
-  toast(color ? '🖍 ' + t('hlPainted') : '⌫ ' + t('hlErased'));
+  toast(color ? t('hlPainted') : t('hlErased'));
   return true;
 }
 export function renderHlBar() {
@@ -502,7 +503,7 @@ export function initStudy(goTo) {
     const note = putNote({ ...editing, title: $('noteTitle').value.trim(), body: $('noteBody').value, status: editing.nb === 'prayer' ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
-    if (isView('mine')) renderNotes(); else { paintStudy(); toast('📝 ' + t('noteSaved')); } // 읽던 화면에 그대로
+    if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로
     refreshPeek();
   };
   $('noteDelete').onclick = () => {
@@ -520,7 +521,7 @@ export function initStudy(goTo) {
     selTimer = setTimeout(readSelection, 300);
   });
   $('text').addEventListener('mouseup', e => { if (e.button === 0 && hlAuto()) setTimeout(autoPaint, 0); });
-  $('glossBtn').onclick = () => { lsSet('dailybible.glossMode', GLOSS_MODES[(GLOSS_MODES.indexOf(glossMode()) + 1) % 3]); renderGlossBtn(); paintStudy(); document.dispatchEvent(new Event('gloss')); toast('📕 ' + t('glossHelp_' + glossMode())); };
+  $('glossBtn').onclick = () => { lsSet('dailybible.glossMode', GLOSS_MODES[(GLOSS_MODES.indexOf(glossMode()) + 1) % 3]); renderGlossBtn(); paintStudy(); document.dispatchEvent(new Event('gloss')); toast(t('glossHelp_' + glossMode())); };
   // 표시된 낱말을 누르면 그 낱말의 뜻 (절 고르기는 하지 않음)
   $('text').addEventListener('click', e => {
     const w = e.target.closest?.('.hw');
