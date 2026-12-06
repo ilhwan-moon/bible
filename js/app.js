@@ -17,6 +17,7 @@ import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse 
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
+import { renderSermons } from './sermons.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, recentFinds } from './finds.js';
 import { listMarks } from './study.js';
@@ -164,6 +165,7 @@ async function renderText(target) {
   const { book, chapter, versions } = state;
   $('text').hidden = inkOn();
   $('inkArea').hidden = !inkOn();
+  renderSermons(book, chapter);
   if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
     $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
     renderInk(book, chapter);
