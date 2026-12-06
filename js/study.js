@@ -28,7 +28,11 @@ const ICON_SET = new Set(ICONS.map(x => x[0]));
 export const iconName = (icon, lang) => ICONS.find(x => x[0] === icon)?.[{ ko: 1, en: 2, es: 3 }[lang] || 1] || '';
 
 // 마이홈의 노트북 (직접 만든 이름도 됩니다)
-export const NOTEBOOKS = ['sermon', 'qt', 'prayer', 'family', 'study'];
+export const NOTEBOOKS = ['memo', 'sermon', 'qt', 'prayer', 'family', 'study'];
+/** 노트 이름: 제목, 없으면(메모) 내용 첫 줄 */
+export const noteLabel = (n, untitled = '') => n.title || (n.body || '').trim().split('\n')[0].slice(0, 40) || untitled;
+/** 이 절에서 시작하는 메모(구절 메모) */
+export const memosAt = (notes, book, chapter, verse) => Object.values(notes).filter(n => !n.deleted && n.nb === 'memo' && n.refs.some(r => r.book === book && r.chapter === chapter && r.verse === verse));
 
 export const vkey = (book, chapter, verse) => `${book}.${chapter}.${verse}`;
 export const parseKey = k => { const [book, chapter, verse] = k.split('.').map(Number); return { book, chapter, verse }; };

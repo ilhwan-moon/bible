@@ -9,7 +9,9 @@ import { $, el } from './dom.js';
 import { icon } from './icons.js';
 import { COVERS, HL_INK, INK_LANGS, INK_MAX, INK_W, PEN_COLORS, SIZES, cleanDoc, langOf, pageKey, pagesOf, pathD, segDist, summarize, undoOp } from './ink-model.js';
 import { today } from './plans.js';
-import { ICONS, glossOf, iconName, newId, segments, setPart, vkey } from './study.js';
+import { ICONS, glossOf, iconName, memosAt, newId, segments, setPart, vkey } from './study.js';
+import { notes, onNotes } from './notes-store.js';
+import { openMemo } from './memo.js';
 import { refLabel, save, state, t } from './store.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -117,7 +119,7 @@ function renderBar() {
   bar.replaceChildren(...[
     el('button', { type: 'button', class: 'ink-book', title: t('inkShelf'), onclick: openShelf }, el('i', { class: 'cv', style: `background:${b0.color}` }), el('span', {}, b0.name)),
     el('span', { class: 'sep' }),
-    tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('ul', icon('underline', 20), t('inkUl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')),
+    tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('ul', icon('underline', 20), t('inkUl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')), tool('memo', icon('note', 20), t('memo')),
     pick,
     el('span', { class: 'sep' }),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, icon('undo', 20), el('small', {}, t('inkUndo'))),
@@ -195,7 +197,7 @@ async function mount(b, book, chapter, target) {
   $('inkPage').innerHTML = pageHtml(I.ctx, b) + `<svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
   try { await document.fonts?.ready; } catch {}
   if (I.ctx?.key !== key) return;
-  measure(); fit(); bind();
+  measure(); fit(); bind(); paintMemos();
   if (target || !same) goVerse(target);
   if (same) { render(); return; }
   await load(key);
@@ -220,6 +222,26 @@ function measure() {
   const page = $('inkPage'), svg = $('inkSvg');
   I.tops = page ? [...page.querySelectorAll('[data-v]')].map(n => ({ v: +n.dataset.v, top: n.offsetTop })) : [];
   if (svg && page) { svg.setAttribute('height', page.offsetHeight); svg.setAttribute('viewBox', `0 0 ${INK_W} ${page.offsetHeight}`); }
+}
+// 구절 메모: 절 왼쪽에 📝 (누르면 보기·고치기). 메모 도구로 절을 누르면 새 메모
+function paintMemos() {
+  const page = $('inkPage'), c = I.ctx;
+  if (!page || !c) return;
+  page.querySelector('.ink-memos')?.remove();
+  const layer = el('div', { class: 'ink-memos' });
+  for (const { v, top } of I.tops) {
+    if (!v) continue;
+    const list = memosAt(notes, c.book, c.chapter, v);
+    if (list.length) layer.append(el('button', { type: 'button', class: 'ink-memo', style: `top:${top}px`, title: list[0].body.slice(0, 80), 'aria-label': t('inkMemo'), onclick: () => openMemo(list[0].refs, list[0]) }, icon('note', 14)));
+  }
+  page.append(layer);
+}
+onNotes(() => { if (I.on) paintMemos(); });
+function memoAt(y) {
+  const a = anchor(y), c = I.ctx;
+  if (!c || !a.v) return;
+  const old = memosAt(notes, c.book, c.chapter, a.v)[0];
+  openMemo(old ? old.refs : [{ book: c.book, chapter: c.chapter, verse: a.v }], old);
 }
 const topOf = v => I.tops.find(x => x.v === v)?.top || 0;
 function anchor(y) { let a = I.tops[0] || { v: 0, top: 0 }; for (const x of I.tops) { if (x.top <= y + 6) a = x; else break; } return a; }
@@ -256,6 +278,7 @@ function bind() {
   const stop = e => { const tt = e.touches?.[0]; if (tt && (tt.touchType === 'stylus' || I.finger)) e.preventDefault(); };
   svg.addEventListener('touchstart', stop, { passive: false });
   svg.addEventListener('touchmove', stop, { passive: false });
+  svg.addEventListener('click', e => { if (I.tool === 'memo') memoAt(pt(e).y); });
   svg.addEventListener('pointerdown', down);
   svg.addEventListener('pointermove', move);
   svg.addEventListener('pointerup', up);
@@ -263,6 +286,7 @@ function bind() {
 }
 
 function down(e) {
+  if (I.tool === 'memo') return;
   if (!I.doc || (e.pointerType === 'touch' && !I.finger) || I.tbox) return;
   e.preventDefault();
   const p = pt(e);

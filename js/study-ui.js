@@ -9,7 +9,8 @@ import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { glossOf } from './study.js';
-import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
+import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
+import { initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
@@ -19,7 +20,7 @@ let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }]
 const sel = new Set();
 let part = null; // 절 안의 몇 글자를 고른 때 { v, s, e, text }
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
-const nbName = nb => (/^(sermon|qt|prayer|family|study)$/.test(nb) ? t('nb_' + nb) : nb);
+const nbName = nb => (/^(memo|sermon|qt|prayer|family|study)$/.test(nb) ? t('nb_' + nb) : nb);
 
 /** 「요한복음 3장 16–17절」 「John 3:16–17」 */
 export function rangeLabel(r, lang = state.lang) {
@@ -54,12 +55,16 @@ export function paintStudy() {
     const tags = row.querySelector('.tags');
     // 노트는 연결한 구절의 첫 절에 제목과 함께 (여러 절 노트는 그 범위 절에 옅은 줄)
     const list = noted[v] || [];
-    const starts = list.filter(n => n.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && r.verse === v));
+    const starts = list.filter(n => n.nb !== 'memo' && n.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && r.verse === v));
+    const memos = memosAt(notes, passage.book, passage.chapter, v);
     row.classList.toggle('noted', list.length > 0);
     tags.replaceChildren(...[
       m.i ? el('span', { class: 'tag-icon', title: iconName(m.i, state.lang) }, m.i) : null,
       starts.length ? el('button', { type: 'button', class: 'tag-note', title: fill(t('fewerNotes'), { n: starts.length }), onclick: e => { e.stopPropagation(); peekNotes(starts, { book: passage.book, chapter: passage.chapter, verse: v }); } },
-        el('span', {}, '📝'), el('span', { class: 'tag-note-title' }, starts[0].title || starts[0].body.slice(0, 30) || t('noteUntitled')), starts.length > 1 ? el('b', {}, `+${starts.length - 1}`) : null) : null].filter(Boolean));
+        el('span', {}, '📝'), el('span', { class: 'tag-note-title' }, noteLabel(starts[0], t('noteUntitled'))), starts.length > 1 ? el('b', {}, `+${starts.length - 1}`) : null) : null,
+      // 메모는 읽을 때 바로 보이게 내용 그대로 (누르면 고치기)
+      ...memos.map(n => el('button', { type: 'button', class: 'memo-box', onclick: e => { e.stopPropagation(); openMemo(n.refs, n); } },
+        el('span', { class: 'memo-ref' }, icon('note', 14), ' ', n.refs.map(r => rangeLabel(r)).join(' · ')), el('span', { class: 'memo-text' }, n.body)))].filter(Boolean));
     tags.hidden = !tags.childElementCount;
   }
   const chapterNotes = noted[0] || [];
@@ -74,7 +79,7 @@ export function peekNotes(list, ref) {
   $('peekTitle').textContent = ref.verse ? refLabel(ref) : fill(t('notesFor'), { ref: refLabel(ref) });
   $('peekList').replaceChildren(...list.map(n => el('article', { class: 'peek-note' },
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
-    el('h3', {}, n.title || t('noteUntitled')),
+    el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
     el('div', { class: 'peek-body' }, n.body || ''),
     el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { $('notePeek').close(); editNote(n); } }, '✎ ' + t('editNote'))))));
@@ -395,7 +400,7 @@ function renderNotes() {
   const list = listNotes(notes, filter);
   $('noteList').replaceChildren(...(list.length ? list.map(n => el('article', { class: 'note-card', onclick: () => editNote(n) },
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
-    el('h3', {}, n.title || t('noteUntitled')),
+    el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
     n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null)) : [el('p', { class: 'small' }, t('noteEmpty'))]));
 }
@@ -457,11 +462,13 @@ async function importFile(file) {
 export function initStudy(goTo) {
   $('importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   go = goTo;
+  initMemo();
   $('selColors').replaceChildren(...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'data-c': c, 'aria-label': t('color_' + c), onclick: e => mark({ c: e.currentTarget.getAttribute('aria-pressed') === 'true' ? null : c }) })),
     el('button', { type: 'button', class: 'swatch clear', 'aria-label': t('hlClear'), onclick: () => mark({ c: null }) }, '✕'));
   $('selClose').onclick = clearSel;
   $('selIcon').onclick = openIcons;
   $('selNote').onclick = () => newNote(rangesOf(passage, sel));
+  $('selMemo').onclick = () => { const refs = rangesOf(passage, sel), v = refs[0]?.verse; const old = v ? memosAt(notes, passage.book, passage.chapter, v)[0] : null; clearSel(); openMemo(old ? old.refs : refs, old); };
   $('selBookmark').onclick = bookmark;
   $('selCopy').onclick = copy;
   $('selShare').onclick = share;

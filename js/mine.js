@@ -3,7 +3,7 @@ import { $, el } from './dom.js';
 import { openPage, openShelf } from './ink.js';
 import { langOf, pagesOf } from './ink-model.js';
 import { notes } from './notes-store.js';
-import { parseKey } from './study.js';
+import { noteLabel, parseKey } from './study.js';
 import { refLabel, state, t } from './store.js';
 import { editNote } from './study-ui.js';
 
@@ -43,7 +43,7 @@ export function renderReview(go) {
       el('span', { class: 'ink-cover small-cover', style: `background:${p.color}` }, '✝'), el('span', { class: 'grow' }, el('b', {}, refLabel(p)), el('small', {}, p.name)), el('small', {}, counts(p.counts))))),
     card(t('reviewMarks'), x.marks.sort((a, b) => a.book - b.book || a.chapter - b.chapter || a.verse - b.verse).map(m => el('button', { type: 'button', class: `mark-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: ref(m) },
       el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(p => `“${p[4]}”`).join(' · '))))),
-    card(t('notes'), x.notes.map(n => el('button', { type: 'button', class: 'row-btn', onclick: () => editNote(n) }, el('span', { class: 'grow' }, el('b', {}, n.title || t('noteUntitled')), el('small', {}, (n.body || '').slice(0, 80)))))),
+    card(t('notes'), x.notes.map(n => el('button', { type: 'button', class: 'row-btn', onclick: () => editNote(n) }, el('span', { class: 'grow' }, el('b', {}, noteLabel(n, t('noteUntitled'))), el('small', {}, (n.body || '').slice(0, 80)))))),
   ].filter(Boolean));
 }
 

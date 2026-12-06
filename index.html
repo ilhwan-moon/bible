@@ -83,6 +83,7 @@
   <div id="selColors" class="swatches"></div>
   <div class="selbar-actions">
     <button id="selIcon" type="button" class="act"><i data-icon="sparkle"></i><span data-t="icon">아이콘</span></button>
+    <button id="selMemo" type="button" class="act"><i data-icon="pen"></i><span data-t="memo">메모</span></button>
     <button id="selNote" type="button" class="act"><i data-icon="note"></i><span data-t="notes">노트</span></button>
     <button id="selBookmark" type="button" class="act"><i data-icon="bookmark"></i><span data-t="verseBookmark">책갈피</span></button>
     <button id="selCopy" type="button" class="act"><i data-icon="copy"></i><span data-t="copy">복사</span></button>
@@ -179,6 +180,13 @@
   </section>
 </section>
 
+<dialog id="memoDlg" class="peek memo-dlg">
+  <form id="memoForm" method="dialog">
+    <div class="dialog-head"><h2 id="memoRef"></h2><button class="x-btn" type="button" id="memoClose" data-label="close" data-icon="close" data-icon-size="16"></button></div>
+    <textarea id="memoText" rows="6" maxlength="5000" data-label="memoHint"></textarea>
+    <div class="row memo-actions"><button id="memoDelete" type="button" class="link danger" data-t="noteDelete">지우기</button><span class="grow"></span><button class="primary" id="memoSave" data-t="noteSave">저장</button></div>
+  </form>
+</dialog>
 <dialog id="notePeek" class="peek">
   <div class="dialog-head">
     <h2 id="peekTitle"></h2>

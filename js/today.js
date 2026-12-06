@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { schoolCard } from './school.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
 import { itemLabel, refLabel, save, state, t } from './store.js';
-import { listMarks, listNotes } from './study.js';
+import { listMarks, listNotes, noteLabel } from './study.js';
 import { notes } from './notes-store.js';
 import { PHOTOS, editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
 // 오늘의 말씀 카드 배경: 날마다 바뀌는 자연 풍경 (🔄 로 오늘 배경만 바꿀 수 있음)
@@ -126,7 +126,7 @@ export async function renderToday() {
   const mine = marks.length || recent.length ? card('', el('div', { class: 'card-head' }, el('h3', {}, t('recentMine')), el('button', { type: 'button', class: 'link', onclick: () => openNotes({ tab: 'marks' }) }, t('showAll'), icon('right', 14))),
     ...marks.map(m => el('button', { type: 'button', class: `hl-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => go(m) },
       el('i', { class: 'dot' }), el('div', {}, el('div', { class: 'ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('p', {}, m.c || !m.p ? m.x || '' : m.p.map(p => `“${p[4]}”`).join(' · '))))),
-    ...recent.map(n => el('button', { type: 'button', class: 'hl-row', onclick: () => editNote(n) }, icon('note', 18), el('div', {}, el('div', { class: 'ref' }, t('notes')), el('p', {}, n.title || t('noteUntitled')))))) : null;
+    ...recent.map(n => el('button', { type: 'button', class: 'hl-row', onclick: () => editNote(n) }, icon('note', 18), el('div', {}, el('div', { class: 'ref' }, t('notes')), el('p', {}, noteLabel(n, t('noteUntitled'))))))) : null;
 
   // 내가 고른 오늘의 말씀들
   const chosen = state.myVerses.slice(0, 10);

@@ -420,3 +420,15 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
   .sheet>#panes{grid-template-columns:1.9fr 1fr 1fr}
   .books{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* 구절 메모: 읽기 화면은 절 아래 노란 메모지, 필기 화면은 절 왼쪽 📝 */
+.verse .tags{flex-wrap:wrap}
+.memo-box{display:grid;gap:3px;width:100%;text-align:left;justify-items:start;padding:9px 12px;margin:2px 0 4px;border:0;border-radius:12px;background:color-mix(in srgb,#facc15 16%,var(--card));box-shadow:inset 3px 0 0 #eab308;color:var(--fg);font:inherit;font-size:max(14px,.8em);line-height:1.55;min-height:0}
+.memo-ref{display:inline-flex;align-items:center;gap:2px;font-size:12px;font-weight:600;color:#a16207}
+.memo-text{white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:6;-webkit-box-orient:vertical;overflow:hidden;font-family:system-ui,-apple-system,sans-serif}
+.memo-dlg textarea{width:100%;min-height:150px;font-size:16px;line-height:1.6;resize:vertical}
+.memo-dlg .memo-actions{display:flex;align-items:center;gap:8px;margin-top:10px}
+.memo-dlg .grow{flex:1}
+.memo-dlg .danger{color:#c0392b}
+.ink-memos{position:absolute;inset:0;pointer-events:none;z-index:3}
+.ink-memo{position:absolute;left:3px;width:24px;height:24px;min-height:0;padding:0;margin-top:8px;border:0;border-radius:7px;background:#fde68a;color:#854d0e;display:grid;place-items:center;pointer-events:auto;box-shadow:0 1px 3px #0002}
