@@ -5,7 +5,7 @@
 //             노트마다 users/{uid}/notes/{id} 문서 하나 (길어질 수 있어 계정 문서와 따로 둡니다)
 import { BOOKS } from './books.js';
 
-export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange'];
+export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'sky', 'lime', 'red'];
 export const MAX_MARKS = 3000;
 export const MAX_NOTES = 2000;
 export const BODY_MAX = 20000;

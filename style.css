@@ -142,8 +142,8 @@ button.link{border:0;background:none;color:var(--muted);text-decoration:underlin
 /* 형광펜·아이콘·노트 (3단계) */
 :root{--hl-a:45%}
 :root[data-theme=dark]{--hl-a:38%}
-.hl-yellow{--hl:#facc15}.hl-green{--hl:#4ade80}.hl-blue{--hl:#60a5fa}.hl-pink{--hl:#f472b6}.hl-orange{--hl:#fb923c}
-.verse[data-hl=yellow]{--hl:#facc15}.verse[data-hl=green]{--hl:#4ade80}.verse[data-hl=blue]{--hl:#60a5fa}.verse[data-hl=pink]{--hl:#f472b6}.verse[data-hl=orange]{--hl:#fb923c}
+.hl-yellow{--hl:#facc15}.hl-green{--hl:#4ade80}.hl-blue{--hl:#60a5fa}.hl-pink{--hl:#f472b6}.hl-orange{--hl:#fb923c}.hl-purple{--hl:#c084fc}.hl-sky{--hl:#22d3ee}.hl-lime{--hl:#a3e635}.hl-red{--hl:#f87171}
+.verse[data-hl=yellow]{--hl:#facc15}.verse[data-hl=green]{--hl:#4ade80}.verse[data-hl=blue]{--hl:#60a5fa}.verse[data-hl=pink]{--hl:#f472b6}.verse[data-hl=orange]{--hl:#fb923c}.verse[data-hl=purple]{--hl:#c084fc}.verse[data-hl=sky]{--hl:#22d3ee}.verse[data-hl=lime]{--hl:#a3e635}.verse[data-hl=red]{--hl:#f87171}
 .verse[data-hl] p:not(.parallel) .t{background:color-mix(in srgb,var(--hl) var(--hl-a),transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:0 1px}
 .verse p{cursor:pointer}
 .verse.sel .t{text-decoration:underline dotted var(--accent) 2px;text-underline-offset:5px}

@@ -10,7 +10,7 @@ import { BOOKS } from './books.js';
 export const INK_W = 680;
 export const INK_MAX = 900000; // 한 장 필기 글자 수 (계정 문서 1MB 아래)
 export const PEN_COLORS = ['#22201c', '#d0342c', '#2563eb', '#15803d', '#7c3aed', '#ea580c'];
-export const HL_INK = [['#facc15', 'yellow'], ['#4ade80', 'green'], ['#60a5fa', 'blue'], ['#f472b6', 'pink'], ['#fb923c', 'orange']];
+export const HL_INK = [['#facc15', 'yellow'], ['#4ade80', 'green'], ['#60a5fa', 'blue'], ['#f472b6', 'pink'], ['#fb923c', 'orange'], ['#c084fc', 'purple'], ['#22d3ee', 'sky'], ['#a3e635', 'lime'], ['#f87171', 'red']];
 export const SIZES = { pen: [1.6, 2.6, 4.2], hl: [12, 18, 26], text: [14, 18, 24], icon: [22, 30, 42] };
 export const COVERS = ['#8B2635', '#1F3A5F', '#2F5D50', '#5B3A29', '#4B2E83', '#B8860B'];
 // 본문: [id, 번역들, 이름] — 첫째가 본문, 둘째는 절마다 아래에 작게
