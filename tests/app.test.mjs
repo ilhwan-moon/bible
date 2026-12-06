@@ -7,7 +7,7 @@ import { reconcile } from '../js/sync.js';
 import { switchVersions } from '../js/data.js';
 import { makeEntry, matches, parseQuery, ranges } from '../js/match.js';
 import { PLANS, addDays, itemsOn, planEnd, setChurchData, split, weekday } from '../js/plans.js';
-import { bookMap, cleanProgress, day, markRead, mergeProgress, setDone, stats, summary } from '../js/progress.js';
+import { bookMap, cleanProgress, day, markRead, mergeProgress, remember, review, setDone, stats, summary, top, topBooks } from '../js/progress.js';
 import { isDate, isPlanId } from '../js/plans.js';
 
 const one = s => parseRef(s)[0];
@@ -96,7 +96,7 @@ const chaptersOf = plan => { const out = []; for (let d = plan.start; d <= planE
 const key = r => `${r.book}.${r.chapter}`;
 
 test('통독 읽기표는 성경 1189장을 빠짐없이 한 번씩, 차례대로', () => {
-  for (const id of ['canon', 'bible90', 'ot3nt1', 'genre']) {
+  for (const id of ['canon', 'bible90', 'ot3nt1', 'genre', 'chrono']) {
     const all = chaptersOf({ id, start: '2027-01-01' });
     assert.equal(all.length, 1189, id);
     assert.equal(new Set(all.map(key)).size, 1189, id);
@@ -181,5 +181,31 @@ test('기록 정리와 두 기기 합치기', () => {
   setDone(s, { id: 'canon', year: 2027 }, '2027-01-01', 0, true, '2027-01-01');
   setDone(s, { id: 'canon', year: 2027 }, '2027-01-01', 0, false);
   assert.deepEqual(s.done, {});
-  assert.equal(PLANS.length, 7);
+  assert.equal(PLANS.length, 9);
+});
+
+test('맥체인: 365일, 하루 4곳, 성경 전체를 덮음', () => {
+  const plan = { id: 'mcheyne', start: '2027-01-01' };
+  assert.deepEqual(itemsOn(plan, '2027-01-01').map(key), ['0.1', '39.1', '14.1', '43.1']);
+  const all = chaptersOf(plan);
+  assert.equal(new Set(all.map(key)).size, 1189);
+  assert.ok(all.some(r => r.book === 18 && r.chapter === 119 && r.from === 25 && r.to === 48));
+  const chrono = chaptersOf({ id: 'chrono', start: '2027-01-01' });
+  assert.ok(chrono.findIndex(r => r.book === 17) < chrono.findIndex(r => r.book === 0 && r.chapter === 12)); // 욥기는 창세기 12장 전에
+});
+
+test('내 말씀 기록과 되돌아보기', () => {
+  const s = { plans: [], done: {}, log: { '2027-03-01': ['30.1'] }, history: {} };
+  for (const k of ['42.3', '42.3', '0.1']) remember(s, 'opens', k, '2027-03-01');
+  remember(s, 'terms', '사랑', '2027-03-01');
+  remember(s, 'opens', '42.3', '2026-12-01');
+  assert.deepEqual(top(s, 'opens', '2027'), [['42.3', 2], ['0.1', 1]]);
+  assert.deepEqual(top(s, 'opens', null)[0], ['42.3', 3]);
+  assert.deepEqual(topBooks(s, '2027'), [[42, 2], [0, 1]]);
+  const r = review(s, '2027', '2027-12-31');
+  assert.equal(r.days, 1);
+  assert.deepEqual(r.finished, [30]);
+  assert.deepEqual(r.term, ['사랑', 1]);
+  const c = cleanProgress({ history: { 2027: { opens: { '42.3': 2, '0.999': 1 }, terms: { x: 1.5 } }, bad: {} } }, isPlanId, isDate);
+  assert.deepEqual(c.history, { 2027: { opens: { '42.3': 2 } } });
 });

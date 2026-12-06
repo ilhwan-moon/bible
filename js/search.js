@@ -3,7 +3,9 @@ import { VERSIONS, loadAll } from './data.js';
 import { $, el, options } from './dom.js';
 import { makeEntry, matches, parseQuery, ranges } from './match.js';
 import { parseRef } from './ref.js';
-import { bookName, refLabel, state, t } from './store.js';
+import { today } from './plans.js';
+import { remember } from './progress.js';
+import { bookName, refLabel, save, state, t } from './store.js';
 
 let go = () => {};
 let request = 0;
@@ -66,6 +68,7 @@ async function run(e) {
   $('searchGo').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => choose(r) }, `${t('go')}: ${refLabel(r)}`)));
   const terms = parseQuery(query, VERSIONS[version].lang);
   if (!terms.length) return;
+  if (e) { remember(state, 'terms', query.toLowerCase().slice(0, 40), today()); save(); } // 직접 찾은 것만 (범위·번역 바꿀 때는 빼고)
   try {
     const all = await index(version);
     if (mine !== request) return;

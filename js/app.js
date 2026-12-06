@@ -5,7 +5,7 @@ import { $, el } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
 import { initPlanner, openPlanner } from './planner.js';
 import { prepare, today } from './plans.js';
-import { markRead, readOn } from './progress.js';
+import { markRead, readOn, remember } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { clean, onSave, refLabel, save, state, t } from './store.js';
@@ -110,6 +110,7 @@ async function renderText(target) {
 }
 
 function go({ book, chapter, verse = null }) {
+  if (book !== state.book || (chapter || 1) !== state.chapter) remember(state, 'opens', `${book}.${chapter || 1}`, today());
   Object.assign(state, { book, chapter: chapter || 1, verse: verse || 1 });
   state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 6);
   save();

@@ -1,8 +1,8 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v4';
+const CACHE = 'dailybible-v5';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
-  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'sync'].map(n => `js/${n}.js`),
+  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'sync'].map(n => `js/${n}.js`),
   'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {

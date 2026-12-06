@@ -29,7 +29,7 @@ function quick() {
 }
 
 async function todayReading() {
-  if (state.plans.length) { try { const items = await todayItems(); if (items.length) return items.map(r => ({ ...r, verse: null })); } catch {} }
+  if (state.plans.length) { try { const items = await todayItems(); if (items.length) return items.map(r => ({ book: r.book, chapter: r.chapter, verse: r.from || null })); } catch {} }
   const church = CHURCHES.find(c => c.id === state.church);
   if (!church?.readingPlan) return [];
   try {

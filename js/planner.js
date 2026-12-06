@@ -3,8 +3,8 @@ import { BOOKS } from './books.js';
 import { bookGrid, heatmap, lineChart } from './charts.js';
 import { $, el, options } from './dom.js';
 import { choices, isPlanId, itemsOn, planName, prepare, today } from './plans.js';
-import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, setDone, stats, summary, years } from './progress.js';
-import { bookName, refLabel, save, state, t } from './store.js';
+import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDone, stats, summary, top, topBooks, years } from './progress.js';
+import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 
 let go = () => {};
 let year = null;
@@ -23,8 +23,8 @@ function toggle(plan, d, i, on) {
 function items(plan, d) {
   const list = day(state, plan, d);
   return el('ul', { class: 'items' }, list.map(it => el('li', {},
-    el('button', { type: 'button', class: 'check', 'aria-pressed': String(it.done), 'aria-label': `${refLabel(it)} ${t('readMark')}`, onclick: () => toggle(plan, d, it.i, !it.done) }, it.done ? '✓' : ''),
-    el('button', { type: 'button', class: 'chip', onclick: () => { $('planner').close(); go({ ...it, verse: null }); } }, refLabel(it)))));
+    el('button', { type: 'button', class: 'check', 'aria-pressed': String(it.done), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => toggle(plan, d, it.i, !it.done) }, it.done ? '✓' : ''),
+    el('button', { type: 'button', class: 'chip', onclick: () => { $('planner').close(); go({ book: it.book, chapter: it.chapter, verse: it.from || null }); } }, itemLabel(it)))));
 }
 
 function card(plan, now) {
@@ -95,6 +95,39 @@ function render() {
   requestAnimationFrame(() => { scroller.scrollLeft = now.startsWith(year) ? scroller.scrollWidth * ((+now.slice(5, 7) - 0.5) / 12) - scroller.clientWidth / 2 : 0; });
   $('planBooks').replaceChildren(bookGrid(bookMap(state, year), BOOKS.map((_, i) => short(i)), i => { $('planner').close(); go({ book: i, chapter: 1 }); }));
   $('planNote').textContent = t('planLocal');
+  renderReview(now);
+  renderRecords();
+}
+
+const refOf = k => { const [book, chapter] = k.split('.').map(Number); return { book, chapter }; };
+const open = r => () => { $('planner').close(); go(r); };
+
+/** 연말 되돌아보기: 12월이거나 지난해를 볼 때 */
+function renderReview(now) {
+  const show = year < now.slice(0, 4) || (year === now.slice(0, 4) && now.slice(5, 7) === '12');
+  const r = show && review(state, year, now);
+  $('planReview').hidden = !r || !r.days;
+  if (!r || !r.days) return;
+  $('planReview').replaceChildren(el('h3', {}, fill(t('reviewTitle'), { y: year })),
+    el('p', {}, fill(t('reviewDays'), { n: r.days, c: r.chapters })),
+    el('p', {}, fill(t('reviewBest'), { n: r.best })),
+    r.finished.length ? el('p', {}, fill(t('reviewFinished'), { list: r.finished.map(i => bookName(i)).join(', ') })) : null,
+    r.opened ? el('p', {}, fill(t('reviewOpened'), { ref: refLabel(refOf(r.opened[0])) })) : null,
+    r.term ? el('p', {}, fill(t('reviewTerm'), { w: r.term[0] })) : null);
+}
+
+/** 「내 말씀 기록」 */
+function renderRecords() {
+  const scope = $('recordsScope').value === 'all' ? null : year;
+  options($('recordsScope'), [[year, year], ['all', t('recordsAll')]], scope ? year : 'all');
+  const list = (title, rows) => rows.length ? el('div', { class: 'quick-row' }, el('span', { class: 'small' }, title), el('div', { class: 'chips' }, rows)) : null;
+  const times = n => fill(t('times'), { n });
+  const parts = [
+    list(t('topChapters'), top(state, 'opens', scope).map(([k, n]) => el('button', { type: 'button', class: 'chip', onclick: open(refOf(k)) }, `${refLabel(refOf(k))} · ${times(n)}`))),
+    list(t('topBooks'), topBooks(state, scope).map(([b, n]) => el('button', { type: 'button', class: 'chip', onclick: open({ book: b, chapter: 1 }) }, `${bookName(b)} · ${times(n)}`))),
+    list(t('topTerms'), top(state, 'terms', scope).map(([w, n]) => el('span', { class: 'chip' }, `${w} · ${times(n)}`))),
+  ].filter(Boolean);
+  $('planRecords').replaceChildren(...(parts.length ? parts : [el('p', { class: 'small' }, t('recordsEmpty'))]), el('p', { class: 'small' }, t('recordsLater')));
 }
 
 export async function openPlanner() {
@@ -117,6 +150,7 @@ export async function todayItems() {
 export function initPlanner(onGo) {
   go = onGo;
   $('planYear').onchange = e => { year = e.target.value; render(); };
+  $('recordsScope').onchange = renderRecords;
   $('planAdd').onclick = async () => {
     const id = $('planPick').value, start = $('planStart').value;
     if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;

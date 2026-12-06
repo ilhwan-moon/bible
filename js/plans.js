@@ -3,6 +3,7 @@
 import { BOOKS, OT_COUNT } from './books.js';
 import { CHURCHES } from './config.js';
 import { LENGTHS } from './lengths.js';
+import { MCHEYNE } from './mcheyne.js';
 import { parsePlanEntry } from './ref.js';
 
 // ── 날짜: 'YYYY-MM-DD' 문자열로만 다룹니다 (시간대 영향 없게 UTC 로 계산)
@@ -43,6 +44,21 @@ const GENRE_DAYS = memo(() => [
   books([44, 64]), books([0, 4]), books([5, 16], [43]), books([18]), books([17], [19, 21]), books([22, 38], [65]), books([39, 42]),
 ].map(list => split(list, 52)));
 // 10개 목록(호너 방식): 목록마다 하루 한 장씩, 끝나면 그 목록만 처음부터
+// 역사 순서: 일어난 때를 따라 권·장 묶음을 놓고(왕들의 역사와 그때의 선지서·시편을 함께), 장 길이로 365일에 나눔
+const CHRONO = [
+  [0, 1, 11], [17], [0, 12, 50], [1], [2], [3], [4], [18, 90, 90], [5], [6], [7], [8], [12, 1, 10], [9], [12, 11, 29],
+  [18, 1, 41], [18, 51, 72], [10, 1, 11], [13, 1, 9], [19], [21], [20], [10, 12, 22], [13, 10, 20], [30], [28], [11, 1, 14], [13, 21, 25],
+  [31], [29], [27], [11, 15, 17], [13, 26, 28], [22, 1, 39], [32], [11, 18, 20], [13, 29, 32], [18, 42, 50], [18, 73, 89],
+  [11, 21, 23], [13, 33, 35], [33], [35], [23], [34], [11, 24, 25], [13, 36, 36], [24], [25], [26], [22, 40, 66], [18, 91, 150],
+  [14, 1, 6], [36], [37], [16], [14, 7, 10], [15], [38],
+  [39], [40], [41], [42], [43, 1, 12], [58], [43, 13, 14], [47], [43, 15, 17], [51], [52], [43, 18, 19], [45], [46], [43, 20, 20], [44],
+  [43, 21, 28], [48], [49], [50], [56], [53], [55], [59], [60], [54], [57], [64], [61], [62], [63], [65],
+];
+const chrono365 = memo(() => split(CHRONO.flatMap(([b, from = 1, to = BOOKS[b][3]]) => {
+  const out = []; for (let c = from; c <= to; c++) out.push({ book: b, chapter: c }); return out;
+}), 365));
+const mcheyne = i => (MCHEYNE[i] || []).map(([book, chapter, from, to]) => ({ book, chapter, ...(from ? { from } : {}), ...(to ? { to } : {}) }));
+
 const LISTS = memo(() => [
   books([39, 42]), books([0, 4]), books([44, 49], [57]), books([50, 56], [58, 65]), books([17], [20, 21]),
   books([18]), books([19]), books([5, 16]), books([22, 38]), books([43]),
@@ -83,6 +99,10 @@ function psProv(day) {
 export const PLANS = [
   { id: 'canon', name: { ko: '1년 통독 (성경 순서)', en: 'Bible in a year (book order)', es: 'La Biblia en un año (orden de libros)' },
     end: s => addDays(s, 364), items: (d, s) => canon365()[daysBetween(s, d)] || [] },
+  { id: 'chrono', name: { ko: '1년 통독 (역사 순서)', en: 'Bible in a year (chronological)', es: 'La Biblia en un año (orden cronológico)' },
+    end: s => addDays(s, 364), items: (d, s) => chrono365()[daysBetween(s, d)] || [] },
+  { id: 'mcheyne', name: { ko: '맥체인 (1년, 하루 4곳)', en: 'M’Cheyne (1 year, 4 a day)', es: 'M’Cheyne (1 año, 4 al día)' },
+    end: s => addDays(s, 364), items: (d, s) => mcheyne(daysBetween(s, d)) },
   { id: 'ot3nt1', name: { ko: '구약 3장 + 신약 1장', en: '3 OT + 1 NT chapter a day', es: '3 cap. AT + 1 cap. NT al día' },
     end: s => addDays(s, Math.ceil(OT().length / 3) - 1),
     items: (d, s) => { const i = daysBetween(s, d); return [...OT().slice(i * 3, i * 3 + 3), ...NT().slice(i, i + 1)]; } },

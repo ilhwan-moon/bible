@@ -50,6 +50,14 @@ export function save({ touch = true } = {}) {
 
 export const t = k => T[state.lang][k];
 export const bookName = (i, lang = state.lang) => BOOKS[i][LANG_COL[lang]];
+/** 읽기표 한 곳: 「시편 119편 25–48절」「Psalms 119:25–48」 */
+export function itemLabel(it, lang = state.lang) {
+  if (!it.from && !it.to) return refLabel(it, lang);
+  const base = refLabel({ book: it.book, chapter: it.chapter }, lang);
+  if (!it.to) return base + (lang === 'ko' ? ` ${it.from}절부터` : `:${it.from}–`);
+  return base + (lang === 'ko' ? ` ${it.from || 1}–${it.to}절` : `:${it.from || 1}–${it.to}`);
+}
+
 export function refLabel({ book, chapter, verse }, lang = state.lang) {
   let s = bookName(book, lang);
   if (chapter) {

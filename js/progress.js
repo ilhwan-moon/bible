@@ -2,6 +2,7 @@
 //  state.plans = [{ id, year, start }]                 한 해에 2개까지
 //  state.done  = { 'year:id': { 날짜: { 순번: 체크한 날 } } }
 //  state.log   = { 날짜: ['책.장', …] }                  끝까지 읽은 장
+//  state.history = { 연도: { opens: { '책.장': 횟수 }, terms: { 검색어: 횟수 } } }  「내 말씀 기록」
 import { BOOKS } from './books.js';
 import { addDays, daysBetween, itemsOn, planEnd, weekday } from './plans.js';
 
@@ -123,6 +124,39 @@ export function years(state, now) {
   return [...ys].sort().reverse();
 }
 
+// ── 「내 말씀 기록」: 자주 펼친 장, 많이 찾아본 검색어 (형광펜·노트는 3단계에서 더함)
+const KEEP = 300; // 한 해에 종류마다 이만큼만 (적게 쓴 것부터 버림)
+const trim = map => Object.fromEntries(Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, KEEP));
+
+export function remember(state, kind, key, now) {
+  const year = now.slice(0, 4);
+  const map = ((state.history[year] ||= {})[kind] ||= {});
+  map[key] = (map[key] || 0) + 1;
+  if (Object.keys(map).length > KEEP + 20) state.history[year][kind] = trim(map);
+}
+
+/** 많이 쓴 순서로 [[키, 횟수]]. year 가 없으면 모든 해를 합침 */
+export function top(state, kind, year, n = 5) {
+  const sum = {};
+  for (const [y, h] of Object.entries(state.history)) if (!year || y === year) for (const [k, c] of Object.entries(h[kind] || {})) sum[k] = (sum[k] || 0) + c;
+  return Object.entries(sum).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, n);
+}
+
+/** 많이 펼친 권 [[책, 횟수]] */
+export function topBooks(state, year, n = 5) {
+  const sum = {};
+  for (const [k, c] of top(state, 'opens', year, Infinity)) { const b = k.split('.')[0]; sum[b] = (sum[b] || 0) + c; }
+  return Object.entries(sum).map(([b, c]) => [Number(b), c]).sort((a, b) => b[1] - a[1]).slice(0, n);
+}
+
+/** 연말 되돌아보기: 읽은 날·장, 다 읽은 권, 가장 많이 펼친 장, 많이 찾은 낱말 */
+export function review(state, year, now) {
+  const st = stats(state, year, now);
+  const days = Object.keys(state.log).filter(d => d.startsWith(year + '-') && state.log[d].length).length;
+  const finished = bookMap(state, year).flatMap((r, i) => (r === 1 ? [i] : []));
+  return { year, days, chapters: st.chapters, best: st.best, finished, opened: top(state, 'opens', year, 1)[0], term: top(state, 'terms', year, 1)[0] };
+}
+
 /** 저장된 값 정리 (잘못된 값은 버림) */
 export function cleanProgress(s, isPlanId, isDate) {
   const plans = (Array.isArray(s.plans) ? s.plans : []).filter(p => p && isPlanId(String(p.id)) && isDate(p.start) && String(p.year) === p.start.slice(0, 4))
@@ -143,7 +177,19 @@ export function cleanProgress(s, isPlanId, isDate) {
     const ok = [...new Set(list.filter(k => { const [b, c] = String(k).split('.').map(Number); return BOOKS[b] && c >= 1 && c <= BOOKS[b][3]; }).map(String))];
     if (ok.length) log[d] = ok;
   }
-  return { plans: kept, done, log };
+  const history = {};
+  for (const [y, h] of Object.entries(s.history && typeof s.history === 'object' ? s.history : {})) {
+    if (!/^\d{4}$/.test(y) || !h || typeof h !== 'object') continue;
+    for (const kind of ['opens', 'terms']) {
+      const map = {};
+      for (const [k, c] of Object.entries(h[kind] && typeof h[kind] === 'object' ? h[kind] : {})) {
+        const ok = kind === 'opens' ? (() => { const [b, ch] = k.split('.').map(Number); return BOOKS[b] && ch >= 1 && ch <= BOOKS[b][3]; })() : k.length <= 40;
+        if (ok && Number.isInteger(c) && c > 0) map[k] = c;
+      }
+      if (Object.keys(map).length) (history[y] ||= {})[kind] = trim(map);
+    }
+  }
+  return { plans: kept, done, log, history };
 }
 
 /** 두 기기의 기록 합치기 (읽은 장·체크는 모두 남김) */
@@ -154,5 +200,10 @@ export function mergeProgress(a, b) {
   for (const [key, all] of Object.entries(b.done || {})) for (const [d, marks] of Object.entries(all)) Object.assign(((done[key] ||= {})[d] ||= {}), marks);
   const plans = [...(a.plans || [])];
   for (const p of b.plans || []) if (!plans.some(q => planKey(q) === planKey(p))) plans.push(p);
-  return { plans, done, log };
+  const history = structuredClone(a.history || {});
+  for (const [y, h] of Object.entries(b.history || {})) for (const [kind, map] of Object.entries(h)) {
+    const into = ((history[y] ||= {})[kind] ||= {});
+    for (const [k, c] of Object.entries(map)) into[k] = Math.max(into[k] || 0, c);
+  }
+  return { plans, done, log, history };
 }
