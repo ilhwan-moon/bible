@@ -13,6 +13,9 @@ export const FIREBASE_CONFIG = {
 // 매일 알림(웹 푸시) 공개 키. Firebase 콘솔 → 프로젝트 설정 → 클라우드 메시징 → 웹 푸시 인증서. 공개되어도 되는 값입니다.
 export const VAPID_KEY = 'BKqD7YOOQdQ-9T0lLQyZ8eCxzQZd8gCdkbuxTwyHxGXo7Zp_qtnPNOmNt1ASEonl9o5uBtbtwPcbwFElfjO3TWg';
 
+// 앱 주인 계정(Firebase 사용자 UID). 이 계정으로 로그인했을 때만 '마이홈 기록 가져오기'가 보입니다. (마이홈은 주인 가족만 쓰는 앱)
+export const OWNER_UID = '8KqGQJENsKbP3Bog4JYORSQn9qZ2';
+
 // 선택할 수 있는 교회. "교회 없음"은 항상 함께 나옵니다.
 export const CHURCHES = [
   {

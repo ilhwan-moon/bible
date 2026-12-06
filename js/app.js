@@ -10,6 +10,7 @@ import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { clean, onSave, refLabel, save, state, t } from './store.js';
 import { reconcile } from './sync.js';
+import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
 import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
@@ -93,6 +94,7 @@ function renderAuth(message) {
   $('login').textContent = !authReady ? t('loginPending') : user ? t('logout') : t('login');
   $('login').disabled = !auth;
   $('notesLocal').hidden = Boolean(user);
+  $('importBox').hidden = user?.uid !== OWNER_UID;
   $('who').textContent = message ? t(message) : user ? (user.displayName || user.email) : t('guest');
   renderNotify();
 }
