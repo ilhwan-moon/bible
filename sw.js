@@ -1,5 +1,5 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v6';
+const CACHE = 'dailybible-v7';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
   ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'sync'].map(n => `js/${n}.js`),
@@ -30,5 +30,6 @@ self.addEventListener('fetch', e => {
   const ours = url.origin === location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(base + 'data/');
   const plan = url.pathname.endsWith('/jungang-bulletin/data/reading-plan.json');
   if (font) e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => keep(e, res))));
-  else if (ours || plan) e.respondWith(fetch(e.request).then(res => keep(e, res)).catch(async () => (await caches.match(e.request)) || Response.error()));
+  // 화면 파일은 브라우저 캐시(최대 10분)를 건너뛰고 확인해, 새 버전의 파일이 섞이지 않게 합니다
+  else if (ours || plan) e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => keep(e, res)).catch(async () => (await caches.match(e.request)) || Response.error()));
 });
