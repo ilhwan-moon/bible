@@ -341,3 +341,20 @@ label.inline span{color:var(--fg);font-size:14px}
 #selColors .swatch{flex:none}
 #markFilters,#hlAutoBar{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
 #markFilters>*,#hlAutoBar>*{flex:none}
+
+/* 읽기 화면: 이 장 필기 미리보기 · 절 아래 필기 메모 */
+.ink-peek{display:grid;gap:10px;padding:14px;margin:0 0 14px}
+.ink-peek .card-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ink-peek h3{display:flex;align-items:center;gap:6px;margin:0;font-size:15px}
+.ink-peek .card-head small{color:var(--ink-3);font-size:12px}
+.ink-peek-wrap{position:relative;overflow:hidden;max-height:200px;border-radius:10px;cursor:pointer;transition:max-height .3s}
+.ink-peek-wrap.open{max-height:var(--full,2000px)}
+.ink-peek-wrap::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,var(--card));pointer-events:none}
+.ink-peek-wrap.open::after{display:none}
+.ink-peek-wrap .ink-page{pointer-events:none}
+.ink-peek-go{justify-self:start;display:inline-flex;align-items:center;gap:6px}
+.ink-mini{grid-column:2/-1;display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:2px 0 6px;font-size:13.5px;color:var(--muted)}
+.ink-mini svg{color:var(--ink-3)}
+.ink-mini .txt{background:#fff6d8;color:#5b4a12;border-radius:8px;padding:2px 8px;font-family:'Nanum Pen Script','Jua',system-ui,sans-serif;font-size:17px;white-space:pre-wrap}
+.ink-mini .ico{font-size:17px}
+:root[data-theme=dark] .ink-mini .txt{background:#3a3320;color:#f3e3b0}

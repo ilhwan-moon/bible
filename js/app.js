@@ -23,7 +23,7 @@ import { addFind, clearFinds, recentFinds } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
-import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
+import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek } from './ink.js';
 
 let auth = null, user = null, request = 0;
 
@@ -160,12 +160,14 @@ function reveal(verse) {
   setTimeout(() => row.classList.remove('flash'), 2200);
 }
 
+let peekShown = 0;
 async function renderText(target) {
   const mine = ++request;
   const { book, chapter, versions } = state;
   $('text').hidden = inkOn();
   $('inkArea').hidden = !inkOn();
   renderSermons(book, chapter);
+  if (inkOn()) { ++peekShown; $('inkPeek').hidden = true; }
   if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
     $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
     renderInk(book, chapter);
@@ -204,6 +206,16 @@ async function renderText(target) {
   $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
   paintMarks();
   setPassage({ book, chapter, shown });
+  const peekMine = ++peekShown; // 이 장에 쓴 필기: 위에 미리보기, 절 아래에 글자 메모·아이콘
+  inkPeek(book, chapter, $('inkPeek')).then(list => {
+    if (peekMine !== peekShown) return;
+    for (const x of list) {
+      const row = $('text').querySelector(`.verse[data-v="${x.v || 1}"]`);
+      if (!row) continue;
+      row.querySelector('.ink-mini')?.remove();
+      row.append(el('div', { class: 'ink-mini' }, icon('pen', 13), x.icons.map(i => el('span', { class: 'ico' }, i)), x.texts.map(tx => el('span', { class: 'txt' }, tx))));
+    }
+  });
   reveal(target);
   shownAt = Date.now();
   clearTimeout(endTimer);

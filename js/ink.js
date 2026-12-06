@@ -102,7 +102,7 @@ function toggleFinger() {
 }
 
 // ── 종이 펴기
-function mainText(v) { return I.ctx?.texts[0]?.[v - 1] || ''; }
+function mainText(v, c = I.ctx) { return c?.texts[0]?.[v - 1] || ''; }
 // 어려운 낱말 (읽기 화면과 같은 📕 설정). 뜻은 ::before 로 위에 띄워 줄 높이가 그대로라 필기 자리가 밀리지 않습니다
 const glossMode = () => { try { const m = localStorage.getItem('dailybible.glossMode'); return m === 'line' || m === 'off' ? m : 'above'; } catch { return 'above'; } };
 function glossFirst(main) { // 낱말마다 처음 나오는 절
@@ -110,21 +110,28 @@ function glossFirst(main) { // 낱말마다 처음 나오는 절
   main.forEach((text, i) => { for (const tok of String(text || '').split(/\s+/)) { const [g] = tok ? glossOf(tok) : []; if (g && !first.has(g[1])) first.set(g[1], i + 1); } });
   return first;
 }
-function glossHtml(text, v, seen) {
-  const mode = I.ctx.ko ? glossMode() : 'off';
+function glossHtml(text, v, seen, c = I.ctx) {
+  const mode = c.ko ? glossMode() : 'off';
   if (mode === 'off') return esc(text);
   return text.split(/(\s+)/).map(tok => {
     const [g] = tok.trim() ? glossOf(tok) : [];
     if (!g) return esc(tok);
-    const show = mode === 'above' && I.ctx.glossAt?.get(g[1]) === v && !seen.has(g[1]);
+    const show = mode === 'above' && c.glossAt?.get(g[1]) === v && !seen.has(g[1]);
     seen.add(g[1]);
     return `<span class="hw"${show ? ` data-g="${esc(g[3])}"` : ''} title="${esc(g[2])}">${esc(tok)}</span>`;
   }).join('');
 }
-function verseHtml(v) {
-  const c = I.ctx, text = mainText(v), m = state.hl[vkey(c.book, c.chapter, v)] || {}, seen = new Set();
-  if (m.c) return `<span class="hl-${m.c}">${glossHtml(text, v, seen)}</span>`;
-  return segments(text, m.p || [], c.versions[0]).map(([s, col]) => (col ? `<span class="hl-${col}">${glossHtml(s, v, seen)}</span>` : glossHtml(s, v, seen))).join('');
+function verseHtml(v, c = I.ctx) {
+  const text = mainText(v, c), m = state.hl[vkey(c.book, c.chapter, v)] || {}, seen = new Set();
+  if (m.c) return `<span class="hl-${m.c}">${glossHtml(text, v, seen, c)}</span>`;
+  return segments(text, m.p || [], c.versions[0]).map(([s, col]) => (col ? `<span class="hl-${col}">${glossHtml(s, v, seen, c)}</span>` : glossHtml(s, v, seen, c))).join('');
+}
+function pageHtml(c, b) {
+  const [main, second] = c.texts, lang = VERSIONS[c.versions[0]].lang, lang2 = c.versions[1] && VERSIONS[c.versions[1]].lang;
+  return `<div class="ink-text" lang="${lang}">
+      <h2 data-v="0">${esc(refLabel({ book: c.book, chapter: c.chapter }))}<small>${esc(b.name)} · ${esc(c.versions.map(v => VERSIONS[v].short).join(' · '))}</small></h2>
+      ${main.map((_, i) => `<p class="iv" data-v="${i + 1}"><sup>${i + 1}</sup><span class="ivk">${verseHtml(i + 1, c)}</span>${second ? `<span class="en" lang="${lang2}">${esc(second[i] || '')}</span>` : ''}</p>`).join('')}
+    </div><div class="ink-margin"></div>`;
 }
 function paintVerse(v) { const n = document.querySelector(`#inkPage .iv[data-v="${v}"] .ivk`); if (n) n.innerHTML = verseHtml(v); }
 
@@ -138,14 +145,9 @@ async function mount(b, book, chapter) {
   try { I.ctx.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); }
   catch { const pg = $('inkPage'); if (pg) pg.replaceChildren(el('div', { class: 'ink-text' }, el('p', {}, t('error')))); return; }
   if (I.ctx?.key !== key || !$('inkPage')) return;
-  const [main, second] = I.ctx.texts;
   I.ctx.ko = VERSIONS[versions[0]].lang === 'ko';
-  I.ctx.glossAt = I.ctx.ko ? glossFirst(main) : null;
-  const lang = VERSIONS[versions[0]].lang, lang2 = versions[1] && VERSIONS[versions[1]].lang;
-  $('inkPage').innerHTML = `<div class="ink-text" lang="${lang}">
-      <h2 data-v="0">${esc(refLabel({ book, chapter }))}<small>${esc(b.name)} · ${esc(versions.map(v => VERSIONS[v].short).join(' · '))}</small></h2>
-      ${main.map((_, i) => `<p class="iv" data-v="${i + 1}"><sup>${i + 1}</sup><span class="ivk">${verseHtml(i + 1)}</span>${second ? `<span class="en" lang="${lang2}">${esc(second[i] || '')}</span>` : ''}</p>`).join('')}
-    </div><div class="ink-margin"></div><svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
+  I.ctx.glossAt = I.ctx.ko ? glossFirst(I.ctx.texts[0]) : null;
+  $('inkPage').innerHTML = pageHtml(I.ctx, b) + `<svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
   try { await document.fonts?.ready; } catch {}
   if (I.ctx?.key !== key) return;
   measure(); fit(); bind();
@@ -449,6 +451,60 @@ addEventListener('keydown', e => {
   if (k === 'z' && !e.shiftKey) { e.preventDefault(); doUndo(I.undo, I.redo); }
   else if ((k === 'z' && e.shiftKey) || k === 'y') { e.preventDefault(); doUndo(I.redo, I.undo); }
 });
+
+// ── 읽기 화면에서 필기 보기: 이 장에 쓴 필기의 미리보기(누르면 필기로), 절마다 글자 메모·아이콘
+const readDoc = async key => {
+  try { const l = JSON.parse(ls('dailybible.ink.' + key)); if (l?.j) return cleanDoc(JSON.parse(l.j)); } catch {}
+  if (!remote) return null;
+  try { const r = await remote.get(key); return r?.j ? cleanDoc(JSON.parse(r.j)) : null; } catch { return null; }
+};
+let peekReq = 0;
+/** 읽기 화면용. box 에 미리보기를 그리고, 절마다 붙일 메모 [{v, icons, texts}] 를 돌려줍니다 */
+export async function inkPeek(book, chapter, box) {
+  const mine = ++peekReq, b = current();
+  box.hidden = true; box.replaceChildren();
+  if (!b) return [];
+  const key = pageKey(b.id, book, chapter), sum = state.inkPages[key]?.counts;
+  if (!sum || !(sum.pen + sum.hl + sum.text + sum.icon)) return [];
+  const doc = await readDoc(key);
+  if (mine !== peekReq || !doc?.items.length) return [];
+  const versions = langOf(b.lang)[1];
+  const c = { book, chapter, versions, texts: [] };
+  try { c.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); } catch { return []; }
+  if (mine !== peekReq) return [];
+  c.ko = VERSIONS[versions[0]].lang === 'ko'; c.glossAt = c.ko ? glossFirst(c.texts[0]) : null;
+  const page = el('div', { class: 'ink-page' }), wrap = el('div', { class: 'ink-peek-wrap' }, page);
+  page.innerHTML = pageHtml(c, b);
+  box.replaceChildren(
+    el('div', { class: 'card-head' }, el('h3', {}, icon('pen', 17), t('inkPeek')), el('small', {}, b.name)),
+    wrap,
+    el('button', { type: 'button', class: 'btn pri ink-peek-go', onclick: () => setInk(true) }, icon('pen', 16), t('inkPeekOpen')));
+  box.hidden = false;
+  try { await document.fonts?.ready; } catch {}
+  if (mine !== peekReq) return [];
+  const tops = [...page.querySelectorAll('[data-v]')].map(n => ({ v: +n.dataset.v, top: n.offsetTop }));
+  const keep = [I.tops, I.onlyDate];
+  I.tops = tops; I.onlyDate = '';
+  const svg = `<svg class="ink-svg" xmlns="${SVG}" viewBox="0 0 ${INK_W} ${page.offsetHeight}" height="${page.offsetHeight}">${doc.items.map(svgOf).join('')}</svg>`;
+  [I.tops, I.onlyDate] = keep;
+  page.insertAdjacentHTML('beforeend', svg);
+  const scale = Math.min(1, wrap.clientWidth / INK_W) || 0.5;
+  page.style.transform = `scale(${scale})`;
+  wrap.style.setProperty('--full', Math.ceil(page.offsetHeight * scale) + 'px');
+  // 접혀 있을 때는 첫 필기가 보이는 곳부터
+  const firstTop = Math.min(...doc.items.map(it => tops.find(x => x.v === it.a)?.top ?? 0));
+  const jump = () => { const off = wrap.classList.contains('open') ? 0 : Math.max(0, firstTop * scale - 30); page.style.transform = `translateY(${-off}px) scale(${scale})`; };
+  jump();
+  wrap.onclick = () => { wrap.classList.toggle('open'); jump(); };
+  const byVerse = new Map();
+  for (const it of doc.items) {
+    if (it.k !== 't' && it.k !== 'i') continue;
+    const v = it.a || 0, x = byVerse.get(v) || { v, icons: [], texts: [] };
+    if (it.k === 'i') x.icons.push(it.icon); else x.texts.push(String(it.text));
+    byVerse.set(v, x);
+  }
+  return [...byVerse.values()];
+}
 
 // ── 내 성경책
 export function openShelf() {
