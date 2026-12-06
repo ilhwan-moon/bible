@@ -188,16 +188,17 @@ async function mount(b, book, chapter, target) {
   if (I.ctx && I.ctx.key !== key) flush();
   const same = I.ctx?.key === key && I.doc;
   const versions = langOf(b.lang)[1];
-  I.ctx = { nb: b.id, book, chapter, key, versions, texts: [] };
+  const ctx = { nb: b.id, book, chapter, key, versions, texts: [] };
+  I.ctx = ctx;
   if (!same) { I.undo = []; I.redo = []; I.doc = null; }
-  try { I.ctx.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); }
+  try { ctx.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); }
   catch { const pg = $('inkPage'); if (pg) pg.replaceChildren(el('div', { class: 'ink-text' }, el('p', {}, t('error')))); return; }
-  if (I.ctx?.key !== key || !$('inkPage')) return;
+  if (I.ctx !== ctx || !$('inkPage')) return; // 그 사이 다시 펼쳤으면 나중 것만
   I.ctx.ko = VERSIONS[versions[0]].lang === 'ko';
   I.ctx.glossAt = I.ctx.ko ? glossFirst(I.ctx.texts[0]) : null;
   $('inkPage').innerHTML = pageHtml(I.ctx, b) + `<svg class="ink-svg${I.finger ? ' finger' : ''}" id="inkSvg" xmlns="${SVG}"></svg>`;
   try { await document.fonts?.ready; } catch {}
-  if (I.ctx?.key !== key) return;
+  if (I.ctx !== ctx) return;
   measure(); fit(); bind(); paintMemos();
   if (target || !same) goVerse(target);
   if (same) { render(); return; }
@@ -536,7 +537,11 @@ const readDoc = async key => {
 };
 let peekReq = 0;
 /** 읽기 화면용. box 에 미리보기를 그리고, 절마다 붙일 메모 [{v, icons, texts}] 를 돌려줍니다 */
-export async function inkPeek(book, chapter, box) {
+/**
+ * 읽기 화면에서 이 장 필기 보기: 필기 종이를 화면 밖에 한 번 그려, 필기가 있는 절마다 그 부분만 잘라 돌려줍니다.
+ * → [{ v, snip(width) → 그 절 둘레의 종이(본문+필기)를 잘라 width 에 맞춘 요소 }]
+ */
+export async function inkPeek(book, chapter, box, host = document.body) {
   const mine = ++peekReq, b = current();
   box.hidden = true; box.replaceChildren();
   if (!b) return [];
@@ -549,37 +554,39 @@ export async function inkPeek(book, chapter, box) {
   try { c.texts = await Promise.all(versions.map(v => loadBook(v, book).then(x => x[chapter - 1] || []))); } catch { return []; }
   if (mine !== peekReq) return [];
   c.ko = VERSIONS[versions[0]].lang === 'ko'; c.glossAt = c.ko ? glossFirst(c.texts[0]) : null;
-  const page = el('div', { class: 'ink-page' }), wrap = el('div', { class: 'ink-peek-wrap' }, page);
+  const page = el('div', { class: 'ink-page' }), stage = el('div', { class: 'ink-stage' }, page);
   page.innerHTML = pageHtml(c, b);
-  box.replaceChildren(
-    el('div', { class: 'card-head' }, el('h3', {}, icon('pen', 17), t('inkPeek')), el('small', {}, b.name)),
-    wrap,
-    el('button', { type: 'button', class: 'btn pri ink-peek-go', onclick: () => setInk(true) }, icon('pen', 16), t('inkPeekOpen')));
-  box.hidden = false;
-  try { await document.fonts?.ready; } catch {}
-  if (mine !== peekReq) return [];
-  const tops = [...page.querySelectorAll('[data-v]')].map(n => ({ v: +n.dataset.v, top: n.offsetTop }));
-  const keep = [I.tops, I.onlyDate];
-  I.tops = tops; I.onlyDate = '';
-  const svg = `<svg class="ink-svg" xmlns="${SVG}" viewBox="0 0 ${INK_W} ${page.offsetHeight}" height="${page.offsetHeight}">${doc.items.map(svgOf).join('')}</svg>`;
-  [I.tops, I.onlyDate] = keep;
-  page.insertAdjacentHTML('beforeend', svg);
-  const scale = Math.min(1, wrap.clientWidth / INK_W) || 0.5;
-  page.style.transform = `scale(${scale})`;
-  wrap.style.setProperty('--full', Math.ceil(page.offsetHeight * scale) + 'px');
-  // 접혀 있을 때는 첫 필기가 보이는 곳부터
-  const firstTop = Math.min(...doc.items.map(it => tops.find(x => x.v === it.a)?.top ?? 0));
-  const jump = () => { const off = wrap.classList.contains('open') ? 0 : Math.max(0, firstTop * scale - 30); page.style.transform = `translateY(${-off}px) scale(${scale})`; };
-  jump();
-  wrap.onclick = () => { wrap.classList.toggle('open'); jump(); };
-  const byVerse = new Map();
-  for (const it of doc.items) {
-    if (it.k !== 't' && it.k !== 'i') continue;
-    const v = it.a || 0, x = byVerse.get(v) || { v, icons: [], texts: [] };
-    if (it.k === 'i') x.icons.push(it.icon); else x.texts.push(String(it.text));
-    byVerse.set(v, x);
-  }
-  return [...byVerse.values()];
+  host.append(stage); // 잘라 보일 곳과 같은 글꼴·줄 간격에서 재야 자리가 맞습니다
+  try {
+    try { await document.fonts?.ready; } catch {}
+    if (mine !== peekReq) return [];
+    const tops = [...page.querySelectorAll('[data-v]')].map(n => ({ v: +n.dataset.v, top: n.offsetTop }));
+    const keep = [I.tops, I.onlyDate];
+    I.tops = tops; I.onlyDate = '';
+    const H = page.offsetHeight;
+    page.insertAdjacentHTML('beforeend', `<svg class="ink-svg" xmlns="${SVG}" viewBox="0 0 ${INK_W} ${H}" height="${H}">${doc.items.map(svgOf).join('')}</svg>`);
+    // 절마다 필기가 차지한 높이 (절 위쪽부터 필기 끝 또는 다음 절까지)
+    const span = new Map();
+    for (const it of doc.items) {
+      const v = Math.max(1, it.a || 0);
+      let y0, y1;
+      if (it.k === 's') { const ys = absPts(it).filter((_, i) => i % 2); y0 = Math.min(...ys) - it.w; y1 = Math.max(...ys) + it.w; }
+      else { const t0 = topOf(it.a) + it.y; y0 = t0; y1 = t0 + it.s * (it.k === 't' ? 1.3 * String(it.text).split('\n').length : 1.1); }
+      const x = span.get(v) || { y0: Infinity, y1: -Infinity };
+      span.set(v, { y0: Math.min(x.y0, y0), y1: Math.max(x.y1, y1) });
+    }
+    [I.tops, I.onlyDate] = keep;
+    const vs = tops.filter(x => x.v > 0);
+    return [...span.entries()].sort((a, b2) => a[0] - b2[0]).map(([v, s]) => {
+      const i = vs.findIndex(x => x.v === v), top = vs[i]?.top ?? 0, next = vs[i + 1]?.top ?? H;
+      const y0 = Math.max(0, Math.min(top, s.y0) - 6), y1 = Math.min(H, Math.max(next, s.y1) + 6);
+      return { v, snip: width => {
+        const sc = Math.min(1, width / INK_W), clone = page.cloneNode(true);
+        clone.style.transform = `scale(${sc}) translateY(${-y0}px)`;
+        return el('div', { class: 'ink-snip', style: `height:${Math.ceil((y1 - y0) * sc)}px;width:${Math.ceil(INK_W * sc)}px` }, clone);
+      } };
+    });
+  } finally { stage.remove(); }
 }
 
 // ── 내 성경책

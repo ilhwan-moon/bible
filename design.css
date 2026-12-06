@@ -437,3 +437,11 @@ body:has(#inkArea:not([hidden])) #status:empty{display:none}
 .memo-hide .memo-box .memo-text{display:none}
 .ink-memo-card{position:absolute;left:490px;width:182px;min-height:0;margin-top:6px;padding:6px 9px;border:0;border-radius:8px;background:#fef3c7ee;color:#5b3a06;box-shadow:0 1px 4px #0002;text-align:left;font:13px/1.45 system-ui,-apple-system,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;pointer-events:auto}
 .memo-hide .ink-memo-card{display:none}
+/* 읽기 화면: 절 아래에 그 절 둘레 필기 (필기 종이를 잘라 보여 줌) */
+.ink-stage{position:absolute;left:-10000px;top:0;width:680px;visibility:hidden;pointer-events:none}
+.ink-near{grid-column:2/-1;display:block;width:100%;min-height:0;padding:0;margin:4px 0 8px;border:1px solid #eadfc4;border-radius:10px;background:#fffdf7;overflow:hidden;cursor:pointer;text-align:left}
+.ink-snip{position:relative;overflow:hidden}
+.ink-snip .ink-page{position:absolute;left:0;top:0;transform-origin:0 0;pointer-events:none;margin:0;box-shadow:none}
+.memo-hide .ink-near{display:none}
+.ink-stage-host{position:absolute!important;left:-10000px;top:0;width:100%;visibility:hidden;pointer-events:none}
+.ink-near .ink-stage{position:absolute;left:0;top:0}

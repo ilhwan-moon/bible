@@ -206,13 +206,19 @@ async function renderText(target) {
   paintMarks();
   setPassage({ book, chapter, shown });
   const peekMine = ++peekShown; // 이 장에 쓴 필기: 위에 미리보기, 절 아래에 글자 메모·아이콘
-  inkPeek(book, chapter, $('inkPeek')).then(list => {
+  // 이 장에 쓴 필기: 필기가 있는 절 바로 아래에 그 부분의 필기 종이를 잘라 보여 줍니다 (누르면 필기 화면 그 절로)
+  const stageHost = el('div', { class: 'verse ink-stage-host', 'aria-hidden': 'true' }, el('div', { class: 'ink-near' }));
+  $('text').append(stageHost);
+  inkPeek(book, chapter, $('inkPeek'), stageHost.firstChild).finally(() => stageHost.remove()).then(list => {
     if (peekMine !== peekShown) return;
     for (const x of list) {
-      const row = $('text').querySelector(`.verse[data-v="${x.v || 1}"]`);
+      const row = $('text').querySelector(`.verse[data-v="${x.v}"]`);
       if (!row) continue;
-      row.querySelector('.ink-mini')?.remove();
-      row.append(el('div', { class: 'ink-mini' }, icon('pen', 13), x.icons.map(i => el('span', { class: 'ico' }, i)), x.texts.map(tx => el('span', { class: 'txt' }, tx))));
+      row.querySelector('.ink-near')?.remove();
+      const open = e => { e.stopPropagation(); setInk(true); renderText(x.v); };
+      const box = el('div', { class: 'ink-near', role: 'button', tabindex: '0', title: t('inkPeekOpen'), onclick: open, onkeydown: e => { if (e.key === 'Enter') open(e); } });
+      row.append(box);
+      box.append(x.snip(Math.max(200, box.clientWidth - 2)));
     }
   });
   reveal(target);
