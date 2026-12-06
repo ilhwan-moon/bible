@@ -189,7 +189,32 @@ export function cleanPray(p) {
   const year = Number.isInteger(p?.year) && p.year >= 1900 && p.year <= 2200 ? p.year : null;
   const log = (Array.isArray(p?.log) ? p.log : []).filter(e => e && isDay(e.d) && typeof e.x === 'string' && e.x.trim())
     .map(e => ({ d: e.d, x: e.x.slice(0, 500) })).sort((a, b) => (a.d < b.d ? -1 : a.d > b.d ? 1 : 0)).slice(-200);
-  return { year, who: str(p?.who, 60).trim(), on: isDay(p?.on) ? p.on : '', answer: str(p?.answer, 4000), log };
+  // 기도한 횟수: { 날짜: 그날 몇 번 } (최근 3년만)
+  const cnt = {};
+  const days = p?.cnt && typeof p.cnt === 'object' ? Object.keys(p.cnt).filter(isDay).sort().slice(-1100) : [];
+  for (const d of days) { const n = Math.min(99, Math.floor(Number(p.cnt[d]))); if (n > 0) cnt[d] = n; }
+  return { year, who: str(p?.who, 60).trim(), on: isDay(p?.on) ? p.on : '', answer: str(p?.answer, 4000), log, ...(Object.keys(cnt).length ? { cnt } : {}) };
+}
+/** 「기도했어요」: 그날 횟수 +1 → 그날 몇 번째인지 */
+export function addPrayed(n, day) {
+  n.pray = cleanPray(n.pray);
+  const cnt = (n.pray.cnt ||= {});
+  cnt[day] = Math.min(99, (cnt[day] || 0) + 1);
+  return cnt[day];
+}
+/** 기도 횟수: 전체·이번 주(주일부터)·이번 달·마지막으로 기도한 날 */
+export function prayTally(n, now) {
+  const cnt = n.pray?.cnt || {}, ds = Object.keys(cnt).sort();
+  const d0 = new Date(now + 'T12:00:00Z'), wk = new Date(d0 - d0.getUTCDay() * 864e5).toISOString().slice(0, 10), mo = now.slice(0, 8);
+  let total = 0, week = 0, month = 0;
+  for (const d of ds) { total += cnt[d]; if (d >= wk && d <= now) week += cnt[d]; if (d.startsWith(mo)) month += cnt[d]; }
+  return { total, week, month, last: ds.at(-1) || '', today: cnt[now] || 0 };
+}
+/** 여러 기도제목을 합친 날짜별 횟수 { 날짜: 횟수 } */
+export function prayDays(list) {
+  const out = {};
+  for (const n of list) for (const [d, c] of Object.entries(n.pray?.cnt || {})) out[d] = (out[d] || 0) + c;
+  return out;
 }
 /** 기도제목 노트의 연도 (적지 않았으면 만든 해) */
 export const prayYear = n => n.pray?.year || new Date(n.created || n.updated || Date.now()).getFullYear();
@@ -246,7 +271,8 @@ export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = 
     && want.every(([k, v]) => tagOf(n, k) === v) && (!status || (n.status || 'praying') === status)
     && words.every(w => text(n).includes(w)))
     // 날짜 칸이 있는 노트북(설교·QT 등)은 그 날짜 순, 나머지는 고친 순
-    .sort((a, b) => (dated ? noteDay(b).localeCompare(noteDay(a)) : 0) || b.updated - a.updated);
+    .sort(nb === 'prayer' ? (a, b) => ((a.status || 'praying') === 'praying' ? 0 : 1) - ((b.status || 'praying') === 'praying' ? 0 : 1) || (b.created || 0) - (a.created || 0)
+      : (a, b) => (dated ? noteDay(b).localeCompare(noteDay(a)) : 0) || b.updated - a.updated);
 }
 
 /** 쓰고 있는 노트북 (기본 다섯 + 직접 만든 것) */

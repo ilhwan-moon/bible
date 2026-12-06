@@ -10,7 +10,7 @@ import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { parseRef } from './ref.js';
 import { glossOf } from './study.js';
-import { HL_COLORS, ICONS, PRAY_STATUS, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
+import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
@@ -22,6 +22,13 @@ const sel = new Set();
 let part = null; // 절 안의 몇 글자를 고른 때 { v, s, e, text }
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
 const nbName = nb => (/^(memo|sermon|qt|prayer|family|study)$/.test(nb) ? t('nb_' + nb) : nb);
+// 노트북마다 아이콘·색 (직접 만든 노트북은 책갈피·회색)
+const NB_STYLE = { memo: ['note', 'amber'], sermon: ['church', 'blue'], qt: ['sun', 'teal'], prayer: ['pray', 'purple'], family: ['home', 'green'], study: ['school', 'coral'] };
+const nbStyle = nb => NB_STYLE[nb] || ['bookmark', 'gray'];
+const nbIcon = (nb, size = 18) => el('span', { class: `nb-ico nb-${nbStyle(nb)[1]}` }, icon(nbStyle(nb)[0], size));
+// 칸마다 아이콘
+const FIELD_ICON = { date: 'cal', speaker: 'user', place: 'pin', series: 'bookmark', leader: 'user', people: 'users', hymn: 'music', group: 'users', lesson: 'dict', apply: 'bulb', observe: 'search', prayLine: 'pray', share: 'users', questions: 'dict' };
+const metaItem = (ic, text) => el('span', { class: 'nc-mi' }, icon(ic, 14), text);
 
 /** 「요한복음 3장 16–17절」 「John 3:16–17」 */
 export function rangeLabel(r, lang = state.lang) {
@@ -394,26 +401,81 @@ function renderNotes() {
   if (tab === 'ink') { renderInkPane(); return; }
   if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
+  const count = {};
+  for (const n of Object.values(notes)) if (!n.deleted) count[n.nb] = (count[n.nb] || 0) + 1;
+  const nbChip = (nb, label, on, onclick) => el('button', { type: 'button', class: `chip nb-chip${nb ? ' nb-' + nbStyle(nb)[1] : ''}`, 'aria-pressed': String(on), onclick },
+    nb ? icon(nbStyle(nb)[0], 16) : icon('columns', 16), label, count[nb] || (!nb && Object.values(count).reduce((a, b) => a + b, 0)) ? el('span', { class: 'nb-n' }, String(nb ? count[nb] : Object.values(count).reduce((a, b) => a + b, 0))) : null);
   $('notebooks').replaceChildren(
-    chip(t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
-    ...notebooksOf(notes).map(nb => chip(nbName(nb), filter.nb === nb, () => { if (filter.nb !== nb) Object.assign(filter, { nb, year: 0, status: '', tags: {} }); renderNotes(); })));
+    nbChip('', t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
+    ...notebooksOf(notes).map(nb => nbChip(nb, nbName(nb), filter.nb === nb, () => { if (filter.nb !== nb) Object.assign(filter, { nb, year: 0, status: '', tags: {} }); renderNotes(); })));
   renderNbFilter(chip);
   $('notesQ').placeholder = t('notesSearch');
   $('notesRef').hidden = !filter.ref;
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
   const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean));
   const list = listNotes(notes, filter);
-  $('noteList').replaceChildren(...(list.length ? list.map(n => el('article', { class: 'note-card', onclick: () => editNote(n) },
-    el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
-    el('h3', {}, noteLabel(n, t('noteUntitled'))),
-    n.nb === 'prayer' ? prayMeta(n) : fieldMeta(n),
-    n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
-    n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 160)) : null,
-    el('button', { type: 'button', class: 'x-btn note-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
+  $('noteList').replaceChildren(...(list.length ? list.map(noteCard) : [el('div', { class: 'empty-state' },
+    filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon('note', 26)),
+    el('p', {}, t(narrowed ? 'prayEmpty' : 'noteEmpty')),
+    narrowed ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')))]));
+}
+
+// 기도 현황표: 오늘·이번 주·이번 달·연속, 최근 4주 기도한 날, 기도제목마다 횟수
+function prayBoard(all) {
+  const now = today(), days = prayDays(all);
+  const sum = (from, to) => Object.entries(days).filter(([d]) => d >= from && d <= to).reduce((a, [, c]) => a + c, 0);
+  const d0 = new Date(now + 'T12:00:00Z'), back = k => new Date(d0 - k * 864e5).toISOString().slice(0, 10);
+  let streak = 0; while (days[back(streak + (days[now] ? 0 : 1))]) streak++;
+  const tl = { today: days[now] || 0, week: sum(back(d0.getUTCDay()), now), month: sum(now.slice(0, 8) + '01', now) };
+  const stat = (ic, label, n) => el('div', { class: 'pb-stat' }, icon(ic, 16), el('b', {}, String(n)), el('small', {}, label));
+  const max = Math.max(1, ...Object.values(days));
+  const grid = el('div', { class: 'pb-grid', 'aria-label': t('prayLast4') },
+    ...Array.from({ length: 28 }, (_, i) => { const d = back(27 - i), c = days[d] || 0;
+      return el('i', { class: d === now ? 'now' : '', title: `${d} · ${c}`, style: c ? `background:color-mix(in srgb,var(--nb) ${Math.round(30 + 70 * c / max)}%,var(--surface-2))` : '' }); }));
+  const rows = all.filter(n => (n.status || 'praying') === 'praying' || n.pray?.cnt).map(n => [n, prayTally(n, now)])
+    .sort((a, b) => b[1].month - a[1].month || b[1].total - a[1].total).slice(0, 12);
+  return el('section', { class: 'pray-board' },
+    el('div', { class: 'pb-head' }, el('h3', {}, icon('tally', 18), t('prayBoard')), el('small', {}, t('prayBoardHelp'))),
+    el('div', { class: 'pb-stats' }, stat('sun', t('evToday'), tl.today), stat('cal', t('thisWeek'), tl.week), stat('chart', t('thisMonth'), tl.month), stat('flame', t('prayStreak'), streak)),
+    el('div', { class: 'pb-grid-wrap' }, el('small', {}, t('prayLast4')), grid),
+    rows.length ? el('table', { class: 'pb-table' },
+      el('thead', {}, el('tr', {}, el('th', {}, t('nb_prayer')), el('th', {}, t('thisWeek')), el('th', {}, t('thisMonth')), el('th', {}, t('prayTotal')), el('th', {}, ''))),
+      el('tbody', {}, ...rows.map(([n, x]) => el('tr', { onclick: () => editNote(n) },
+        el('td', {}, el('b', {}, noteLabel(n, t('noteUntitled'))), x.last ? el('small', {}, fill(t('prayLastOn'), { d: x.last.slice(5).replace('-', '/') })) : null),
+        el('td', {}, String(x.week)), el('td', {}, String(x.month)), el('td', {}, el('b', {}, String(x.total))),
+        el('td', {}, (n.status || 'praying') === 'praying' ? el('button', { type: 'button', class: 'ibtn pb-plus', title: t('prayedBtn'), 'aria-label': t('prayedBtn'), onclick: e => { e.stopPropagation(); prayedOnce(n); } }, icon('plus', 16, 2)) : null))))) : null);
+}
+
+// 노트 카드: 노트북 아이콘 · 제목 · 칸(날짜·설교자…) · 연결한 말씀 · 내용 두 줄
+function noteCard(n) {
+  const prayer = n.nb === 'prayer';
+  return el('article', { class: `note-card nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
+    nbIcon(n.nb, 20),
+    el('div', { class: 'nc-main' },
+      el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(n.nb)), el('span', { class: 'nc-when' }, when(n.updated)),
+        n.status ? el('span', { class: `badge ${n.status}` }, n.status === 'answered' ? icon('check', 12, 2.4) : null, t(n.status)) : null),
+      el('h3', {}, noteLabel(n, t('noteUntitled'))),
+      prayer ? prayMeta(n) : fieldMeta(n),
+      n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, 4).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null,
+      n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 200)) : null,
+      prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null),
+    el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
       e.stopPropagation();
       if (!confirm(t('noteDeleteAsk'))) return;
       deleteNote(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted'));
-    } }, '✕'))) : [el('p', { class: 'small' }, t(narrowed ? 'prayEmpty' : 'noteEmpty'))]));
+    } }, icon('trash', 17)));
+}
+// 「기도했어요」 한 번 누를 때마다 오늘 횟수 +1
+function prayedRow(n) {
+  const tl = prayTally(n, today());
+  return el('div', { class: 'prayed-row' },
+    el('button', { type: 'button', class: 'prayed-btn' + (tl.today ? ' on' : ''), onclick: e => { e.stopPropagation(); prayedOnce(n); } }, icon('pray', 16), t('prayedBtn'), tl.today ? el('b', {}, '×' + tl.today) : null),
+    el('span', { class: 'small' }, fill(t('prayedSum'), { w: tl.week, m: tl.month, a: tl.total })));
+}
+function prayedOnce(n) {
+  const c = structuredClone(n), k = addPrayed(c, today());
+  putNote(c);
+  toast(fill(t('prayedToast'), { n: k }));
 }
 
 // 노트북을 고르면: 연도와 그 노트북의 고르는 칸(설교자·기도 대상…)으로 거르기, 기도제목은 상태와 개수도
@@ -434,6 +496,7 @@ function renderNbFilter(chip) {
     parts.push(row(chip(t('prayAll'), !filter.status, () => { filter.status = ''; renderNotes(); }), ...PRAY_STATUS.map(k => chip(`${t(k)} ${st[k]}`, filter.status === k, set('status', k)))));
   }
   if (years.length > 1 || filter.year) parts.unshift(row(chip(t('allYears'), !filter.year, () => { filter.year = 0; renderNotes(); }), ...years.map(y => chip(fill(t('prayYearN'), { y }), filter.year === y, set('year', y)))));
+  if (nb === 'prayer') parts.unshift(prayBoard(all)); // 현황표는 맨 위
   for (const k of tagKeys(nb)) {
     const vals = tags[k] || [];
     if (!vals.length) continue;
@@ -448,16 +511,16 @@ function fieldMeta(n) {
   const fs = fieldsOf(n.nb);
   if (!fs.length) return null;
   const f = n.f || {};
-  const bits = [noteDay(n), ...fs.filter(([k, kind]) => kind === 'tag' && f[k]).map(([k]) => f[k]), f.series, f.lesson].filter(Boolean);
-  return el('div', { class: 'pray-meta' }, ...bits.map(b => el('span', {}, b)));
+  const items = [metaItem('cal', noteDay(n)), ...fs.filter(([k, kind]) => (kind === 'tag' || k === 'series' || k === 'lesson') && f[k]).map(([k]) => metaItem(FIELD_ICON[k] || 'bookmark', f[k]))];
+  return el('div', { class: 'nc-meta' }, ...items);
 }
 function prayMeta(n) {
   const p = n.pray, last = p?.log.at(-1);
-  return el('div', { class: 'pray-meta' },
-    el('span', {}, fill(t('prayYearN'), { y: prayYear(n) })),
-    p?.who ? el('span', {}, '🙏 ' + p.who) : null,
-    n.status === 'answered' && p?.on ? el('span', {}, fill(t('prayAnsweredOn'), { d: p.on })) : null,
-    last ? el('span', {}, `${last.d.slice(5)} ${last.x}`) : null);
+  return el('div', { class: 'nc-meta' },
+    metaItem('cal', fill(t('prayYearN'), { y: prayYear(n) })),
+    p?.who ? metaItem('user', p.who) : null,
+    n.status === 'answered' && p?.on ? metaItem('check', fill(t('prayAnsweredOn'), { d: p.on })) : null,
+    last ? metaItem('refresh', `${last.d.slice(5).replace('-', '/')} ${last.x}`) : null);
 }
 
 // 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기
@@ -513,6 +576,8 @@ function renderEditor() {
   renderPray();
   renderFields();
   const nb = editing.nb;
+  $('noteDlgIcon').replaceChildren(nbIcon(nb, 20));
+  $('noteDlgTitle').textContent = editing.id ? nbName(nb) : fill(t('noteNewOf'), { nb: nbName(nb) });
   $('noteTitleLbl').textContent = tk('ttl_' + nb, 'noteTitle');
   $('noteRefsLbl').textContent = tk('refs_' + nb, 'noteRefs');
   $('noteBodyLbl').textContent = tk('body_' + nb, 'noteBody');
@@ -537,7 +602,7 @@ function renderFields() {
       input = el('input', { ...attrs, maxlength: 200, autocomplete: 'off', placeholder: t('ph_' + k) || '', ...(kind === 'tag' ? { list: 'fl-' + k } : {}) });
     }
     input.value = f[k] || '';
-    return el('label', { class: `nf nf-${kind}` }, el('span', {}, t('f_' + k)), input,
+    return el('label', { class: `nf nf-${kind}` }, el('span', { class: 'nf-l' }, icon(FIELD_ICON[k] || 'note', 14), t('f_' + k)), input,
       kind === 'tag' && past[k] ? el('datalist', { id: 'fl-' + k }, ...[...past[k]].map(v => el('option', { value: v }))) : null);
   };
   const short = fs.filter(([, kind]) => kind !== 'area'), long = fs.filter(([, kind]) => kind === 'area');
@@ -572,6 +637,9 @@ function renderPray() {
   $('prayAnswer').value = p.answer;
   $('prayLogDay').value ||= today();
   $('prayLogText').placeholder = t('prayLogPh');
+  const tl = prayTally(editing, today());
+  $('prayCount').replaceChildren(icon('tally', 16), el('span', {}, fill(t('prayedSum'), { w: tl.week, m: tl.month, a: tl.total })),
+    el('button', { type: 'button', class: 'prayed-btn' + (tl.today ? ' on' : ''), onclick: () => { const k = addPrayed(editing, today()); toast(fill(t('prayedToast'), { n: k })); renderPray(); } }, icon('pray', 16), t('prayedBtn'), tl.today ? el('b', {}, '×' + tl.today) : null));
   renderPrayLog();
 }
 function renderPrayLog() {

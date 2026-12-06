@@ -365,3 +365,17 @@ test('노트북마다 칸: 정리·날짜순·설교자로 거르기', async () 
   assert.deepEqual(listNotes(notes, { q: '감사' }).map(n => n.title), ['A'], '칸 내용도 검색');
   assert.deepEqual(nbStats(Object.values(notes), 'sermon').tags.speaker, ['이재준 목사', '김목사']);
 });
+
+test('기도 횟수: 날마다 더하고 주·달·전체로', async () => {
+  const { cleanNote, addPrayed, prayTally, prayDays } = await import('../js/study.js');
+  const n = cleanNote({ id: 'ppp01', nb: 'prayer', title: 'x', updated: 1, pray: { cnt: { '2026-11-30': 2, bad: 3, '2026-12-01': 0 } } });
+  assert.deepEqual(n.pray.cnt, { '2026-11-30': 2 });
+  assert.equal(addPrayed(n, '2026-12-06'), 1);
+  assert.equal(addPrayed(n, '2026-12-06'), 2);
+  addPrayed(n, '2026-12-03');
+  // 2026-12-06 은 주일 → 이번 주는 그날부터
+  assert.deepEqual(prayTally(n, '2026-12-06'), { total: 5, week: 2, month: 3, last: '2026-12-06', today: 2 });
+  assert.deepEqual(prayTally(n, '2026-12-09'), { total: 5, week: 2, month: 3, last: '2026-12-06', today: 0 });
+  assert.equal(prayDays([n, n])['2026-12-06'], 4);
+  assert.equal(cleanNote(JSON.parse(JSON.stringify(n))).pray.cnt['2026-12-06'], 2, '저장했다 다시 읽어도');
+});

@@ -205,8 +205,8 @@
 <dialog id="noteDlg" class="full">
   <form id="noteForm">
     <div class="dialog-head">
-      <h2 data-t="editNote">노트 고치기</h2>
-      <div class="row"><button id="noteDelete" type="button" data-t="noteDelete" data-icon="trash" data-icon-size="18">지우기</button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
+      <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
+      <div class="row"><button id="noteDelete" type="button" class="ghost danger" data-t="noteDelete" data-icon="trash" data-icon-size="18">지우기</button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
     </div>
     <label><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
     <div class="row">
@@ -214,6 +214,7 @@
       <label id="noteStatusBox"><span data-t="status">기도 상태</span><select id="noteStatus"></select></label>
     </div>
     <div id="prayBox" class="pray-box" hidden>
+      <div id="prayCount" class="pray-count"></div>
       <div class="row">
         <label class="pray-year"><span data-t="prayYear">연도</span><input id="prayYear" type="number" inputmode="numeric" min="1900" max="2200"></label>
         <label class="grow"><span data-t="prayWho">기도 대상</span><input id="prayWho" list="prayWhoList" maxlength="60" autocomplete="off"></label>
