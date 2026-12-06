@@ -440,3 +440,8 @@ body.selecting .tabbar{display:none}
 .hist-head .link{padding:2px 6px;min-height:0}
 .hist-mark{border-left:5px solid var(--hl,var(--line))}
 .hist-snip{color:var(--muted);font-size:.85em;margin-left:6px}
+
+/* 체험 모드 띠 */
+.demo-bar{background:#fff4c2;color:#5a4400;font-size:.85rem;padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));text-align:center}
+.demo-bar .link{color:inherit;font-weight:700;min-height:0;padding:0 4px}
+:root[data-theme=dark] .demo-bar{background:#4a3c00;color:#ffe9a0}

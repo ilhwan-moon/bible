@@ -1,3 +1,4 @@
+import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
 import { EXTERNAL, VERSIONS, loadBook } from './data.js';
@@ -95,6 +96,7 @@ function renderUI() {
 }
 
 function renderAuth(message) {
+  if (DEMO) { $('login').textContent = t('demoNoLogin'); $('login').disabled = true; $('who').textContent = t('demoWho'); $('importBox').hidden = true; renderNotify(); return; }
   $('login').textContent = !authReady ? t('loginPending') : user ? t('logout') : t('login');
   $('login').disabled = !auth;
   $('notesLocal').hidden = Boolean(user);
@@ -382,10 +384,16 @@ async function signedIn(u) {
   } catch { renderAuth('syncFail'); }
 }
 
+if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
+  $('demoBar').hidden = false;
+  $('demoLeave').onclick = leaveDemo;
+  if (!demoSeeded()) { const { seedDemo } = await import('./demo.js'); await seedDemo(); }
+}
 showView(new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
-initAuth(signedIn).then(a => {
+if (DEMO) renderAuth();
+else initAuth(signedIn).then(a => {
   if (!a) return;
   auth = a;
   a.listen();
