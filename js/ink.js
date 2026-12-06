@@ -31,7 +31,36 @@ let go = () => {};
 let afterMark = () => {}; // 읽기 화면 형광펜을 바꿨을 때 (app.js 가 다시 칠함)
 
 export const inkOn = () => I.on;
-export const setInkRemote = api => { remote = api; };
+export const setInkRemote = api => { remote = api; if (api) pushPending(); };
+
+// 인터넷이 없을 때 쓴 필기: 장 목록을 기기에 적어 두었다가, 연결되면(또는 다음 로그인 때) 계정에 올립니다
+const PENDING = 'dailybible.inkPending';
+const pending = () => { try { return JSON.parse(ls(PENDING)) || {}; } catch { return {}; } };
+function markPending(ctx, on) {
+  const p = pending();
+  if (on) p[ctx.key] = { nb: ctx.nb, book: ctx.book, chapter: ctx.chapter }; else delete p[ctx.key];
+  ls(PENDING, JSON.stringify(p));
+}
+let pushing = false;
+export async function pushPending() {
+  if (!remote || pushing || !navigator.onLine) return;
+  pushing = true;
+  const api = remote;
+  try {
+    for (const [key, meta] of Object.entries(pending())) {
+      if (I.ctx?.key === key && (I.dirty || I.saving)) continue; // 펴 둔 장은 flush 가 올립니다
+      let local; try { local = JSON.parse(ls('dailybible.ink.' + key)); } catch {}
+      if (!local?.j) { markPending({ key }, false); continue; }
+      const r = await api.get(key).catch(() => undefined);
+      if (r === undefined) break; // 아직 연결 안 됨
+      if (!r || local.u > r.u) {
+        const { counts, dates } = summarize(JSON.parse(local.j).items || []);
+        await api.put(key, { ...meta, j: local.j, counts, dates, u: local.u });
+      }
+      markPending({ key }, false);
+    }
+  } catch {} finally { pushing = false; }
+}
 const books = () => state.inkBooks.filter(b => !b.archived).sort((a, b) => a.created - b.created);
 function current() {
   let b = state.inkBooks.find(x => x.id === I.nb && !x.archived);
@@ -435,12 +464,13 @@ export function flush() {
   const { counts, dates } = summarize(I.doc.items);
   state.inkPages[ctx.key] = { counts, dates, u };
   save();
-  if (!remote) { setStatus(t('inkSavedHere')); return; }
+  markPending(ctx, true);
+  if (!remote || !navigator.onLine) { setStatus(t(remote ? 'inkSavedOffline' : 'inkSavedHere')); return; }
   if (I.saving) { I.again = true; return; }
   I.saving = true;
   setStatus(t('inkSaving'));
   remote.put(ctx.key, { nb: ctx.nb, book: ctx.book, chapter: ctx.chapter, j, counts, dates, u })
-    .then(() => { if (I.ctx === ctx) setStatus(t('inkSaved')); }, () => { I.dirty = true; if (I.ctx === ctx) setStatus(t('inkSaveFail'), true); })
+    .then(() => { if (pending()[ctx.key] && JSON.parse(ls('dailybible.ink.' + ctx.key) || '{}').u === u) markPending(ctx, false); if (I.ctx === ctx) setStatus(t('inkSaved')); }, () => { I.dirty = true; if (I.ctx === ctx) setStatus(t('inkSaveFail'), true); })
     .then(() => { I.saving = false; if (I.again) { I.again = false; if (I.dirty) flush(); } });
 }
 addEventListener('pagehide', flush);

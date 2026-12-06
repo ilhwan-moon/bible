@@ -80,6 +80,7 @@ export function initSettings(update) {
       if (!('caches' in self)) throw new Error('no cache');
       for (const v of state.versions) await loadAll(v, (n, all) => { $('offlineStatus').textContent = `${t('saving')} ${VERSIONS[v].short} ${n}/${all}`; });
       navigator.storage?.persist?.();
+      for (const v of state.versions) localStorage.setItem('dailybible.saved.' + v, '1');
       $('offlineStatus').textContent = t('saved');
     } catch { $('offlineStatus').textContent = t('error'); }
     $('offline').disabled = false;

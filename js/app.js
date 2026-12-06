@@ -1,7 +1,7 @@
 import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
-import { EXTERNAL, VERSIONS, loadBook } from './data.js';
+import { EXTERNAL, VERSIONS, loadBook, saveAll } from './data.js';
 import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
 import { initPlanner, openPlanner, renderPlanner, setChurchCounter } from './planner.js';
@@ -23,7 +23,7 @@ import { addFind, clearFinds, recentFinds } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
-import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek } from './ink.js';
+import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
 let auth = null, user = null, request = 0;
 
@@ -408,8 +408,37 @@ async function signedIn(u) {
     if (inkOn()) renderText();
     setChurchCounter(auth.count);
     joinChurch();
-  } catch { renderAuth('syncFail'); }
+  } catch { renderAuth(navigator.onLine ? 'syncFail' : 'offlineWait'); }
 }
+
+// 인터넷이 끊겨도 읽기·기록·필기는 이 기기에서 그대로 됩니다. 다시 연결되면 계정과 맞춥니다.
+function renderOffline() {
+  $('offlineBadge').hidden = navigator.onLine;
+  if (!navigator.onLine && user) renderAuth('offlineWait');
+}
+addEventListener('offline', renderOffline);
+addEventListener('online', () => {
+  renderOffline();
+  if (!user || !auth || DEMO) return;
+  if (!synced) { signedIn(user); return; } // 끊긴 채 앱을 열었으면 처음 로그인처럼 합치기
+  renderAuth();
+  push();
+  syncNotes(user.uid, auth.notesApi(user.uid)).catch(() => {});
+  pushPending();
+  saveBibleForOffline();
+});
+renderOffline();
+
+// 고른 번역 전체를 조용히 받아 둡니다 (한 번역 약 4MB, 한 번만). 데이터 절약 모드면 하지 않습니다.
+async function saveBibleForOffline() {
+  if (DEMO || !navigator.onLine || navigator.connection?.saveData || !('caches' in self)) return;
+  for (const v of state.versions || []) {
+    const k = 'dailybible.saved.' + v;
+    if (localStorage.getItem(k)) continue;
+    try { await saveAll(v); localStorage.setItem(k, '1'); } catch { return; }
+  }
+}
+setTimeout(saveBibleForOffline, 8000);
 
 if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
   $('demoBar').hidden = false;

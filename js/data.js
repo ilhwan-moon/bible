@@ -49,3 +49,20 @@ export async function loadAll(version, onProgress) {
   }));
   return books;
 }
+
+/** 번역 하나 전체를 기기에만 저장합니다(메모리에 올리지 않음). 이미 저장된 권은 건너뜁니다. */
+export async function saveAll(version, onProgress) {
+  const cache = await caches.open(CACHE);
+  let next = 0, done = 0;
+  await Promise.all(Array.from({ length: 3 }, async () => {
+    while (next < 66) {
+      const url = `data/${version}/${++next}.json`;
+      if (!(await cache.match(url))) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        await cache.put(url, res);
+      }
+      onProgress?.(++done, 66);
+    }
+  }));
+}
