@@ -432,3 +432,11 @@ body.selecting .tabbar{display:none}
 .photo-swatches .swatch[aria-pressed=true]{border-color:var(--accent)}
 .swatch.my-photo{display:grid;place-items:center;font-size:1.4rem;background:var(--card);border-style:dashed}
 .swatch.my-photo img{width:100%;height:100%;object-fit:cover}
+
+/* 찾기 칸: 최근 기록 */
+.quick-suggest:has(.hist-sec){display:block;max-height:46vh;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:12px;background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.hist-sec+.hist-sec{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.hist-head{display:flex;justify-content:space-between;align-items:center}
+.hist-head .link{padding:2px 6px;min-height:0}
+.hist-mark{border-left:5px solid var(--hl,var(--line))}
+.hist-snip{color:var(--muted);font-size:.85em;margin-left:6px}

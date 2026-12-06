@@ -17,6 +17,8 @@ import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { parseRef } from './ref.js';
+import { addFind, clearFinds, recentFinds } from './finds.js';
+import { listMarks } from './study.js';
 import { SIZES } from './brand.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote } from './ink.js';
 
@@ -265,23 +267,43 @@ onView(v => { if (v === 'today') renderToday(); if (v === 'read' && !$('text').c
 // 읽기 위 막대: 앞뒤 장, 한 칸 찾기(구절이면 바로 가고 낱말이면 검색), 함께 볼 번역, 글자 크기
 $('prevTop').onclick = () => step(-1);
 $('nextTop').onclick = () => step(1);
+// 찾기 칸을 비운 채 누르면: 최근 찾은 것·최근 칠한 곳·최근 읽은 장
+function quickHistory() {
+  const finds = recentFinds(), marks = listMarks(state.hl).filter(m => m.t).slice(0, 6);
+  const reads = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 6);
+  const sec = (title, items, extra) => items.length ? el('div', { class: 'hist-sec' }, el('div', { class: 'hist-head' }, el('span', { class: 'small' }, title), extra || null), el('div', { class: 'chips' }, items)) : null;
+  const parts = [
+    sec('🕘 ' + t('histFinds'), finds.map(f => el('button', { type: 'button', class: 'chip', onclick: () => f.r ? quickGo(f.r, f.q) : quickWord(f.q) }, (f.r ? '📖 ' : '🔍 ') + f.q)),
+      el('button', { type: 'button', class: 'link small', onclick: () => { clearFinds(); quickSuggest(); } }, t('histClear'))),
+    sec('🖍 ' + t('histMarks'), marks.map(m => el('button', { type: 'button', class: `chip hist-mark${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => quickGo(m) },
+      `${m.i ? m.i + ' ' : ''}${refLabel(m)}`, el('span', { class: 'hist-snip' }, (m.c || !m.p ? m.x || '' : m.p.map(p => p[4]).join(' · ')).slice(0, 18))))),
+    sec('📖 ' + t('histReads'), reads.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r) }, refLabel(r)))),
+  ].filter(Boolean);
+  $('quickSuggest').replaceChildren(...(parts.length ? parts : [el('p', { class: 'small' }, t('histEmpty'))]));
+  $('quickSuggest').hidden = false;
+}
 function quickSuggest() {
   const q = $('quickInput').value.trim();
+  if (!q && document.activeElement === $('quickInput')) { quickHistory(); return; }
   const refs = q ? parseRef(q).slice(0, 6) : [];
   $('quickSuggest').hidden = !q;
-  $('quickSuggest').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r) }, refLabel(r))),
+  $('quickSuggest').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r, true) }, refLabel(r))),
     ...(q ? [el('button', { type: 'button', class: 'chip', onclick: () => quickWord(q) }, '🔍 ' + t('findWord').replace('{q}', q))] : []));
 }
 function quickReset() { $('quickInput').value = ''; $('quickInput').blur(); quickSuggest(); }
-function quickGo(r) { quickReset(); go({ book: r.book, chapter: r.chapter || 1, verse: r.verse || null }); }
+function quickGo(r, typed) { if (typed) addFind({ q: refLabel(r), r }); quickReset(); go({ book: r.book, chapter: r.chapter || 1, verse: r.verse || null }); }
 function quickWord(q) { quickReset(); openSearch(q); }
 $('quickInput').oninput = quickSuggest;
+$('quickInput').onfocus = quickSuggest;
+$('quickInput').onblur = () => setTimeout(() => { if (document.activeElement !== $('quickInput') && !$('quickInput').value.trim()) $('quickSuggest').hidden = true; }, 200);
+$('quickSuggest').onpointerdown = e => { if (e.target.closest('button')) e.preventDefault(); }; // 누르는 동안 칸이 닫히지 않게
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('quickSuggest').hidden) quickReset(); });
 $('quickFind').onsubmit = e => {
   e.preventDefault();
   const q = $('quickInput').value.trim();
   if (!q) return;
   const [r] = parseRef(q);
-  if (r) quickGo(r); else quickWord(q);
+  if (r) quickGo(r, true); else quickWord(q);
 };
 $('quickPar').onchange = e => update({ versions: [state.versions[0], e.target.value].filter(Boolean) }, true);
 $('fontDown').onclick = () => update({ size: Math.max(0, state.size - 1) });

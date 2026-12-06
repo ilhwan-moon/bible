@@ -5,6 +5,7 @@ import { makeEntry, matches, parseQuery, ranges } from './match.js';
 import { parseRef } from './ref.js';
 import { today } from './plans.js';
 import { remember } from './progress.js';
+import { addFind } from './finds.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { notes } from './notes-store.js';
 import { listMarks, listNotes } from './study.js';
@@ -72,7 +73,7 @@ async function run(e) {
   showMine(query);
   const terms = parseQuery(query, VERSIONS[version].lang);
   if (!terms.length) return;
-  if (e) { remember(state, 'terms', query.toLowerCase().slice(0, 40), today()); save(); } // 직접 찾은 것만 (범위·번역 바꿀 때는 빼고)
+  if (e) { remember(state, 'terms', query.toLowerCase().slice(0, 40), today()); save(); addFind({ q: query }); } // 직접 찾은 것만 (범위·번역 바꿀 때는 빼고)
   try {
     const all = await index(version);
     if (mine !== request) return;
