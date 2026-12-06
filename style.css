@@ -191,3 +191,6 @@ button.link{border:0;background:none;min-height:40px;padding:4px 6px}
 #marksPane .swatch{width:44px;margin:0}
 #notesPane .row input{flex:2}
 #marksPane .mark-row{width:100%}
+#text mark{color:inherit;background:color-mix(in srgb,var(--hl) var(--hl-a),transparent);border-radius:3px;padding:0 1px}
+.file-btn{display:flex!important;justify-content:center;align-items:center;min-height:48px;border:1px solid var(--line);border-radius:10px;background:var(--card);cursor:pointer;margin:0 0 6px}
+.file-btn input{position:absolute;width:1px;height:1px;opacity:0}

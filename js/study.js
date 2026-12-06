@@ -1,5 +1,6 @@
 // 형광펜·아이콘·노트의 자료. 화면과 무관한 순수 함수만 둡니다.
-//  state.hl = { '책.장.절': { c: 색, i: 아이콘, x: 본문 앞부분, t: 칠한 때(ms) } }   계정 문서(users/{uid})에 함께 저장
+//  state.hl = { '책.장.절': { c: 색, i: 아이콘, p: [[시작, 끝, 색, 번역, 글자]], x: 본문 앞부분, t: 칠한 때(ms) } }   계정 문서(users/{uid})에 함께 저장
+//             p 는 절 안의 몇 글자만 칠한 것 (그 번역 본문의 글자 위치)
 //  노트     = { id, nb: 노트북, title, body, refs: [{ book, chapter, verse, to }], status, created, updated, deleted }
 //             노트마다 users/{uid}/notes/{id} 문서 하나 (길어질 수 있어 계정 문서와 따로 둡니다)
 import { BOOKS } from './books.js';
@@ -38,11 +39,40 @@ export function setMarks(hl, ref, verses, patch, texts = {}, now = Date.now()) {
   for (const v of verses) {
     const k = vkey(ref.book, ref.chapter, v);
     const m = { ...(hl[k] || {}), ...patch, t: now };
+    if ('c' in patch) delete m.p; // 절 전체 색을 고르거나 지우면 글자 칠한 것은 없앰
     for (const f of ['c', 'i']) if (!m[f]) delete m[f];
-    if (!m.c && !m.i) { delete hl[k]; continue; }
+    if (!m.c && !m.i && !m.p?.length) { delete hl[k]; continue; }
     if (texts[v]) m.x = texts[v].slice(0, 120);
     hl[k] = m;
   }
+}
+
+/** 절 안의 글자 [s, e) 칠하기 (color 가 없으면 그 자리를 지움). 겹치는 칠은 새것으로 바꿉니다 */
+export function setPart(hl, ref, verse, s, e, color, version, text, verseText = '', now = Date.now()) {
+  const k = vkey(ref.book, ref.chapter, verse);
+  const m = { ...(hl[k] || {}), t: now };
+  const parts = (m.p || []).filter(([a, b, , v]) => v !== version || b <= s || a >= e);
+  if (color) parts.push([s, e, color, version, text.slice(0, 120)]);
+  parts.sort((a, b) => a[0] - b[0]);
+  if (parts.length) m.p = parts.slice(-20); else delete m.p;
+  if (!m.c && !m.i && !m.p) { delete hl[k]; return; }
+  if (verseText) m.x = verseText.slice(0, 120);
+  hl[k] = m;
+}
+
+/** 본문을 칠한 조각으로 나눕니다 → [[글자, 색|'']] */
+export function segments(text, parts = [], version) {
+  const mine = parts.filter(p => p[3] === version && p[0] < p[1] && p[1] <= text.length).sort((a, b) => a[0] - b[0]);
+  const out = [];
+  let at = 0;
+  for (const [s, e, c] of mine) {
+    if (s < at) continue;
+    if (s > at) out.push([text.slice(at, s), '']);
+    out.push([text.slice(s, e), c]);
+    at = e;
+  }
+  if (at < text.length) out.push([text.slice(at), '']);
+  return out;
 }
 
 /** 그 장의 표시 { 절: { c, i } } */
@@ -54,7 +84,7 @@ export function marksIn(hl, book, chapter) {
 
 /** 모아보기: 색·아이콘으로 거르고, 최근에 칠한 것부터 */
 export function listMarks(hl, { color = '', icon = '' } = {}) {
-  return Object.entries(hl).filter(([, m]) => (!color || m.c === color) && (!icon || m.i === icon))
+  return Object.entries(hl).filter(([, m]) => (!color || m.c === color || m.p?.some(p => p[2] === color)) && (!icon || m.i === icon))
     .map(([k, m]) => ({ ...parseKey(k), ...m })).sort((a, b) => b.t - a.t);
 }
 
@@ -71,8 +101,10 @@ export function cleanMarks(hl) {
     const { book, chapter, verse } = parseKey(k);
     if (!okVerse(book, chapter, verse) || !m || typeof m !== 'object') continue;
     const c = HL_COLORS.includes(m.c) ? m.c : '', i = ICON_SET.has(m.i) ? m.i : '';
-    if (!c && !i) continue;
-    out[k] = { ...(c ? { c } : {}), ...(i ? { i } : {}), ...(typeof m.x === 'string' && m.x ? { x: m.x.slice(0, 120) } : {}), t: Number.isFinite(m.t) ? m.t : 0 };
+    const p = (Array.isArray(m.p) ? m.p : []).filter(x => Array.isArray(x) && Number.isInteger(x[0]) && Number.isInteger(x[1]) && x[0] >= 0 && x[1] > x[0] && x[1] <= 2000
+      && HL_COLORS.includes(x[2]) && typeof x[3] === 'string').map(x => [x[0], x[1], x[2], x[3].slice(0, 10), String(x[4] || '').slice(0, 120)]).slice(0, 20);
+    if (!c && !i && !p.length) continue;
+    out[k] = { ...(c ? { c } : {}), ...(i ? { i } : {}), ...(p.length ? { p } : {}), ...(typeof m.x === 'string' && m.x ? { x: m.x.slice(0, 120) } : {}), t: Number.isFinite(m.t) ? m.t : 0 };
   }
   const keys = Object.keys(out);
   if (keys.length <= MAX_MARKS) return out;

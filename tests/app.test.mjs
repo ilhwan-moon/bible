@@ -268,3 +268,29 @@ test('노트: 정리, 구절 연결, 목록, 합치기', async () => {
   assert.equal(merged.aaaa1.deleted, true, '다른 기기에서 지운 것');
   assert.equal(listNotes(merged).length, 1);
 });
+
+test('마이홈 기록 옮기기: 글자 위치 맞추기, 노트북, 구절', async () => {
+  const { convertMyHome, locate, toTime } = await import('../js/myhome.js');
+  const { segments } = await import('../js/study.js');
+  assert.deepEqual(locate('태초에 말씀이 계셨으니 이 말씀이', '말씀이', 13), [15, 18]);
+  assert.deepEqual(locate('벨사살왕 삼년에', '벨사살 왕', 0), [0, 4], '띄어쓰기가 달라도');
+  assert.equal(locate('가나다', '라마', 0), null);
+  assert.equal(toTime('12/1/2026 9:00:00'), Date.UTC(2026, 11, 1, 12));
+  const text = { '18.28.1': '여호와여 내가 주께 부르짖으오니 나의 반석이여 내게 귀를 막지 마소서', '42.3.16': '하나님이 세상을 이처럼 사랑하사' };
+  const r = convertMyHome({ app: 'myhome', highlights: [
+    { book: '18', chap: '28', verse: '1', color: 'yellow', text: '반석이여', date: '12/4/2026', start: '21', end: '25' },
+    { book: '42', chap: '3', verse: '16', color: 'pink', text: '하나님이 세상을 이처럼 사랑하사', date: '12/5/2026' },
+    { book: '1', chap: '1', verse: '1', color: 'blue', text: '없음', date: '' },
+  ], notes: [
+    { id: 'bi_1_ab', title: '기도', body: '응답', notebook: '기도제목', passage: '빌2', date: '12/1/2026' },
+    { id: 'bi_2_cd', title: '', body: '', notebook: '' },
+  ] }, (b, c, v) => text[`${b}.${c}.${v}`] || '');
+  assert.deepEqual(r.counts, { whole: 1, parts: 1, notes: 1, skipped: 1 });
+  assert.equal(r.hl['42.3.16'].c, 'pink');
+  const p = r.hl['18.28.1'].p[0];
+  assert.equal(text['18.28.1'].slice(p[0], p[1]), '반석이여');
+  assert.deepEqual(segments(text['18.28.1'], r.hl['18.28.1'].p, 'krv').filter(s => s[1]), [['반석이여', 'yellow']]);
+  assert.equal(r.notes[0].nb, 'prayer');
+  assert.equal(r.notes[0].status, 'praying');
+  assert.deepEqual(r.notes[0].refs, [{ book: 49, chapter: 2, verse: null }]);
+});

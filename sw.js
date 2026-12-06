@@ -2,7 +2,7 @@
 const CACHE = 'dailybible-v9';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
-  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync'].map(n => `js/${n}.js`),
+  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome'].map(n => `js/${n}.js`),
   'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {

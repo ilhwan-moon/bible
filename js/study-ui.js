@@ -1,13 +1,15 @@
 // 절 고르기 막대(형광펜·아이콘·책갈피·복사·공유·말씀 이미지)와 노트 화면
-import { VERSIONS } from './data.js';
+import { VERSIONS, loadBook } from './data.js';
 import { $, el, options } from './dom.js';
+import { convertMyHome, mergeImported } from './myhome.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
-import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, setMarks } from './study.js';
+import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 
 let go = () => {};
 let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }] }
 const sel = new Set();
+let part = null; // 절 안의 몇 글자를 고른 때 { v, s, e, text }
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
 const nbName = nb => (/^(sermon|qt|prayer|family|study)$/.test(nb) ? t('nb_' + nb) : nb);
 
@@ -30,7 +32,14 @@ export function paintStudy() {
   for (const row of $('text').querySelectorAll('.verse')) {
     const v = Number(row.dataset.v), m = marks[v] || {};
     if (m.c) row.dataset.hl = m.c; else delete row.dataset.hl;
-    row.classList.toggle('sel', sel.has(v));
+    row.classList.toggle('sel', sel.has(v) && !part);
+    const span = row.querySelector('p:not(.parallel) .t'), version = passage.shown[0].v;
+    const mine = (m.p || []).filter(x => x[3] === version);
+    const sig = JSON.stringify(mine);
+    if (span && span.dataset.sig !== sig && (mine.length || span.dataset.sig)) {
+      span.replaceChildren(...segments(verseText(v), mine, version).map(([txt, c]) => (c ? el('mark', { class: `hl-${c}` }, txt) : txt)));
+      span.dataset.sig = mine.length ? sig : '';
+    }
     const tags = row.querySelector('.tags');
     const list = noted[v] || [];
     tags.replaceChildren(...[
@@ -45,34 +54,65 @@ export function paintStudy() {
 
 /** 장을 새로 그렸을 때 (app.js) */
 export function setPassage(p) {
-  if (!passage || p.book !== passage.book || p.chapter !== passage.chapter) sel.clear();
+  if (!passage || p.book !== passage.book || p.chapter !== passage.chapter) { sel.clear(); part = null; }
   passage = p;
   paintStudy();
   renderBar();
 }
 
 export function toggleVerse(v) {
+  if (part) { part = null; sel.clear(); }
   if (sel.has(v)) sel.delete(v); else sel.add(v);
   paintStudy();
   renderBar();
 }
-function clearSel() { sel.clear(); paintStudy(); renderBar(); }
+function clearSel() { if (part) getSelection().removeAllRanges(); part = null; sel.clear(); paintStudy(); renderBar(); }
 
 function renderBar() {
   const bar = $('selbar');
   bar.hidden = !sel.size;
   document.body.classList.toggle('selecting', Boolean(sel.size));
   if (!sel.size) return;
-  $('selRef').textContent = selLabel();
+  $('selRef').textContent = part ? `${selLabel()} · “${part.text.length > 24 ? part.text.slice(0, 24) + '…' : part.text}”` : selLabel();
   const marks = marksIn(state.hl, passage.book, passage.chapter);
   const colors = new Set([...sel].map(v => marks[v]?.c || ''));
-  const one = colors.size === 1 ? [...colors][0] : null;
+  const one = part ? null : colors.size === 1 ? [...colors][0] : null;
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-pressed', String(b.dataset.c === one));
   const bookmarked = [...sel].every(v => state.marks.some(m => m.book === passage.book && m.chapter === passage.chapter && m.verse === v));
   $('selBookmark').setAttribute('aria-pressed', String(bookmarked));
 }
 
+function paintPart(color) {
+  setPart(state.hl, passage, part.v, part.s, part.e, color, passage.shown[0].v, part.text, verseText(part.v));
+  getSelection().removeAllRanges();
+  part = null;
+  sel.clear();
+  save();
+  paintStudy();
+  renderBar();
+}
+
+// 본문에서 몇 글자를 끌어 고르면 그 글자만 칠할 수 있습니다 (한 절 안에서, 본문 번역만)
+let selTimer = 0;
+function readSelection() {
+  const s = getSelection();
+  const span = n => (n?.nodeType === 1 ? n : n?.parentElement)?.closest('#text .verse p:not(.parallel) .t');
+  const r = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
+  const a = r && span(r.startContainer), b = r && span(r.endContainer);
+  if (!r || !a || a !== b || !passage) { if (part) { part = null; sel.clear(); paintStudy(); renderBar(); } return; }
+  const pre = document.createRange();
+  pre.selectNodeContents(a);
+  pre.setEnd(r.startContainer, r.startOffset);
+  const start = pre.toString().length, text = r.toString();
+  if (!text.trim()) return;
+  part = { v: Number(a.closest('.verse').dataset.v), s: start, e: start + text.length, text };
+  sel.clear(); sel.add(part.v);
+  paintStudy();
+  renderBar();
+}
+
 function mark(patch) {
+  if (part && 'c' in patch) { paintPart(patch.c); return; }
   const texts = Object.fromEntries([...sel].map(v => [v, verseText(v)]));
   setMarks(state.hl, passage, sel, patch, texts);
   save();
@@ -210,8 +250,8 @@ function renderMarks() {
     ...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'aria-label': t('color_' + c), 'aria-pressed': String(markFilter.color === c), onclick: () => { markFilter = { color: markFilter.color === c ? '' : c, icon: '' }; renderMarks(); } })),
     ...[...new Set(Object.values(state.hl).map(m => m.i).filter(Boolean))].map(i => chip(i, markFilter.icon === i, () => { markFilter = { color: '', icon: markFilter.icon === i ? '' : i }; renderMarks(); })));
   const list = listMarks(state.hl, markFilter);
-  $('markList').replaceChildren(...(list.length ? list.slice(0, 300).map(m => el('button', { type: 'button', class: `mark-row${m.c ? ' hl-' + m.c : ''}`, onclick: openRef(m) },
-    el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), m.x ? el('span', { class: 'mark-text' }, m.x) : null)) : [el('p', { class: 'small' }, t('marksEmpty'))]));
+  $('markList').replaceChildren(...(list.length ? list.slice(0, 300).map(m => el('button', { type: 'button', class: `mark-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: openRef(m) },
+    el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(x => `“${x[4]}”`).join(' · ')))) : [el('p', { class: 'small' }, t('marksEmpty'))]));
 }
 
 // ── 노트 쓰기
@@ -238,7 +278,26 @@ function renderEditor() {
 }
 function newNote(refs = []) { editNote({ nb: filter.nb || 'qt', title: '', body: '', refs, status: '' }); }
 
+// ── 마이홈 기록 가져오기 (마이홈 '성경 기록 내보내기' 파일)
+async function importFile(file) {
+  const status = $('importStatus');
+  try {
+    const data = JSON.parse(await file.text());
+    if (data?.app !== 'myhome') throw new Error('format');
+    status.textContent = t('importing');
+    const books = [...new Set((data.highlights || []).map(r => Number(r.book)).filter(b => b >= 0 && b < 66))];
+    const texts = Object.fromEntries(await Promise.all(books.map(async b => [b, await loadBook('krv', b).catch(() => [])])));
+    const { hl, notes: list, counts } = convertMyHome(data, (b, c, v) => texts[b]?.[c - 1]?.[v - 1] || '');
+    state.hl = mergeImported(state.hl, hl);
+    save();
+    for (const n of list) putNote(n);
+    paintStudy();
+    status.textContent = fill(t('imported'), { h: counts.whole + counts.parts, n: counts.notes }) + (counts.skipped ? ' ' + fill(t('importSkipped'), { n: counts.skipped }) : '');
+  } catch { status.textContent = t('importFail'); }
+}
+
 export function initStudy(goTo) {
+  $('importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   go = goTo;
   $('selColors').replaceChildren(...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'data-c': c, 'aria-label': t('color_' + c), onclick: e => mark({ c: e.currentTarget.getAttribute('aria-pressed') === 'true' ? null : c }) })),
     el('button', { type: 'button', class: 'swatch clear', 'aria-label': t('hlClear'), onclick: () => mark({ c: null }) }, '✕'));
@@ -278,6 +337,7 @@ export function initStudy(goTo) {
     if ($('notesDlg').open) renderNotes();
   };
   onNotes(() => { paintStudy(); if ($('notesDlg').open && !$('noteDlg').open) renderNotes(); });
+  document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(readSelection, 300); });
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && !document.querySelector('dialog[open]')) clearSel(); });
 }
 
