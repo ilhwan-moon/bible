@@ -32,7 +32,8 @@ function items(html, kind) {
     const meta = [...box.matchAll(/<h7[^>]*text-black-50[^>]*>([\s\S]*?)<\/h7>/g)].map(m => strip(m[1])).filter(x => x && x !== '•');
     const by = meta.find(x => /(목사|전도사|선교사|장로|교수|형제|자매)$/.test(x)) || '';
     const ref = meta.find(x => x !== by) || '';
-    out.push({ id: Number(ps[1]), cat: Number(ps[2]), yt, title, date: fixDate(date), ref, by, kind });
+    const tags = [...box.matchAll(/class='mr-5 tag[^']*'>#([^<]+)</g)].map(m => m[1].trim());
+    out.push({ id: Number(ps[1]), cat: Number(ps[2]), yt, title, date: fixDate(date), ref, by, kind, tags });
   }
   return out;
 }
@@ -65,15 +66,23 @@ async function series(cId, kind) {
 const known = new Map();
 if (existsSync(ROOT)) for (const f of readdirSync(ROOT)) if (/^b\d+\.json$/.test(f)) for (const s of JSON.parse(readFileSync(new URL(f, ROOT))).s) known.set(s.id, s);
 const year = new Date().getFullYear();
-const fresh = recent
+// 조각 말씀(짧은 영상, cId=528): 전체가 한 번에 옵니다
+async function pieces() {
+  const got = items(await post({ mode: 'loadSermon', cId: 528, sId: '', sw_all: '', keyword: '', nation_code: '', start: 0, length: 3000, selYear: '', eyear: '', order_column: 'opened', order_dir: 'desc', op_ordertag: 1 }), 'piece');
+  console.log('piece', got.length);
+  return got;
+}
+const fresh = (await pieces()).concat(recent
   ? [...await byYear(3, 'sun', year - 1, year), ...await byYear(4, 'wed', year - 1, year)]
-  : process.argv.includes('--series') ? [...await series(216, 'book'), ...await series(224, 'topic'), ...await series(240, 'person')] : [...await byYear(3, 'sun', 2001, year), ...await byYear(4, 'wed', 2001, year), ...await series(216, 'book'), ...await series(224, 'topic'), ...await series(240, 'person')];
+  : process.argv.includes('--series') ? [...await series(216, 'book'), ...await series(224, 'topic'), ...await series(240, 'person')] : [...await byYear(3, 'sun', 2001, year), ...await byYear(4, 'wed', 2001, year), ...await series(216, 'book'), ...await series(224, 'topic'), ...await series(240, 'person')]);
 
+// 조각 말씀은 본문이 없는 것이 많아, 주제(#태그)와 함께 따로 모두 남깁니다 (주제별 말씀에 씀)
+const allPieces = fresh.filter(it => it.kind === 'piece' && it.yt).map(it => ({ id: it.id, yt: it.yt, t: it.title, d: it.date, r: it.ref, by: it.by, tg: it.tags }));
 let skipped = 0;
 for (const it of fresh) {
   const refs = parseSermonRef(it.ref) .concat(it.kind === 'book' && !it.ref ? parseSermonRef(it.title) : []);
   if (!refs.length) { skipped++; continue; }
-  known.set(it.id, { id: it.id, cat: it.cat, yt: it.yt, t: it.title, d: it.date, r: it.ref || it.title, by: it.by, k: it.kind, refs });
+  known.set(it.id, { id: it.id, cat: it.cat, yt: it.yt, t: it.title, d: it.date, r: it.ref || it.title, by: it.by, k: it.kind, refs, ...(it.tags.length ? { tg: it.tags } : {}) });
 }
 
 // 권별 파일로 나누기: 각 설교는 걸친 모든 권에 들어갑니다
@@ -86,5 +95,6 @@ books.forEach((list, b) => {
   counts[b] = list.length;
   writeFileSync(new URL(`b${b}.json`, ROOT), JSON.stringify({ b, s: list }));
 });
+writeFileSync(new URL('pieces.json', ROOT), JSON.stringify({ s: allPieces }));
 writeFileSync(new URL('index.json', ROOT), JSON.stringify({ updated: new Date().toISOString().slice(0, 10), total: known.size, counts }));
 console.log('total', known.size, 'new/updated', fresh.length - skipped, 'no ref', skipped);
