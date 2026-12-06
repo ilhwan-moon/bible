@@ -1,0 +1,32 @@
+name: 설교 목록 모으기
+on:
+  schedule:
+    - cron: '30 7 * * *'   # 매일 한국 시간 오후 4시 30분 (미국 서부 새벽)
+  workflow_dispatch:
+    inputs:
+      full:
+        description: '전체 다시 모으기 (2001년부터, 약 5분)'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+concurrency: sermons
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: 모으기
+        run: node scripts/sermons/collect.mjs ${{ inputs.full && '' || '--recent' }}
+      - name: 바뀐 것이 있으면 올리기
+        run: |
+          git add data/sermons
+          if git diff --cached --quiet -- data/sermons ':!data/sermons/index.json'; then echo "새 설교 없음"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "설교 목록 갱신"
+          git push
