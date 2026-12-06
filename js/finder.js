@@ -5,7 +5,8 @@ import { loadBook } from './data.js';
 import { $, el } from './dom.js';
 import { parsePlanEntry, parseRef } from './ref.js';
 import { todayItems } from './planner.js';
-import { bookName, refLabel, state, t } from './store.js';
+import { histHidden, toggleHist } from './finds.js';
+import { bookName, refLabel, save, state, t } from './store.js';
 
 let go = () => {};
 let pick = { book: 0, chapter: null, testament: 0, step: 'book' };
@@ -15,14 +16,23 @@ const choose = ref => { $('finder').close(); go(ref); };
 const chip = ref => el('button', { type: 'button', class: 'chip', onclick: () => choose(ref) }, refLabel(ref));
 const group = (title, items, cls = '') => items.length ? el('div', { class: `quick-row ${cls}` }, el('span', { class: 'small' }, title), el('div', { class: 'chips' }, items)) : null;
 
+// 최근 본 곳: 감추기·지우기
+function recentRow(list) {
+  if (!list.length) return null;
+  const hide = histHidden('reads');
+  const acts = el('span', { class: 'quick-acts' },
+    el('button', { type: 'button', class: 'link small', onclick: () => { toggleHist('reads'); quick(); } }, t(hide ? 'histShow' : 'histHide')),
+    hide ? null : el('button', { type: 'button', class: 'link small', onclick: () => { state.recent = state.recent.filter(same); save(); quick(); } }, t('histClear')));
+  return el('div', { class: 'quick-row scroll' }, el('span', { class: 'small' }, t('recent')), hide ? acts : el('div', { class: 'chips' }, ...list.map(chip), acts));
+}
+const same = r => r.book === state.book && r.chapter === state.chapter;
 function quick() {
   const here = { book: state.book, chapter: state.chapter, verse: state.verse > 1 ? state.verse : null };
-  const same = r => r.book === state.book && r.chapter === state.chapter;
   const today = el('div', {});
   $('quick').replaceChildren(...[
     group(t('resume'), [chip(here)]),
     today,
-    group(t('recent'), state.recent.filter(r => !same(r)).slice(0, 10).map(chip), 'scroll'),
+    recentRow(state.recent.filter(r => !same(r)).slice(0, 10)),
     group(t('bookmark'), state.marks.slice(0, 30).map(chip)),
   ].filter(Boolean));
   todayReading().then(refs => { const g = group(t('today'), refs.map(chip)); if (g) today.replaceChildren(g); });

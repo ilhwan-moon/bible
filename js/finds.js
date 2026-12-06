@@ -12,3 +12,12 @@ export function addFind(f) {
   localStorage.setItem(KEY, JSON.stringify(list));
 }
 export const clearFinds = () => localStorage.removeItem(KEY);
+
+// 최근 기록 칸 감추기 (찾기 칸·성경 찾기 창 공통, 이 기기에 기억)
+const HIDE = 'dailybible.histHide';
+const hidden = () => { try { return JSON.parse(localStorage.getItem(HIDE)) || []; } catch { return []; } };
+export const histHidden = key => hidden().includes(key);
+export function toggleHist(key) {
+  const h = hidden(), on = h.includes(key);
+  try { localStorage.setItem(HIDE, JSON.stringify(on ? h.filter(k => k !== key) : [...h, key])); } catch {}
+}

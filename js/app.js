@@ -19,7 +19,7 @@ import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { parseRef } from './ref.js';
-import { addFind, clearFinds, recentFinds } from './finds.js';
+import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
@@ -305,13 +305,20 @@ $('nextTop').onclick = () => step(1);
 function quickHistory() {
   const finds = recentFinds(), marks = listMarks(state.hl).filter(m => m.t).slice(0, 6);
   const reads = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 10);
-  const sec = (title, items, extra) => items.length ? el('div', { class: 'hist-sec' }, el('div', { class: 'hist-head' }, el('span', { class: 'small' }, title), extra || null), el('div', { class: 'chips' }, items)) : null;
+  // 칸마다 감추기(이 기기에 기억)·지우기
+  const stay = e => e.preventDefault(); // 찾기 칸에서 포커스가 빠지지 않게
+  const keep = fn => () => { fn(); $('quickInput').focus(); quickHistory(); };
+  const sec = (key, title, items, clear) => items.length ? el('div', { class: `hist-sec${histHidden(key) ? ' folded' : ''}` },
+    el('div', { class: 'hist-head' }, el('span', { class: 'small' }, title),
+      el('span', { class: 'hist-acts' },
+        el('button', { type: 'button', class: 'link small', onpointerdown: stay, onmousedown: stay, onclick: keep(() => toggleHist(key)) }, t(histHidden(key) ? 'histShow' : 'histHide')),
+        clear ? el('button', { type: 'button', class: 'link small', onpointerdown: stay, onmousedown: stay, onclick: keep(clear) }, t('histClear')) : null)),
+    histHidden(key) ? null : el('div', { class: 'chips' }, items)) : null;
   const parts = [
-    sec('🕘 ' + t('histFinds'), finds.map(f => el('button', { type: 'button', class: 'chip', onclick: () => f.r ? quickGo(f.r, f.q) : quickWord(f.q) }, (f.r ? '📖 ' : '🔍 ') + f.q)),
-      el('button', { type: 'button', class: 'link small', onclick: () => { clearFinds(); quickSuggest(); } }, t('histClear'))),
-    sec('🖍 ' + t('histMarks'), marks.map(m => el('button', { type: 'button', class: `chip hist-mark${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => quickGo(m) },
+    sec('finds', '🕘 ' + t('histFinds'), finds.map(f => el('button', { type: 'button', class: 'chip', onclick: () => f.r ? quickGo(f.r, f.q) : quickWord(f.q) }, (f.r ? '📖 ' : '🔍 ') + f.q)), clearFinds),
+    sec('marks', '🖍 ' + t('histMarks'), marks.map(m => el('button', { type: 'button', class: `chip hist-mark${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: () => quickGo(m) },
       `${m.i ? m.i + ' ' : ''}${refLabel(m)}`, el('span', { class: 'hist-snip' }, (m.c || !m.p ? m.x || '' : m.p.map(p => p[4]).join(' · ')).slice(0, 18))))),
-    sec('📖 ' + t('histReads'), reads.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r) }, refLabel(r)))),
+    sec('reads', '📖 ' + t('histReads'), reads.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r) }, refLabel(r))), () => { state.recent = state.recent.filter(r => r.book === state.book && r.chapter === state.chapter); save(); }),
   ].filter(Boolean);
   $('quickSuggest').replaceChildren(...(parts.length ? parts : [el('p', { class: 'small' }, t('histEmpty'))]));
   $('quickSuggest').hidden = false;

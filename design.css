@@ -459,3 +459,7 @@ body{overflow-x:clip;overscroll-behavior-x:none;touch-action:manipulation}
 @media (pointer:coarse){input,select,textarea{font-size:max(16px,1em)}.sel-chip select{font-size:16px}}
 /* 가로로 놓은 아이폰: 노치 쪽 안전 여백 */
 @media (orientation:landscape) and (max-height:500px){header,main,.page,#viewToday{padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}}
+/* 최근 기록 감추기·지우기 */
+.hist-acts,.quick-acts{display:inline-flex;gap:2px;flex:none}
+.hist-sec.folded .hist-head{opacity:.75}
+#quick .quick-acts .link{min-height:0;padding:2px 6px}
