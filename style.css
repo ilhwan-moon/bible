@@ -425,3 +425,10 @@ body.selecting .tabbar{display:none}
 .guide-chip.done { opacity: .6; }
 .guide-chip.here { border-color: var(--accent); font-weight: 700; }
 .guide-end .primary { width: 100%; }
+
+/* 말씀 이미지: 사진 배경 */
+.img-pick-head{margin:10px 0 0}
+.photo-swatches .swatch{width:56px;height:56px;border-radius:12px;background-size:cover;background-position:center;overflow:hidden}
+.photo-swatches .swatch[aria-pressed=true]{border-color:var(--accent)}
+.swatch.my-photo{display:grid;place-items:center;font-size:1.4rem;background:var(--card);border-style:dashed}
+.swatch.my-photo img{width:100%;height:100%;object-fit:cover}

@@ -261,7 +261,18 @@ function openIcons() {
 
 // ── 말씀 이미지
 const BACKS = [['#1F3A5F', '#3B6EA5', '#fff'], ['#2F5D50', '#6AA38F', '#fff'], ['#5B3A29', '#B0835A', '#fff'], ['#4B2E83', '#8B6BC2', '#fff'], ['#F3EAD7', '#E6D3A8', '#33291a'], ['#111827', '#374151', '#fff']];
-let back = 0, imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' };
+// 사진 배경: img/bg 에 앱이 직접 그린 자연 풍경 (저작권 걱정 없음) + 내 사진
+const PHOTOS = ['forest', 'sky', 'sea', 'mountains', 'space', 'meadow', 'dawn', 'lake', 'aurora', 'wheat', 'moon', 'waterfall'];
+const BACK_KEY = 'dailybible.imgBack';
+let back = localStorage.getItem(BACK_KEY) || 'p:sea', imageLang = 'ko', img = { text: '', label: '', name: 'verse.png' }, myPhoto = null;
+const pics = {};
+function picture(src) {
+  return pics[src] ||= new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+}
+function cover(ctx, im, S) {
+  const k = Math.max(S / im.naturalWidth, S / im.naturalHeight), w = im.naturalWidth * k, h = im.naturalHeight * k;
+  ctx.drawImage(im, (S - w) / 2, (S - h) / 2, w, h);
+}
 function wrap(ctx, text, width) {
   const lines = [];
   for (const para of text.split('\n')) {
@@ -276,10 +287,26 @@ function wrap(ctx, text, width) {
   }
   return lines;
 }
-function drawImage() {
-  const c = $('imageCanvas'), ctx = c.getContext('2d'), S = 1080, [a, b, fg] = BACKS[back];
-  const g = ctx.createLinearGradient(0, 0, S, S); g.addColorStop(0, a); g.addColorStop(1, b);
-  ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+let drawing = 0;
+async function drawImage() {
+  const mine = ++drawing, c = $('imageCanvas'), ctx = c.getContext('2d'), S = 1080;
+  let fg = '#fff', photo = null;
+  if (back === 'mine' && myPhoto) photo = myPhoto;
+  else if (back.startsWith('p:')) photo = await picture(`img/bg/${back.slice(2)}.jpg`).catch(() => null);
+  if (mine !== drawing) return;
+  ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+  if (photo) {
+    cover(ctx, photo, S);
+    // 글씨가 잘 보이도록 가운데를 살짝 어둡게
+    ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.fillRect(0, 0, S, S);
+    const v = ctx.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S * 0.6); v.addColorStop(0, 'rgba(0,0,0,0.25)'); v.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, S, S);
+    ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 2;
+  } else {
+    const [a, b, f] = BACKS[Number(back.slice(1))] || BACKS[0]; fg = f;
+    const g = ctx.createLinearGradient(0, 0, S, S); g.addColorStop(0, a); g.addColorStop(1, b);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
+  }
   const css = getComputedStyle(document.documentElement);
   const family = (imageLang === 'ko' ? css.getPropertyValue('--font-ko') : css.getPropertyValue('--font-latin')) || 'serif';
   const text = img.text;
@@ -292,7 +319,7 @@ function drawImage() {
   ctx.fillText(img.label, S / 2, top + h + 80);
   ctx.globalAlpha = 0.7; ctx.font = '28px system-ui, sans-serif';
   ctx.fillText($('appName').textContent, S / 2, S - 70);
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = 1; ctx.shadowColor = 'transparent';
 }
 function openImage() {
   openImageFor([...sel].sort((x, y) => x - y).map(verseText).join(' '), `${selLabel()} · ${versionShort()}`, VERSIONS[passage.shown[0].v].lang.slice(0, 2),
@@ -302,9 +329,22 @@ function openImage() {
 export function openImageFor(text, label, lang, name = 'verse.png') {
   img = { text, label, name };
   imageLang = lang;
-  $('imageBacks').replaceChildren(...BACKS.map(([a, b], i) => el('button', { type: 'button', class: 'swatch', style: `background:linear-gradient(135deg,${a},${b})`, 'aria-label': `${t('background')} ${i + 1}`, 'aria-pressed': String(i === back), onclick: e => { back = i; for (const x of $('imageBacks').children) x.setAttribute('aria-pressed', String(x === e.currentTarget)); drawImage(); } })));
+  renderBacks();
   drawImage();
   if (!$('imageDlg').open) $('imageDlg').showModal();
+}
+function pickBack(key) {
+  back = key;
+  if (key !== 'mine') localStorage.setItem(BACK_KEY, key);
+  renderBacks(); drawImage();
+}
+function renderBacks() {
+  const btn = (key, style, label, extra = {}) => el('button', { type: 'button', class: 'swatch', style, 'aria-label': label, title: label, 'aria-pressed': String(back === key), onclick: () => pickBack(key), ...extra });
+  $('imagePhotos').replaceChildren(
+    el('button', { type: 'button', class: 'swatch my-photo', 'aria-label': t('bgMine'), title: t('bgMine'), 'aria-pressed': String(back === 'mine'), onclick: () => $('imageFile').click() },
+      myPhoto ? el('img', { src: myPhoto.src, alt: '' }) : '📷'),
+    ...PHOTOS.map(n => btn('p:' + n, `background-image:url(img/bg/thumb/${n}.jpg)`, t('bg_' + n))));
+  $('imageBacks').replaceChildren(...BACKS.map(([a, b], i) => btn('c' + i, `background:linear-gradient(135deg,${a},${b})`, `${t('background')} ${i + 1}`)));
 }
 const imageName = () => img.name;
 const imageBlob = () => new Promise(r => $('imageCanvas').toBlob(r, 'image/png'));
@@ -424,6 +464,13 @@ export function initStudy(goTo) {
   $('selCopy').onclick = copy;
   $('selShare').onclick = share;
   $('selImage').onclick = openImage;
+  $('imageFile').onchange = e => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    const im = new Image();
+    im.onload = () => { if (myPhoto) URL.revokeObjectURL(myPhoto.src); myPhoto = im; pickBack('mine'); };
+    im.src = URL.createObjectURL(file);
+  };
   $('selToday').onclick = () => {
     const [r] = rangesOf(passage, sel);
     state.myVerses = setMyVerse(state.myVerses, today(), r);

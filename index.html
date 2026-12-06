@@ -133,7 +133,11 @@
     <form method="dialog"><button data-t="close">닫기</button></form>
   </div>
   <canvas id="imageCanvas" width="1080" height="1080"></canvas>
+  <p class="small img-pick-head" data-t="bgPhotos">사진 배경</p>
+  <div id="imagePhotos" class="swatches photo-swatches"></div>
+  <p class="small img-pick-head" data-t="bgColors">색 배경</p>
   <div id="imageBacks" class="swatches" data-label="background"></div>
+  <input id="imageFile" type="file" accept="image/*" hidden>
   <div class="row"><button id="imageSave" type="button" data-t="imageSave">저장</button><button id="imageShare" type="button" class="primary" data-t="share">공유</button></div>
 </dialog>
 
