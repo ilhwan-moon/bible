@@ -170,9 +170,8 @@ async function renderText(target) {
   if (inkOn()) { ++peekShown; $('inkPeek').hidden = true; }
   if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
     $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
-    renderInk(book, chapter);
+    renderInk(book, chapter, target);
     paintMarks();
-    reveal(target);
     shownAt = Date.now(); clearTimeout(endTimer); setTimeout(checkEnd, 1500);
     return;
   }

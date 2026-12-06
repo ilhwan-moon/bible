@@ -79,7 +79,7 @@ export function setInk(on) {
   document.dispatchEvent(new Event('inkmode'));
 }
 
-export function renderInk(book, chapter) {
+export function renderInk(book, chapter, target) {
   const area = $('inkArea');
   document.documentElement.style.setProperty('--head-h', document.querySelector('header').offsetHeight + 'px');
   const b = current();
@@ -93,7 +93,7 @@ export function renderInk(book, chapter) {
     I.onlyDate ? el('p', { class: 'ink-note' }, el('span', {}, icon('cal', 16), ' ' + fill(t('inkOnlyDate'), { d: I.onlyDate })), el('button', { type: 'button', onclick: () => { I.onlyDate = ''; renderInk(book, chapter); } }, t('showAll'))) : null,
     el('div', { class: 'ink-wrap', id: 'inkWrap' }, el('div', { class: 'ink-page', id: 'inkPage' }, el('div', { class: 'ink-text' }, el('p', { class: 'small' }, t('loading')))))].filter(Boolean));
   renderBar();
-  mount(b, book, chapter);
+  mount(b, book, chapter, target);
 }
 
 function renderBar() {
@@ -162,9 +162,18 @@ function pageHtml(c, b) {
       ${main.map((_, i) => `<p class="iv" data-v="${i + 1}"><sup>${i + 1}</sup><span class="ivk">${verseHtml(i + 1, c)}</span>${second ? `<span class="en" lang="${lang2}">${esc(second[i] || '')}</span>` : ''}</p>`).join('')}
     </div><div class="ink-margin"></div>`;
 }
+// 장·절을 골라 들어왔을 때 그 절로 (종이가 확대·축소돼 있어도 화면 위치로 계산)
+function goVerse(v) {
+  const row = v > 1 && document.querySelector(`#inkPage .iv[data-v="${v}"]`);
+  if (!row) { scrollTo(0, 0); return; }
+  const r = row.getBoundingClientRect();
+  scrollTo(0, Math.max(0, scrollY + r.top - (innerHeight - r.height) / 2));
+  row.classList.add('flash');
+  setTimeout(() => row.classList.remove('flash'), 2200);
+}
 function paintVerse(v) { const n = document.querySelector(`#inkPage .iv[data-v="${v}"] .ivk`); if (n) n.innerHTML = verseHtml(v); }
 
-async function mount(b, book, chapter) {
+async function mount(b, book, chapter, target) {
   const key = pageKey(b.id, book, chapter);
   if (I.ctx && I.ctx.key !== key) flush();
   const same = I.ctx?.key === key && I.doc;
@@ -180,6 +189,7 @@ async function mount(b, book, chapter) {
   try { await document.fonts?.ready; } catch {}
   if (I.ctx?.key !== key) return;
   measure(); fit(); bind();
+  if (target || !same) goVerse(target);
   if (same) { render(); return; }
   await load(key);
 }

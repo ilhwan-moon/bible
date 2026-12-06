@@ -373,3 +373,7 @@ label.inline span{color:var(--fg);font-size:14px}
   #todayBox>[hidden]{display:none}
   .selbar{max-width:900px}
 }
+
+/* 필기 화면에서 고른 절 잠깐 표시 */
+#inkPage .iv{transition:background .6s}
+#inkPage .iv.flash{background:color-mix(in srgb,var(--accent,#2b6cb0) 18%,transparent);border-radius:6px}
