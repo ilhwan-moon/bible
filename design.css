@@ -377,3 +377,30 @@ label.inline span{color:var(--fg);font-size:14px}
 /* 필기 화면에서 고른 절 잠깐 표시 */
 #inkPage .iv{transition:background .6s}
 #inkPage .iv.flash{background:color-mix(in srgb,var(--accent,#2b6cb0) 18%,transparent);border-radius:6px}
+
+/* 필기 화면: 위쪽을 한 줄로 줄이기 — 찾기·보기 도구는 숨기고(장 이동은 남김), 필기 도구는 아이콘만 한 줄, 색·크기는 눌러서 펼침 */
+body:has(#inkArea:not([hidden])) .read-tools{display:none}
+body:has(#inkArea:not([hidden])) header{padding-bottom:4px}
+.ink-bar{flex-wrap:wrap;align-items:center;gap:2px;padding:6px 8px;border-radius:16px;margin-bottom:8px;position:sticky}
+.ink-bar .sep{display:block;width:1px;height:26px;background:var(--line);margin:0 4px;flex:none}
+.ink-bar .ink-tool{min-width:44px;min-height:44px;padding:0;border-radius:12px;flex:none}
+.ink-bar .ink-tool small{display:none}
+.ink-bar .ink-book{flex-basis:auto;min-height:44px;max-width:170px;padding:0 10px;background:var(--surface-2);flex:none}
+.ink-bar .ink-book span{font-size:13px}
+.ink-cur{display:inline-flex;align-items:center;gap:3px;min-height:44px;padding:0 8px;border:0;border-radius:12px;background:var(--surface-2);color:var(--fg);box-shadow:none;flex:none}
+.ink-cur i{width:22px;height:22px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
+.ink-cur b{font-size:20px;line-height:1}
+.ink-cur svg{transition:transform .2s}
+.ink-cur.open svg{transform:rotate(180deg)}
+.ink-bar:not(.opts-open) .ink-opts{display:none}
+.ink-bar .ink-opts{flex-basis:100%;border-top:1px solid var(--line);margin-top:4px;padding-top:6px;min-height:36px}
+.ink-status{flex-basis:auto;margin:0;text-align:left;position:absolute;right:12px;top:calc(100% + 4px);font-size:11.5px;color:var(--muted);background:var(--card);padding:2px 8px;border-radius:8px;box-shadow:0 1px 4px #0001;pointer-events:none;white-space:nowrap}
+.ink-status:empty{display:none}
+@media (max-width:760px){.ink-bar .ink-book span{display:none}}
+/* 넓은 화면: 색·크기도 같은 줄에 늘 보이게 */
+@media (min-width:1000px){
+  .ink-bar:not(.opts-open) .ink-opts,.ink-bar .ink-opts{display:flex;flex-basis:auto;flex:1;border-top:0;border-left:1px solid var(--line);margin:0 0 0 6px;padding:0 0 0 10px}
+  .ink-cur{display:none}
+}
+body:has(#inkArea:not([hidden])) #reader{padding-top:8px}
+body:has(#inkArea:not([hidden])) #status:empty{display:none}

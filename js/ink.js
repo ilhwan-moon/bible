@@ -22,7 +22,7 @@ const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAl
 const I = {
   on: ls('dailybible.inkOn') === '1', nb: ls('dailybible.inkNb') || '', tool: 'pen',
   colorI: { pen: 0, hl: 0, text: 0, ul: 2 }, sizeI: { pen: 1, hl: 1, text: 1, icon: 1, ul: 1 }, icon: '⭐',
-  finger: ls('dailybible.inkFinger') === '1', snap: ls('dailybible.inkSnap') !== '0', onlyDate: '',
+  finger: ls('dailybible.inkFinger') === '1', opts: false, snap: ls('dailybible.inkSnap') !== '0', onlyDate: '',
   ctx: null, doc: null, undo: [], redo: [], dirty: false, saving: false, again: false, timer: 0,
   tops: [], scale: 1, cur: null, erased: null, erasedMarks: null, tbox: null, status: '',
 };
@@ -99,28 +99,35 @@ export function renderInk(book, chapter, target) {
 function renderBar() {
   const bar = $('inkBar'), b = current();
   if (!bar || !b) return;
-  const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); I.tool = k; renderBar(); } }, ico, el('small', {}, label));
+  const tool = (k, ico, label) => el('button', { type: 'button', class: `ink-tool${I.tool === k ? ' on' : ''}`, title: label, onclick: () => { closeTbox(); if (I.tool === k && hasOpts(k)) I.opts = !I.opts; else I.opts = k === 'icon'; I.tool = k; renderBar(); } }, ico, el('small', {}, label));
   let opts = [];
-  if (I.tool === 'pen' || I.tool === 'text' || I.tool === 'ul') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; renderBar(); } }));
-  else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; renderBar(); } })),
+  if (I.tool === 'pen' || I.tool === 'text' || I.tool === 'ul') opts = PEN_COLORS.map((c, i) => el('button', { type: 'button', class: `ink-dot${I.colorI[I.tool] === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('inkColor'), onclick: () => { I.colorI[I.tool] = i; I.opts = false; renderBar(); } }));
+  else if (I.tool === 'hl') opts = [...HL_INK.map(([c, name], i) => el('button', { type: 'button', class: `ink-dot${I.colorI.hl === i ? ' on' : ''}`, style: `background:${c}`, 'aria-label': t('color_' + name), onclick: () => { I.colorI.hl = i; I.opts = false; renderBar(); } })),
     el('button', { type: 'button', class: `ink-snap${I.snap ? ' on' : ''}`, title: t('inkSnapHelp'), onclick: () => { I.snap = !I.snap; ls('dailybible.inkSnap', I.snap ? '1' : '0'); renderBar(); } }, icon('sparkle', 15), ` ${t('inkSnap')} ${I.snap ? 'ON' : 'OFF'}`)];
-  else if (I.tool === 'icon') opts = [el('div', { class: 'ink-icons' }, ALL_ICONS.map(e => el('button', { type: 'button', class: I.icon === e ? 'on' : '', title: iconName(e, state.lang), onclick: () => { I.icon = e; renderBar(); } }, e)))];
+  else if (I.tool === 'icon') opts = [el('div', { class: 'ink-icons' }, ALL_ICONS.map(e => el('button', { type: 'button', class: I.icon === e ? 'on' : '', title: iconName(e, state.lang), onclick: () => { I.icon = e; I.opts = false; renderBar(); } }, e)))];
   else if (I.tool === 'erase') opts = [el('span', { class: 'small' }, t('inkEraseHelp'))];
   const sizes = SIZES[sizeKey()] ? [el('span', { class: 'sep' }), ...SIZES[sizeKey()].map((_, i) => { const px = (sizeKey() === 'pen' ? 4 + i * 3 : 6 + i * 4) + 'px';
-    return el('button', { type: 'button', class: `ink-size${I.sizeI[I.tool] === i ? ' on' : ''}`, 'aria-label': `${t('size')} ${i + 1}`, onclick: () => { I.sizeI[I.tool] = i; renderBar(); } }, el('i', { style: `width:${px};height:${px}` })); })] : [];
+    return el('button', { type: 'button', class: `ink-size${I.sizeI[I.tool] === i ? ' on' : ''}`, 'aria-label': `${t('size')} ${i + 1}`, onclick: () => { I.sizeI[I.tool] = i; I.opts = false; renderBar(); } }, el('i', { style: `width:${px};height:${px}` })); })] : [];
   const b0 = current();
-  bar.replaceChildren(
+  // 고른 색·크기 (누르면 색·크기 고르기가 펼쳐집니다. 넓은 화면은 늘 펼쳐 둠)
+  const col = I.tool === 'hl' ? HL_INK[I.colorI.hl]?.[0] : PEN_COLORS[I.colorI[I.tool]];
+  const pick = hasOpts(I.tool) ? el('button', { type: 'button', class: `ink-cur${I.opts ? ' open' : ''}`, title: t('inkColor'), 'aria-expanded': String(I.opts), onclick: () => { I.opts = !I.opts; renderBar(); } },
+    I.tool === 'icon' ? el('b', {}, I.icon) : el('i', { style: `background:${col}` }), icon('down', 14, 2)) : null;
+  bar.classList.toggle('opts-open', I.opts);
+  bar.replaceChildren(...[
     el('button', { type: 'button', class: 'ink-book', title: t('inkShelf'), onclick: openShelf }, el('i', { class: 'cv', style: `background:${b0.color}` }), el('span', {}, b0.name)),
     el('span', { class: 'sep' }),
     tool('pen', icon('pen', 20), t('inkPen')), tool('hl', icon('marker', 20), t('inkHl')), tool('ul', icon('underline', 20), t('inkUl')), tool('text', icon('text', 20), t('inkText')), tool('icon', icon('star', 20), t('icon')), tool('erase', icon('eraser', 20), t('inkErase')),
+    pick,
     el('span', { class: 'sep' }),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkUndo', disabled: !I.undo.length, title: t('inkUndo'), onclick: () => doUndo(I.undo, I.redo) }, icon('undo', 20), el('small', {}, t('inkUndo'))),
     el('button', { type: 'button', class: 'ink-tool', id: 'inkRedo', disabled: !I.redo.length, title: t('inkRedo'), onclick: () => doUndo(I.redo, I.undo) }, icon('redo', 20), el('small', {}, t('inkRedo'))),
     el('button', { type: 'button', class: `ink-tool${I.finger ? ' on' : ''}`, title: t('inkFinger'), onclick: toggleFinger }, icon('hand', 20), el('small', {}, t('inkFingerShort'))),
     el('button', { type: 'button', class: 'ink-tool', title: t('inkToRead'), onclick: () => setInk(false) }, icon('book', 20), el('small', {}, t('inkToRead'))),
     el('span', { class: 'ink-status', id: 'inkStatus' }, I.status),
-    el('div', { class: 'ink-opts' }, opts, sizes));
+    el('div', { class: 'ink-opts' }, opts, sizes)].filter(Boolean));
 }
+function hasOpts(k) { return k === 'pen' || k === 'hl' || k === 'ul' || k === 'text' || k === 'icon'; }
 function refreshButtons() { if ($('inkUndo')) $('inkUndo').disabled = !I.undo.length; if ($('inkRedo')) $('inkRedo').disabled = !I.redo.length; }
 function setStatus(s, err) { I.status = s; const n = $('inkStatus'); if (n) { n.textContent = s; n.classList.toggle('err', Boolean(err)); } }
 function toggleFinger() {
