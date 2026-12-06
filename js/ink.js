@@ -8,7 +8,7 @@ import { loadBook, VERSIONS } from './data.js';
 import { $, el } from './dom.js';
 import { COVERS, HL_INK, INK_LANGS, INK_MAX, INK_W, PEN_COLORS, SIZES, cleanDoc, langOf, pageKey, pagesOf, pathD, segDist, summarize, undoOp } from './ink-model.js';
 import { today } from './plans.js';
-import { ICONS, iconName, newId, segments, setPart, vkey } from './study.js';
+import { ICONS, glossOf, iconName, newId, segments, setPart, vkey } from './study.js';
 import { refLabel, save, state, t } from './store.js';
 
 const SVG = 'http://www.w3.org/2000/svg';
@@ -101,10 +101,28 @@ function toggleFinger() {
 
 // ── 종이 펴기
 function mainText(v) { return I.ctx?.texts[0]?.[v - 1] || ''; }
+// 어려운 낱말 (읽기 화면과 같은 📕 설정). 뜻은 ::before 로 위에 띄워 줄 높이가 그대로라 필기 자리가 밀리지 않습니다
+const glossMode = () => { try { const m = localStorage.getItem('dailybible.glossMode'); return m === 'line' || m === 'off' ? m : 'above'; } catch { return 'above'; } };
+function glossFirst(main) { // 낱말마다 처음 나오는 절
+  const first = new Map();
+  main.forEach((text, i) => { for (const tok of String(text || '').split(/\s+/)) { const [g] = tok ? glossOf(tok) : []; if (g && !first.has(g[1])) first.set(g[1], i + 1); } });
+  return first;
+}
+function glossHtml(text, v, seen) {
+  const mode = I.ctx.ko ? glossMode() : 'off';
+  if (mode === 'off') return esc(text);
+  return text.split(/(\s+)/).map(tok => {
+    const [g] = tok.trim() ? glossOf(tok) : [];
+    if (!g) return esc(tok);
+    const show = mode === 'above' && I.ctx.glossAt?.get(g[1]) === v && !seen.has(g[1]);
+    seen.add(g[1]);
+    return `<span class="hw"${show ? ` data-g="${esc(g[3])}"` : ''} title="${esc(g[2])}">${esc(tok)}</span>`;
+  }).join('');
+}
 function verseHtml(v) {
-  const c = I.ctx, text = mainText(v), m = state.hl[vkey(c.book, c.chapter, v)] || {};
-  if (m.c) return `<span class="hl-${m.c}">${esc(text)}</span>`;
-  return segments(text, m.p || [], c.versions[0]).map(([s, col]) => (col ? `<span class="hl-${col}">${esc(s)}</span>` : esc(s))).join('');
+  const c = I.ctx, text = mainText(v), m = state.hl[vkey(c.book, c.chapter, v)] || {}, seen = new Set();
+  if (m.c) return `<span class="hl-${m.c}">${glossHtml(text, v, seen)}</span>`;
+  return segments(text, m.p || [], c.versions[0]).map(([s, col]) => (col ? `<span class="hl-${col}">${glossHtml(s, v, seen)}</span>` : glossHtml(s, v, seen))).join('');
 }
 function paintVerse(v) { const n = document.querySelector(`#inkPage .iv[data-v="${v}"] .ivk`); if (n) n.innerHTML = verseHtml(v); }
 
@@ -119,6 +137,8 @@ async function mount(b, book, chapter) {
   catch { const pg = $('inkPage'); if (pg) pg.replaceChildren(el('div', { class: 'ink-text' }, el('p', {}, t('error')))); return; }
   if (I.ctx?.key !== key || !$('inkPage')) return;
   const [main, second] = I.ctx.texts;
+  I.ctx.ko = VERSIONS[versions[0]].lang === 'ko';
+  I.ctx.glossAt = I.ctx.ko ? glossFirst(main) : null;
   const lang = VERSIONS[versions[0]].lang, lang2 = versions[1] && VERSIONS[versions[1]].lang;
   $('inkPage').innerHTML = `<div class="ink-text" lang="${lang}">
       <h2 data-v="0">${esc(refLabel({ book, chapter }))}<small>${esc(b.name)} · ${esc(versions.map(v => VERSIONS[v].short).join(' · '))}</small></h2>
@@ -323,7 +343,9 @@ function markText(c) {
 }
 /** 지우개가 칠한 글자 위를 지나가면 그 조각을 지웁니다 */
 function eraseMark(e) {
-  const q = caretAt(e.clientX, e.clientY), sp = q?.n?.parentElement;
+  const q = caretAt(e.clientX, e.clientY);
+  let sp = q?.n?.parentElement;
+  if (sp?.classList.contains('hw')) sp = sp.parentElement;
   if (!sp || !/^hl-/.test(sp.className) || !sp.parentElement?.classList.contains('ivk')) return;
   const box = sp.parentElement, v = +box.parentElement.dataset.v, k = hlKey(v), m = state.hl[k];
   if (!m) return;
@@ -495,6 +517,7 @@ function archiveBook() {
 export const inkLastVerse = () => document.querySelector('#inkPage .iv:last-of-type');
 
 export function initInk(goTo, onMark) {
+  document.addEventListener('gloss', () => { if (I.ctx?.texts?.length) for (const n of document.querySelectorAll('#inkPage .iv[data-v]')) paintVerse(+n.dataset.v); });
   go = goTo; afterMark = onMark;
   $('inkBookForm').onsubmit = saveBook;
   $('inkBookArchive').onclick = archiveBook;

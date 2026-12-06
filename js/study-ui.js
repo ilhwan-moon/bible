@@ -446,7 +446,7 @@ export function initStudy(goTo) {
     selTimer = setTimeout(readSelection, 300);
   });
   $('text').addEventListener('mouseup', e => { if (e.button === 0 && hlAuto()) setTimeout(autoPaint, 0); });
-  $('glossBtn').onclick = () => { lsSet('dailybible.glossMode', GLOSS_MODES[(GLOSS_MODES.indexOf(glossMode()) + 1) % 3]); renderGlossBtn(); paintStudy(); toast('📕 ' + t('glossHelp_' + glossMode())); };
+  $('glossBtn').onclick = () => { lsSet('dailybible.glossMode', GLOSS_MODES[(GLOSS_MODES.indexOf(glossMode()) + 1) % 3]); renderGlossBtn(); paintStudy(); document.dispatchEvent(new Event('gloss')); toast('📕 ' + t('glossHelp_' + glossMode())); };
   // 표시된 낱말을 누르면 그 낱말의 뜻 (절 고르기는 하지 않음)
   $('text').addEventListener('click', e => {
     const w = e.target.closest?.('.hw');

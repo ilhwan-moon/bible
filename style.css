@@ -381,3 +381,5 @@ body.selecting .tabbar{display:none}
   .read-tools button{padding:4px 7px;font-size:14px}
   .seg button{padding:4px 6px}
 }
+.ink-text .hw{text-decoration:underline dotted color-mix(in srgb,var(--accent) 70%,transparent);text-underline-offset:.22em;position:relative}
+.ink-text .hw[data-g]::before{content:attr(data-g);position:absolute;left:0;bottom:calc(100% - .55em);font-size:10px;line-height:1;white-space:nowrap;color:var(--accent);font-family:system-ui,sans-serif;pointer-events:none;opacity:.9}
