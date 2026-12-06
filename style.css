@@ -383,3 +383,14 @@ body.selecting .tabbar{display:none}
 }
 .ink-text .hw{text-decoration:underline dotted color-mix(in srgb,var(--accent) 70%,transparent);text-underline-offset:.22em;position:relative}
 .ink-text .hw[data-g]::before{content:attr(data-g);position:absolute;left:0;bottom:calc(100% - .55em);font-size:10px;line-height:1;white-space:nowrap;color:var(--accent);font-family:system-ui,sans-serif;pointer-events:none;opacity:.9}
+/* 노트: 절에 제목 표시, 눌러 그 자리에서 보기 */
+.tag-note{display:inline-flex;gap:6px;align-items:center;max-width:100%;min-height:34px;padding:3px 10px;font-size:14px;background:color-mix(in srgb,var(--accent) 10%,var(--card));border-color:color-mix(in srgb,var(--accent) 40%,var(--line))}
+.tag-note-title{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:16em}
+.tag-note b{font-size:12px;color:var(--accent)}
+.verse.noted .num{box-shadow:inset 3px 0 color-mix(in srgb,var(--accent) 45%,transparent)}
+.peek{width:min(94vw,560px);max-height:80dvh}
+.peek-note{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:0 0 10px}
+.peek-note h3{margin:4px 0;font-size:17px}
+.peek-body{white-space:pre-wrap;line-height:1.7;margin:8px 0;font-family:var(--font-ko);overflow-wrap:anywhere}
+.peek-note .row button{min-height:40px}
+@media (max-width:560px){.peek{width:100%;max-width:100%;margin:auto 0 0;border-radius:18px 18px 0 0}}

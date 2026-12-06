@@ -51,15 +51,39 @@ export function paintStudy() {
       span.dataset.sig = sig;
     }
     const tags = row.querySelector('.tags');
+    // 노트는 연결한 구절의 첫 절에 제목과 함께 (여러 절 노트는 그 범위 절에 옅은 줄)
     const list = noted[v] || [];
+    const starts = list.filter(n => n.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && r.verse === v));
+    row.classList.toggle('noted', list.length > 0);
     tags.replaceChildren(...[
       m.i ? el('span', { class: 'tag-icon', title: iconName(m.i, state.lang) }, m.i) : null,
-      list.length ? el('button', { type: 'button', class: 'tag-note', title: fill(t('fewerNotes'), { n: list.length }), onclick: e => { e.stopPropagation(); openNotes({ ref: { book: passage.book, chapter: passage.chapter, verse: v } }); } }, `📝${list.length > 1 ? ' ' + list.length : ''}`) : null].filter(Boolean));
+      starts.length ? el('button', { type: 'button', class: 'tag-note', title: fill(t('fewerNotes'), { n: starts.length }), onclick: e => { e.stopPropagation(); peekNotes(starts, { book: passage.book, chapter: passage.chapter, verse: v }); } },
+        el('span', {}, '📝'), el('span', { class: 'tag-note-title' }, starts[0].title || starts[0].body.slice(0, 30) || t('noteUntitled')), starts.length > 1 ? el('b', {}, `+${starts.length - 1}`) : null) : null].filter(Boolean));
     tags.hidden = !tags.childElementCount;
   }
   const chapterNotes = noted[0] || [];
   $('chapterNotes').hidden = !chapterNotes.length;
   $('chapterNotes').textContent = `📝 ${fill(t('notesFor'), { ref: refLabel(passage) })} · ${chapterNotes.length}`;
+}
+
+/** 노트 보기: 지금 읽는 화면 위에 띄워 보고 닫습니다 (내 기록으로 넘어가지 않음) */
+let peekRef = null;
+export function peekNotes(list, ref) {
+  peekRef = ref;
+  $('peekTitle').textContent = ref.verse ? refLabel(ref) : fill(t('notesFor'), { ref: refLabel(ref) });
+  $('peekList').replaceChildren(...list.map(n => el('article', { class: 'peek-note' },
+    el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
+    el('h3', {}, n.title || t('noteUntitled')),
+    n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
+    el('div', { class: 'peek-body' }, n.body || ''),
+    el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { $('notePeek').close(); editNote(n); } }, '✎ ' + t('editNote'))))));
+  if (!$('notePeek').open) $('notePeek').showModal();
+}
+function refreshPeek() {
+  if (!$('notePeek').open || !peekRef || !passage) return;
+  const noted = notesIn(notes, peekRef.book, peekRef.chapter);
+  const list = peekRef.verse ? (noted[peekRef.verse] || []).filter(n => n.refs.some(r => r.book === peekRef.book && r.chapter === peekRef.chapter && r.verse === peekRef.verse)) : noted[0] || [];
+  if (list.length) peekNotes(list, peekRef); else $('notePeek').close();
 }
 
 /** 장을 새로 그렸을 때 (app.js) */
@@ -411,7 +435,8 @@ export function initStudy(goTo) {
   initDict(goTo);
   $('imageSave').onclick = saveImage;
   $('imageShare').onclick = shareImage;
-  $('chapterNotes').onclick = () => openNotes({ ref: { book: passage.book, chapter: passage.chapter, verse: null } });
+  $('chapterNotes').onclick = () => peekNotes(notesIn(notes, passage.book, passage.chapter)[0] || [], { book: passage.book, chapter: passage.chapter, verse: null });
+  $('peekNew').onclick = () => { $('notePeek').close(); newNote([peekRef]); };
   for (const b of $('notesTabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; renderNotes(); };
   $('notesQ').oninput = e => { filter.q = e.target.value; renderNotes(); };
   $('noteNew').onclick = () => newNote(filter.ref ? [filter.ref] : []);
@@ -429,7 +454,8 @@ export function initStudy(goTo) {
     const note = putNote({ ...editing, title: $('noteTitle').value.trim(), body: $('noteBody').value, status: editing.nb === 'prayer' ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
-    if (isView('mine')) renderNotes(); else openNotes({ nb: note.nb });
+    if (isView('mine')) renderNotes(); else { paintStudy(); toast('📝 ' + t('noteSaved')); } // 읽던 화면에 그대로
+    refreshPeek();
   };
   $('noteDelete').onclick = () => {
     if (!editing.id || !confirm(t('noteDeleteAsk'))) return;
