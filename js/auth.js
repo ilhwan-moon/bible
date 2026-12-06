@@ -34,6 +34,11 @@ export async function initAuth(onChange) {
       const token = await m.getToken(m.getMessaging(app), { vapidKey: VAPID_KEY, serviceWorkerRegistration: await navigator.serviceWorker.ready });
       return f.setDoc(ref, { ...prefs, tokens: f.arrayUnion(token) }, { merge: true });
     },
+    // 노트: 노트마다 users/{uid}/notes/{id} (본인만 읽고 씀)
+    notesApi: uid => ({
+      pull: async () => (await f.getDocs(f.collection(db, 'users', uid, 'notes'))).docs.map(d => d.data()),
+      put: n => f.setDoc(f.doc(db, 'users', uid, 'notes', n.id), n),
+    }),
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;

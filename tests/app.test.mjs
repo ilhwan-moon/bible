@@ -231,3 +231,40 @@ test('매일 알림 글과 보낼 때', async () => {
   assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles', lastSent: '2026-12-06' }, at('2026-12-06T15:10:00Z')).send, false);
   assert.equal(due({ time: '07:00', tz: 'Asia/Seoul' }, at('2026-12-06T22:30:00Z')).date, '2026-12-07');
 });
+
+test('형광펜·아이콘: 칠하기, 지우기, 정리, 합치기', async () => {
+  const { cleanMarks, iconCounts, listMarks, marksIn, mergeMarks, setMarks } = await import('../js/study.js');
+  const hl = {};
+  setMarks(hl, { book: 42, chapter: 3 }, [16, 17], { c: 'yellow' }, { 16: '하나님이 세상을 이처럼 사랑하사' }, 100);
+  assert.deepEqual(marksIn(hl, 42, 3)[16], { c: 'yellow', x: '하나님이 세상을 이처럼 사랑하사', t: 100 });
+  setMarks(hl, { book: 42, chapter: 3 }, [16], { i: '❤️' }, {}, 200);
+  assert.equal(hl['42.3.16'].c, 'yellow');
+  assert.equal(hl['42.3.16'].i, '❤️');
+  setMarks(hl, { book: 42, chapter: 3 }, [17], { c: null }, {}, 300);
+  assert.equal(hl['42.3.17'], undefined, '색도 아이콘도 없으면 지움');
+  assert.deepEqual(iconCounts(hl), [['❤️', 1]]);
+  assert.equal(listMarks(hl, { color: 'green' }).length, 0);
+  assert.equal(listMarks(hl, { icon: '❤️' })[0].verse, 16);
+  assert.deepEqual(cleanMarks({ '42.3.16': { c: 'red' }, '99.1.1': { c: 'yellow' }, '42.99.1': { c: 'yellow' }, '0.1.1': { c: 'blue', i: '🙏', x: 1, t: 5 } }), { '0.1.1': { c: 'blue', i: '🙏', t: 5 } });
+  assert.deepEqual(mergeMarks({ a: { c: 'yellow', t: 1 } }, { a: { c: 'blue', t: 2 }, b: { c: 'pink', t: 1 } }), { a: { c: 'blue', t: 2 }, b: { c: 'pink', t: 1 } });
+});
+
+test('노트: 정리, 구절 연결, 목록, 합치기', async () => {
+  const { cleanNote, listNotes, mergeNotes, notebooksOf, notesIn, rangesOf } = await import('../js/study.js');
+  assert.deepEqual(rangesOf({ book: 42, chapter: 3 }, new Set([18, 16, 17, 20])), [{ book: 42, chapter: 3, verse: 16, to: 18 }, { book: 42, chapter: 3, verse: 20 }]);
+  assert.equal(cleanNote({ id: 'x' }), null, 'id 가 짧으면 버림');
+  const a = cleanNote({ id: 'aaaa1', nb: 'prayer', title: '기도', body: '가족 건강', refs: [{ book: 42, chapter: 3, verse: 16, to: 18 }, { book: 99, chapter: 1 }], status: 'praying', updated: 10 });
+  assert.equal(a.refs.length, 1);
+  const b = cleanNote({ id: 'bbbb2', nb: '수요 성경공부', title: '', body: '요한복음 3장 전체', refs: [{ book: 42, chapter: 3 }], updated: 20 });
+  assert.equal(b.refs[0].verse, null);
+  const notes = { [a.id]: a, [b.id]: b };
+  const inCh = notesIn(notes, 42, 3);
+  assert.deepEqual(Object.keys(inCh).map(Number).sort((x, y) => x - y), [0, 16, 17, 18]);
+  assert.deepEqual(listNotes(notes, { ref: { book: 42, chapter: 3, verse: 17 } }).map(n => n.id), ['bbbb2', 'aaaa1']);
+  assert.deepEqual(listNotes(notes, { q: '건강' }).map(n => n.id), ['aaaa1']);
+  assert.deepEqual(listNotes(notes, { nb: '수요 성경공부' }).map(n => n.id), ['bbbb2']);
+  assert.ok(notebooksOf(notes).includes('수요 성경공부'));
+  const merged = mergeNotes(notes, { aaaa1: { id: 'aaaa1', deleted: true, updated: 30 } });
+  assert.equal(merged.aaaa1.deleted, true, '다른 기기에서 지운 것');
+  assert.equal(listNotes(merged).length, 1);
+});

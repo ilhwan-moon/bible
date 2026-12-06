@@ -26,6 +26,7 @@
   <div class="bar-top">
     <span id="appName" class="app-name"></span>
     <button id="openPlanner" type="button" data-t="plans">읽기표</button>
+    <button id="openNotes" type="button" data-t="notes">노트</button>
     <button id="openSearch" type="button" data-t="search">검색</button>
     <button id="openSettings" type="button" data-t="settings">설정</button>
   </div>
@@ -34,6 +35,7 @@
 
 <main id="reader">
   <p id="status" role="status"></p>
+  <button id="chapterNotes" type="button" class="chip chapter-notes" hidden></button>
   <article id="text"></article>
   <div class="chips">
     <button id="mark" type="button" class="chip"></button>
@@ -46,6 +48,75 @@
   <div id="external" class="chips"></div>
   <p id="source" class="small"></p>
 </main>
+
+<div id="selbar" class="selbar" hidden>
+  <div class="selbar-head"><strong id="selRef"></strong><button id="selClose" type="button" data-t="close">닫기</button></div>
+  <div id="selColors" class="swatches"></div>
+  <div class="selbar-actions">
+    <button id="selIcon" type="button" data-t="icon">아이콘</button>
+    <button id="selNote" type="button" data-t="notes">노트</button>
+    <button id="selBookmark" type="button" data-t="verseBookmark">책갈피</button>
+    <button id="selCopy" type="button" data-t="copy">복사</button>
+    <button id="selShare" type="button" data-t="share">공유</button>
+    <button id="selImage" type="button" data-t="image">말씀 이미지</button>
+  </div>
+</div>
+<p id="toast" class="toast" role="status" hidden></p>
+
+<dialog id="icons">
+  <div class="dialog-head">
+    <h2 data-t="icon">아이콘</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <div id="iconGrid" class="icon-grid"></div>
+  <button id="iconClear" type="button" data-t="iconClear">아이콘 빼기</button>
+</dialog>
+
+<dialog id="imageDlg">
+  <div class="dialog-head">
+    <h2 data-t="image">말씀 이미지</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <canvas id="imageCanvas" width="1080" height="1080"></canvas>
+  <div id="imageBacks" class="swatches" data-label="background"></div>
+  <div class="row"><button id="imageSave" type="button" data-t="imageSave">저장</button><button id="imageShare" type="button" class="primary" data-t="share">공유</button></div>
+</dialog>
+
+<dialog id="notesDlg" class="full">
+  <div class="dialog-head">
+    <h2 data-t="notes">노트</h2>
+    <form method="dialog"><button data-t="close">닫기</button></form>
+  </div>
+  <div id="notesTabs" class="tabs"><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="marks" data-t="marksTab">형광펜·아이콘</button></div>
+  <section id="notesPane">
+    <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew">새 노트</button></div>
+    <div id="notebooks" class="chips"></div>
+    <p id="notesRef" class="notes-ref" hidden></p>
+    <div id="noteList"></div>
+    <p id="notesLocal" class="small" data-t="noteLocal"></p>
+  </section>
+  <section id="marksPane" hidden>
+    <div id="markFilters" class="chips swatches"></div>
+    <div id="markList"></div>
+  </section>
+</dialog>
+
+<dialog id="noteDlg" class="full">
+  <form id="noteForm">
+    <div class="dialog-head">
+      <h2 data-t="editNote">노트 고치기</h2>
+      <div class="row"><button id="noteDelete" type="button" data-t="noteDelete">지우기</button><button class="primary" data-t="noteSave">저장</button></div>
+    </div>
+    <label><span data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
+    <div class="row">
+      <label><span data-t="notebook">노트북</span><select id="noteNb"></select></label>
+      <label id="noteStatusBox"><span data-t="status">기도 상태</span><select id="noteStatus"></select></label>
+    </div>
+    <div class="note-refs"><span class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="chips"></div>
+      <button id="noteAddRef" type="button" class="chip" data-t="noteAddRef">지금 보는 장 연결</button></div>
+    <label><span data-t="noteBody">내용</span><textarea id="noteBody" rows="14" maxlength="20000"></textarea></label>
+  </form>
+</dialog>
 
 <dialog id="finder" class="sheet">
   <div class="dialog-head">

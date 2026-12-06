@@ -6,6 +6,8 @@ import { $, el, options } from './dom.js';
 import { choices, isPlanId, itemsOn, planName, prepare, today } from './plans.js';
 import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDone, stats, summary, top, topBooks, years } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
+import { iconCounts } from './study.js';
+import { noteCount } from './study-ui.js';
 
 let go = () => {};
 let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
@@ -141,8 +143,11 @@ function renderRecords() {
     list(t('topChapters'), top(state, 'opens', scope).map(([k, n]) => el('button', { type: 'button', class: 'chip', onclick: open(refOf(k)) }, `${refLabel(refOf(k))} · ${times(n)}`))),
     list(t('topBooks'), topBooks(state, scope).map(([b, n]) => el('button', { type: 'button', class: 'chip', onclick: open({ book: b, chapter: 1 }) }, `${bookName(b)} · ${times(n)}`))),
     list(t('topTerms'), top(state, 'terms', scope).map(([w, n]) => el('span', { class: 'chip' }, `${w} · ${times(n)}`))),
+    list(t('topIcons'), iconCounts(state.hl).slice(0, 8).map(([i, n]) => el('span', { class: 'chip' }, `${i} · ${times(n)}`))),
   ].filter(Boolean);
-  $('planRecords').replaceChildren(...(parts.length ? parts : [el('p', { class: 'small' }, t('recordsEmpty'))]), el('p', { class: 'small' }, t('recordsLater')));
+  const hl = Object.keys(state.hl).length, notes = noteCount();
+  $('planRecords').replaceChildren(...(parts.length ? parts : [el('p', { class: 'small' }, t('recordsEmpty'))]),
+    ...(hl || notes ? [el('p', { class: 'small' }, fill(t('recordsMarks'), { h: hl, n: notes }))] : []));
 }
 
 export async function openPlanner() {

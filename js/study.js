@@ -1,0 +1,154 @@
+// 형광펜·아이콘·노트의 자료. 화면과 무관한 순수 함수만 둡니다.
+//  state.hl = { '책.장.절': { c: 색, i: 아이콘, x: 본문 앞부분, t: 칠한 때(ms) } }   계정 문서(users/{uid})에 함께 저장
+//  노트     = { id, nb: 노트북, title, body, refs: [{ book, chapter, verse, to }], status, created, updated, deleted }
+//             노트마다 users/{uid}/notes/{id} 문서 하나 (길어질 수 있어 계정 문서와 따로 둡니다)
+import { BOOKS } from './books.js';
+
+export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange'];
+export const MAX_MARKS = 3000;
+export const MAX_NOTES = 2000;
+export const BODY_MAX = 20000;
+
+// 마이홈과 같은 아이콘 (이름: 한국어 · English · Español)
+export const ICONS = [
+  ['🙏', '기도', 'Prayer', 'Oración'], ['❤️', '은혜 · 사랑', 'Grace · love', 'Gracia · amor'], ['💡', '깨달음', 'Insight', 'Revelación'],
+  ['⭐', '약속', 'Promise', 'Promesa'], ['✝️', '십자가', 'The cross', 'La cruz'], ['🕊️', '성령 · 평화', 'Spirit · peace', 'Espíritu · paz'],
+  ['🔥', '도전 · 열정', 'Challenge', 'Desafío'], ['🌱', '성장', 'Growth', 'Crecimiento'], ['📖', '말씀', 'The Word', 'La Palabra'],
+  ['👑', '왕 되신 주', 'The King', 'El Rey'], ['🐑', '목자 · 양', 'Shepherd', 'Pastor'], ['🍞', '생명의 떡', 'Bread of life', 'Pan de vida'],
+  ['💧', '생수', 'Living water', 'Agua viva'], ['🍷', '포도나무 · 성찬', 'Vine · communion', 'Vid · comunión'], ['🌈', '언약', 'Covenant', 'Pacto'],
+  ['⚓', '소망', 'Hope', 'Esperanza'], ['🛡️', '믿음의 방패', 'Shield of faith', 'Escudo de la fe'], ['⚔️', '성령의 검', 'Sword of the Spirit', 'Espada del Espíritu'],
+  ['🪨', '반석', 'The Rock', 'La Roca'], ['🕯️', '등불 · 빛', 'Lamp · light', 'Lámpara · luz'], ['🌅', '새 아침', 'New morning', 'Nueva mañana'],
+  ['🏔️', '시험 · 광야', 'Trial · wilderness', 'Prueba · desierto'], ['⛪', '교회', 'Church', 'Iglesia'], ['🎺', '찬양 · 나팔', 'Praise', 'Alabanza'],
+  ['🎉', '감사 · 기쁨', 'Thanks · joy', 'Gratitud · gozo'], ['😢', '회개 · 눈물', 'Repentance', 'Arrepentimiento'], ['🤝', '사랑의 실천', 'Love in action', 'Amor en acción'],
+  ['👣', '순종 · 따름', 'Obedience', 'Obediencia'], ['🗝️', '핵심 구절', 'Key verse', 'Versículo clave'], ['❓', '질문', 'Question', 'Pregunta'],
+  ['📌', '암송', 'Memorize', 'Memorizar'], ['✨', '영광', 'Glory', 'Gloria'],
+];
+const ICON_SET = new Set(ICONS.map(x => x[0]));
+export const iconName = (icon, lang) => ICONS.find(x => x[0] === icon)?.[{ ko: 1, en: 2, es: 3 }[lang] || 1] || '';
+
+// 마이홈의 노트북 (직접 만든 이름도 됩니다)
+export const NOTEBOOKS = ['sermon', 'qt', 'prayer', 'family', 'study'];
+
+export const vkey = (book, chapter, verse) => `${book}.${chapter}.${verse}`;
+export const parseKey = k => { const [book, chapter, verse] = k.split('.').map(Number); return { book, chapter, verse }; };
+const okVerse = (b, c, v) => Boolean(BOOKS[b]) && Number.isInteger(c) && c >= 1 && c <= BOOKS[b][3] && Number.isInteger(v) && v >= 1 && v <= 200;
+
+/** 고른 절들에 색이나 아이콘 넣기/빼기. patch: { c: '색'|null } 또는 { i: '아이콘'|null }, texts: { 절: 본문 } */
+export function setMarks(hl, ref, verses, patch, texts = {}, now = Date.now()) {
+  for (const v of verses) {
+    const k = vkey(ref.book, ref.chapter, v);
+    const m = { ...(hl[k] || {}), ...patch, t: now };
+    for (const f of ['c', 'i']) if (!m[f]) delete m[f];
+    if (!m.c && !m.i) { delete hl[k]; continue; }
+    if (texts[v]) m.x = texts[v].slice(0, 120);
+    hl[k] = m;
+  }
+}
+
+/** 그 장의 표시 { 절: { c, i } } */
+export function marksIn(hl, book, chapter) {
+  const out = {}, pre = `${book}.${chapter}.`;
+  for (const [k, m] of Object.entries(hl)) if (k.startsWith(pre)) out[Number(k.slice(pre.length))] = m;
+  return out;
+}
+
+/** 모아보기: 색·아이콘으로 거르고, 최근에 칠한 것부터 */
+export function listMarks(hl, { color = '', icon = '' } = {}) {
+  return Object.entries(hl).filter(([, m]) => (!color || m.c === color) && (!icon || m.i === icon))
+    .map(([k, m]) => ({ ...parseKey(k), ...m })).sort((a, b) => b.t - a.t);
+}
+
+/** 많이 쓴 아이콘 [[아이콘, 수]] */
+export function iconCounts(hl) {
+  const n = {};
+  for (const m of Object.values(hl)) if (m.i) n[m.i] = (n[m.i] || 0) + 1;
+  return Object.entries(n).sort((a, b) => b[1] - a[1]);
+}
+
+export function cleanMarks(hl) {
+  const out = {};
+  for (const [k, m] of Object.entries(hl && typeof hl === 'object' ? hl : {})) {
+    const { book, chapter, verse } = parseKey(k);
+    if (!okVerse(book, chapter, verse) || !m || typeof m !== 'object') continue;
+    const c = HL_COLORS.includes(m.c) ? m.c : '', i = ICON_SET.has(m.i) ? m.i : '';
+    if (!c && !i) continue;
+    out[k] = { ...(c ? { c } : {}), ...(i ? { i } : {}), ...(typeof m.x === 'string' && m.x ? { x: m.x.slice(0, 120) } : {}), t: Number.isFinite(m.t) ? m.t : 0 };
+  }
+  const keys = Object.keys(out);
+  if (keys.length <= MAX_MARKS) return out;
+  return Object.fromEntries(keys.sort((a, b) => out[b].t - out[a].t).slice(0, MAX_MARKS).map(k => [k, out[k]]));
+}
+
+/** 두 기기의 표시 합치기: 같은 절이면 나중에 칠한 것 */
+export function mergeMarks(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [k, m] of Object.entries(b)) if (!out[k] || (m.t || 0) > (out[k].t || 0)) out[k] = m;
+  return out;
+}
+
+// ── 노트
+export const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+
+export function cleanRef(r) {
+  if (!r || !okVerse(r.book, r.chapter, r.verse || 1)) return null;
+  const verse = Number.isInteger(r.verse) && r.verse >= 1 ? r.verse : null;
+  const to = verse && Number.isInteger(r.to) && r.to > verse && r.to <= 200 ? r.to : null;
+  return { book: r.book, chapter: r.chapter, verse, ...(to ? { to } : {}) };
+}
+
+export function cleanNote(n) {
+  if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !/^[a-z0-9]{4,30}$/.test(n.id)) return null;
+  const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
+  const updated = Number.isFinite(n.updated) ? n.updated : 0;
+  if (n.deleted) return { id: n.id, deleted: true, updated };
+  return {
+    id: n.id, nb: str(n.nb, 30).trim() || 'qt', title: str(n.title, 200), body: str(n.body, BODY_MAX),
+    refs: (Array.isArray(n.refs) ? n.refs : []).map(cleanRef).filter(Boolean).slice(0, 30),
+    status: n.status === 'answered' ? 'answered' : n.status === 'praying' ? 'praying' : '',
+    created: Number.isFinite(n.created) ? n.created : updated, updated,
+  };
+}
+
+/** 이 기기 노트와 계정 노트 합치기: 노트마다 나중에 고친 것 (지운 것도 남겨 두어 다른 기기에서 지워지게) */
+export function mergeNotes(a = {}, b = {}) {
+  const out = { ...a };
+  for (const [id, n] of Object.entries(b)) if (!out[id] || (n.updated || 0) > (out[id].updated || 0)) out[id] = n;
+  return out;
+}
+
+const covers = (r, book, chapter, verse) => r.book === book && r.chapter === chapter && (!r.verse || verse === undefined || (verse >= r.verse && verse <= (r.to || r.verse)));
+
+/** 그 장에서 노트가 걸린 절 { 절: [노트] } (장 전체에 건 노트는 0) */
+export function notesIn(notes, book, chapter) {
+  const out = {};
+  for (const n of Object.values(notes)) {
+    if (n.deleted) continue;
+    for (const r of n.refs) if (r.book === book && r.chapter === chapter) {
+      for (let v = r.verse || 0; v <= (r.to || r.verse || 0); v++) (out[v] ||= []).includes(n) || out[v].push(n);
+    }
+  }
+  return out;
+}
+
+/** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
+export function listNotes(notes, { nb = '', ref = null, q = '' } = {}) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
+    && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
+    && words.every(w => (n.title + '\n' + n.body).toLowerCase().includes(w)))
+    .sort((a, b) => b.updated - a.updated);
+}
+
+/** 쓰고 있는 노트북 (기본 다섯 + 직접 만든 것) */
+export const notebooksOf = notes => [...new Set([...NOTEBOOKS, ...Object.values(notes).filter(n => !n.deleted).map(n => n.nb)])];
+
+/** 고른 절들 → 이어지는 묶음 [{ book, chapter, verse, to }] */
+export function rangesOf(ref, verses) {
+  const out = [];
+  for (const v of [...verses].sort((a, b) => a - b)) {
+    const last = out[out.length - 1];
+    if (last && v === (last.to || last.verse) + 1) last.to = v;
+    else out.push({ book: ref.book, chapter: ref.chapter, verse: v });
+  }
+  return out;
+}

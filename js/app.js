@@ -10,11 +10,13 @@ import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
 import { clean, onSave, refLabel, save, state, t } from './store.js';
 import { reconcile } from './sync.js';
+import { syncNotes, stopSync } from './notes-store.js';
+import { initStudy, openNotes, renderStudy, setPassage, toggleVerse } from './study-ui.js';
 
 let auth = null, user = null, request = 0;
 
 const findMark = (book, chapter, verse) => state.marks.findIndex(m => m.book === book && m.chapter === chapter && (m.verse || null) === verse);
-function toggleMark(verse) {
+function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 막대에서)
   const i = findMark(state.book, state.chapter, verse);
   if (i >= 0) state.marks.splice(i, 1); else state.marks.unshift({ book: state.book, chapter: state.chapter, verse });
   save();
@@ -69,12 +71,14 @@ function renderUI() {
   $('next').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
   renderSettings();
   paintMarks();
+  renderStudy();
   renderAuth();
 }
 
 function renderAuth(message) {
   $('login').textContent = !authReady ? t('loginPending') : user ? t('logout') : t('login');
   $('login').disabled = !auth;
+  $('notesLocal').hidden = Boolean(user);
   $('who').textContent = message ? t(message) : user ? (user.displayName || user.email) : t('guest');
   renderNotify();
 }
@@ -145,14 +149,17 @@ async function renderText(target) {
   for (let n = 1; n <= count; n++) {
     if (!shown.some(s => s.verses[n - 1])) continue;
     rows.push(el('div', { class: 'verse', 'data-v': n },
-      el('button', { type: 'button', class: 'num', title: t('bookmark'), onclick: () => toggleMark(n) }, String(n)),
-      shown.map((s, i) => el('p', { lang: VERSIONS[s.v].lang, class: i ? 'parallel' : '', 'data-version': VERSIONS[s.v].short }, s.verses[n - 1] || '—'))));
+      el('button', { type: 'button', class: 'num', 'aria-label': `${n} · ${t('verseMark')}`, onclick: () => toggleVerse(n) }, String(n)),
+      shown.map((s, i) => el('p', { lang: VERSIONS[s.v].lang, class: i ? 'parallel' : '', 'data-version': VERSIONS[s.v].short, onclick: () => { if (!String(getSelection())) toggleVerse(n); } },
+        el('span', { class: 't' }, s.verses[n - 1] || '—'))),
+      el('div', { class: 'tags', hidden: true })));
   }
   $('text').replaceChildren(...rows);
   $('source').textContent = `${t('source')}: ${shown.map(s => `「${VERSIONS[s.v].name}」`).join(' ')} · ${t('verseMark')}`;
   const passage = encodeURIComponent(`${BOOKS[book][1]} ${chapter}`);
   $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
   paintMarks();
+  setPassage({ book, chapter, shown });
   reveal(target);
   shownAt = Date.now();
   clearTimeout(endTimer);
@@ -216,6 +223,8 @@ addEventListener('keydown', e => {
 $('where').onclick = openFinder;
 $('openSearch').onclick = openSearch;
 $('openPlanner').onclick = openPlanner;
+$('openNotes').onclick = () => openNotes();
+document.addEventListener('marks', paintMarks);
 $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
@@ -228,6 +237,7 @@ for (const d of document.querySelectorAll('dialog')) d.addEventListener('click',
 initFinder(go);
 initSearch(go);
 initPlanner(go);
+initStudy(go);
 initSettings(update);
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
@@ -240,8 +250,7 @@ onSave(() => {
 });
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
-  if (!u) setChurchCounter(null);
-  if (!u) return;
+  if (!u) { setChurchCounter(null); stopSync(); return; }
   try {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
@@ -250,6 +259,7 @@ async function signedIn(u) {
     renderUI(); renderText();
     await push();
     synced = true;
+    syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
     setChurchCounter(auth.count);
     joinChurch();
   } catch { renderAuth('syncFail'); }

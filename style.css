@@ -139,3 +139,55 @@ button.link{border:0;background:none;color:var(--muted);text-decoration:underlin
 .review p{margin:6px 0}
 .church-today{background:color-mix(in srgb,var(--accent) 12%,var(--card));border-radius:12px;padding:10px 14px;font-weight:700}
 [hidden]{display:none!important}
+/* 형광펜·아이콘·노트 (3단계) */
+:root{--hl-a:45%}
+:root[data-theme=dark]{--hl-a:38%}
+.hl-yellow{--hl:#facc15}.hl-green{--hl:#4ade80}.hl-blue{--hl:#60a5fa}.hl-pink{--hl:#f472b6}.hl-orange{--hl:#fb923c}
+.verse[data-hl=yellow]{--hl:#facc15}.verse[data-hl=green]{--hl:#4ade80}.verse[data-hl=blue]{--hl:#60a5fa}.verse[data-hl=pink]{--hl:#f472b6}.verse[data-hl=orange]{--hl:#fb923c}
+.verse[data-hl] p:not(.parallel) .t{background:color-mix(in srgb,var(--hl) var(--hl-a),transparent);box-decoration-break:clone;-webkit-box-decoration-break:clone;border-radius:3px;padding:0 1px}
+.verse p{cursor:pointer}
+.verse.sel .t{text-decoration:underline dotted var(--accent) 2px;text-underline-offset:5px}
+.verse.sel .num{color:var(--accent)}
+.verse .tags{grid-column:2;display:flex;gap:6px;align-items:center;font-size:.85em}
+@media (min-width:700px){.verse .tags{grid-column:2/-1}}
+.tag-note{min-height:32px;padding:2px 8px;font-size:14px}
+.chapter-notes{margin:4px 0 8px}
+body.selecting main{padding-bottom:calc(230px + env(safe-area-inset-bottom))}
+.selbar{position:fixed;left:0;right:0;bottom:0;z-index:3;max-width:760px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-bottom:0;border-radius:16px 16px 0 0;padding:10px 14px calc(12px + env(safe-area-inset-bottom));box-shadow:0 -6px 24px #0003}
+.selbar-head{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.selbar-head button{min-height:40px}
+.swatches{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0;align-items:center}
+.swatch{width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;background:color-mix(in srgb,var(--hl,#999) 70%,var(--card));border:2px solid var(--line)}
+.swatch[aria-pressed=true]{border:3px solid var(--fg);background:color-mix(in srgb,var(--hl,#999) 70%,var(--card))}
+.swatch.clear{background:var(--card);color:var(--muted)}
+#imageBacks .swatch[aria-pressed=true]{border-color:var(--accent)}
+.selbar-actions{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.selbar-actions button{min-height:44px;padding:6px;font-size:15px}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(250px + env(safe-area-inset-bottom));z-index:4;background:var(--fg);color:var(--bg);border-radius:10px;padding:10px 16px;margin:0;max-width:90vw;white-space:pre-wrap}
+.icon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:6px;margin-bottom:10px}
+.icon-grid button{display:grid;justify-items:center;gap:2px;padding:6px 4px}
+.icon-big{font-size:26px;line-height:1.2}
+#icons>button{width:100%}
+#imageCanvas{width:100%;height:auto;border-radius:12px;display:block}
+.row{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+.row>*{flex:1}
+#notesDlg .tabs{margin-bottom:8px}
+.notes-ref{display:flex;justify-content:space-between;align-items:center;gap:8px;font-weight:600}
+.note-card{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;margin:8px 0;cursor:pointer}
+.note-card h3{margin:4px 0;font-size:17px}
+.note-top{display:flex;justify-content:space-between;align-items:center}
+.note-snippet{margin:4px 0 0;color:var(--muted);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.badge{font-size:12px;border-radius:999px;padding:2px 8px;border:1px solid var(--line)}
+.badge.answered{background:var(--accent);color:var(--bg);border-color:var(--accent)}
+#noteDlg textarea{font:inherit;font-size:17px;line-height:1.7;width:100%;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+#noteDlg input{width:100%}
+.note-refs{margin:8px 0}
+.ref-chip{gap:2px;padding:0 4px}
+button.link{border:0;background:none;min-height:40px;padding:4px 6px}
+.mark-row{display:grid;width:100%;text-align:left;gap:2px;margin:6px 0;border-left:6px solid var(--hl,var(--line))}
+.mark-ref{font-weight:700}
+.mark-text{color:var(--muted);font-size:15px}
+#notesPane .chips button,#marksPane .chips button:not(.swatch){width:auto;margin:0}
+#marksPane .swatch{width:44px;margin:0}
+#notesPane .row input{flex:2}
+#marksPane .mark-row{width:100%}
