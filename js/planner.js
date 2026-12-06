@@ -9,7 +9,7 @@ import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { iconCounts } from './study.js';
 import { noteCount } from './study-ui.js';
 import { isView, showView } from './views.js';
-import { progressSummary } from './progress-sum.js';
+import { churchTable, progressSummary } from './progress-sum.js';
 
 let go = () => {};
 let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
@@ -84,6 +84,7 @@ function render() {
   renderAdd(now);
 
   $('progSum').replaceChildren(...progressSummary(year, now, go));
+  churchTable($('churchTable'), year, now, go);
   const st = stats(state, year, now);
   const first = mine[0] && summary(state, mine[0], now);
   const tile = (label, value, sub) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), sub ? el('span', { class: 'small' }, sub) : null);

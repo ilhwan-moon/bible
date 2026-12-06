@@ -235,3 +235,17 @@ export function mergeWords(a = [], b = []) {
   for (const w of b) if (!hasWord(out, w)) out.push(w);
   return out.sort((x, y) => y.t - x.t).slice(0, MAX_WORDS);
 }
+
+// ── 오늘의 말씀으로 고른 구절  state.myVerses = [{ d: 'YYYY-MM-DD', book, chapter, verse, to }]  최근 것이 앞, 하루 하나
+export function cleanMyVerses(list) {
+  const seen = new Set();
+  return (Array.isArray(list) ? list : []).filter(x => {
+    if (!x || !/^\d{4}-\d{2}-\d{2}$/.test(String(x.d)) || seen.has(x.d)) return false;
+    const r = cleanRef(x);
+    if (!r?.verse) return false;
+    seen.add(x.d);
+    return true;
+  }).map(x => ({ d: x.d, ...cleanRef(x) })).sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, 400);
+}
+export function setMyVerse(list, d, r) { return cleanMyVerses([{ d, book: r.book, chapter: r.chapter, verse: r.verse, to: r.to || null }, ...list.filter(x => x.d !== d)]); }
+export const mergeMyVerses = (a = [], b = []) => cleanMyVerses([...a, ...b.filter(x => !a.some(y => y.d === x.d))]);

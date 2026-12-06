@@ -3,6 +3,9 @@ import { BOOKS, OT_COUNT } from './books.js';
 import { el } from './dom.js';
 import { stats } from './progress.js';
 import { state, t } from './store.js';
+import { CHURCHES } from './config.js';
+import { parsePlanEntry } from './ref.js';
+import { addDays, weekday } from './plans.js';
 
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
 const TOTAL = BOOKS.reduce((s, b) => s + b[3], 0);
@@ -37,4 +40,62 @@ export function progressSummary(year, now, go) {
     el('div', { class: 'month-bars', 'aria-label': t('sumMonths') }, r.months.map((n, i) => el('div', { class: i + 1 === thisMonth ? 'now' : '', title: `${i + 1} · ${n}` },
       el('i', { style: `height:${Math.round((n / max) * 100)}%` }), el('small', {}, String(i + 1))))),
   ];
+}
+
+// ── 교회 묵상 일정 현황표: 날짜별 본문, 그 주(일~토) 안에 읽었으면 ✓
+const raw = new Map();
+function churchRaw(id) {
+  const c = CHURCHES.find(x => x.id === id);
+  if (!c?.readingPlan) return Promise.resolve(null);
+  if (!raw.has(id)) raw.set(id, fetch(c.readingPlan).then(r => r.json()).then(j => j.plan || {}).catch(e => { raw.delete(id); throw e; }));
+  return raw.get(id);
+}
+/** 그 주에 읽은 장 'b.c' */
+export function weekSet(log, d) {
+  const start = addDays(d, -weekday(d)), out = new Set();
+  for (let i = 0; i < 7; i++) for (const k of log[addDays(start, i)] || []) out.add(k);
+  return out;
+}
+let tableMonth = '';
+export async function churchTable(box, year, now, go) {
+  const church = CHURCHES.find(c => c.id === state.church);
+  box.hidden = true;
+  if (!church) return;
+  let plan;
+  try { plan = await churchRaw(church.id); } catch { return; }
+  const dates = Object.keys(plan || {}).filter(d => d.startsWith(year + '-')).sort();
+  if (!dates.length) return;
+  const months = [...new Set(dates.map(d => d.slice(0, 7)))];
+  if (!months.includes(tableMonth)) tableMonth = months.includes(now.slice(0, 7)) ? now.slice(0, 7) : months[months.length - 1];
+  const sets = {};
+  const setOf = d => (sets[addDays(d, -weekday(d))] ||= weekSet(state.log, d));
+  let past = 0, done = 0;
+  for (const d of dates) {
+    const chs = plan[d].flatMap(parsePlanEntry);
+    if (!chs.length || d > now) continue;
+    past++;
+    if (chs.every(c => setOf(d).has(`${c.book}.${c.chapter}`))) done++;
+  }
+  const rows = dates.filter(d => d.startsWith(tableMonth)).map(d => {
+    const items = plan[d].map(String), set = setOf(d);
+    const chs = items.flatMap(parsePlanEntry);
+    const n = chs.filter(c => set.has(`${c.book}.${c.chapter}`)).length;
+    const st = !chs.length ? '—' : n === chs.length ? '✓' : n ? `${n}/${chs.length}` : d < now ? '·' : d === now ? t('tabToday') : '';
+    return el('tr', { class: `${d === now ? 'now' : ''}${weekday(d) === 0 ? ' sun' : ''}` },
+      el('td', { class: 'ct-d' }, el('b', {}, `${+d.slice(5, 7)}/${+d.slice(8)}`), el('small', {}, new Date(d + 'T12:00').toLocaleDateString(state.lang, { weekday: 'short' }))),
+      el('td', {}, items.map(it => {
+        const cs = parsePlanEntry(it);
+        if (!cs.length) return el('span', { class: 'ct-rv' }, it.replace(/[()]/g, ''));
+        const ok = cs.every(c => set.has(`${c.book}.${c.chapter}`));
+        return el('button', { type: 'button', class: `ct-c${ok ? ' ok' : ''}`, onclick: () => go(cs[0]) }, (ok ? '✓ ' : '') + it);
+      })),
+      el('td', { class: `ct-s${n && n === chs.length ? ' ok' : ''}` }, st));
+  });
+  box.replaceChildren(
+    el('div', { class: 'card-head' }, el('h3', {}, '⛪ ' + fill(t('churchTable'), { church: church.name[state.lang] })),
+      el('select', { 'aria-label': t('month'), onchange: e => { tableMonth = e.target.value; churchTable(box, year, now, go); } },
+        months.map(m => { const o = new Option(new Date(m + '-15T12:00').toLocaleDateString(state.lang, { month: 'long' }), m); o.selected = m === tableMonth; return o; }))),
+    el('p', { class: 'small' }, fill(t('churchTableSum'), { done, past })),
+    el('div', { class: 'ct-wrap' }, el('table', { class: 'ct' }, el('tbody', {}, rows))));
+  box.hidden = false;
 }

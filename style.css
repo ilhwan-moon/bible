@@ -355,3 +355,20 @@ body.selecting .tabbar{display:none}
 .page label.inline{display:flex;gap:8px;align-items:center}
 .page .plan-add button{width:100%}
 .sub-tabs button{flex:1 0 auto;padding:6px 12px}
+.hl-auto-bar{align-items:center;margin:6px 0 0}
+.hl-auto-bar .small{margin-left:4px}
+#hlAuto[aria-pressed=true]{background:#facc15;color:#22201c;border-color:#d4a017}
+.ct-wrap{overflow-x:auto}
+.ct{width:100%;border-collapse:collapse;font-size:14px}
+.ct td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
+.ct tr.now{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.ct tr.sun .ct-d b{color:#c53030}
+.ct-d{width:52px;text-align:center}
+.ct-d b,.ct-d small{display:block}
+.ct-d small{color:var(--muted);font-size:11px}
+.ct-c{min-height:34px;padding:3px 8px;margin:2px;font-size:14px}
+.ct-c.ok{background:color-mix(in srgb,var(--accent) 15%,var(--card));border-color:var(--accent)}
+.ct-rv{display:inline-block;color:var(--muted);font-size:13px;margin:6px 4px}
+.ct-s{width:44px;text-align:center;font-weight:700;color:var(--muted)}
+.ct-s.ok{color:var(--accent)}
+.card-head select{min-height:38px;padding:2px 8px}

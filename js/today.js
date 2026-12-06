@@ -37,7 +37,7 @@ async function votdText(r, version) {
 }
 
 export async function renderToday() {
-  const now = today(), r = verseOfDay(now), [v1, v2] = state.versions;
+  const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), [v1, v2] = state.versions;
   const label = rangeLabel(r);
   const text = el('p', { class: 'votd-text', lang: VERSIONS[v1].lang }, '…');
   const second = el('p', { class: 'votd-2', lang: v2 ? VERSIONS[v2].lang : '' });
@@ -46,7 +46,7 @@ export async function renderToday() {
     if (navigator.share) { try { await navigator.share({ title: label, text: body }); } catch {} } else { try { await navigator.clipboard.writeText(body); } catch {} }
   };
   const votd = card('votd',
-    el('div', { class: 'eyebrow' }, `${new Date(now + 'T12:00').toLocaleDateString(state.lang, { month: 'long', day: 'numeric', weekday: 'long' })} · ${t('votd')}`),
+    el('div', { class: 'eyebrow' }, `${new Date(now + 'T12:00').toLocaleDateString(state.lang, { month: 'long', day: 'numeric', weekday: 'long' })} · ${t(picked ? 'votdMine' : 'votd')}`),
     text, second, el('div', { class: 'votd-ref' }, `${label} · ${VERSIONS[v1].short}`),
     el('div', { class: 'chips' },
       el('button', { type: 'button', class: 'chip', onclick: () => go(r) }, '📖 ' + t('readChapter')),
@@ -91,7 +91,13 @@ export async function renderToday() {
       el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`), el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(p => `“${p[4]}”`).join(' · ')))),
     ...recent.map(n => el('button', { type: 'button', class: 'row-btn', onclick: () => editNote(n) }, '📝 ', el('span', { class: 'grow' }, el('b', {}, n.title || t('noteUntitled')))))) : null;
 
-  $('todayBox').replaceChildren(...[votd, resume, church, plan, week, mine].filter(Boolean));
+  // 내가 고른 오늘의 말씀들
+  const chosen = state.myVerses.slice(0, 10);
+  const verses = card('', el('h3', {}, t('myVerses')), chosen.length
+    ? el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))
+    : el('p', { class: 'small' }, t('myVersesEmpty')));
+
+  $('todayBox').replaceChildren(...[votd, resume, church, plan, week, mine, verses].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }

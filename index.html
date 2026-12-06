@@ -38,8 +38,10 @@
       <form id="quickFind" class="quick-find" role="search"><input id="quickInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search"></form>
       <select id="quickPar" data-label="version2"></select>
       <div class="seg"><button id="fontDown" type="button" data-label="smaller">가−</button><button id="fontUp" type="button" data-label="larger">가+</button></div>
+      <button id="hlAuto" type="button" class="ink-btn" data-label="hlAuto">🖍</button>
       <button id="inkToggle" type="button" class="ink-btn"></button>
     </div>
+    <div id="hlAutoBar" class="chips swatches hl-auto-bar" hidden></div>
     <div id="quickSuggest" class="chips quick-suggest" hidden></div>
   </div>
 </header>
@@ -74,6 +76,7 @@
     <button id="selShare" type="button" data-t="share">공유</button>
     <button id="selImage" type="button" data-t="image">말씀 이미지</button>
     <button id="selDict" type="button" data-t="dict">단어 뜻</button>
+    <button id="selToday" type="button" data-t="setVotd">오늘의 말씀으로</button>
   </div>
 </div>
 <p id="toast" class="toast" role="status" hidden></p>
@@ -226,6 +229,7 @@
 <section id="planner" class="view page" hidden>
   <label class="inline year-pick"><span data-t="year">연도</span><select id="planYear"></select></label>
   <section id="progSum" class="prog-sum"></section>
+  <section id="churchTable" class="card" hidden></section>
   <h3 data-t="plans">읽기표</h3>
   <p id="churchToday" class="church-today" hidden></p>
   <p id="planEmpty" class="small" data-t="planEmpty"></p>

@@ -5,6 +5,8 @@ import { convertMyHome, mergeImported } from './myhome.js';
 import { initDict, openDict, renderWords } from './dict-ui.js';
 import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
+import { setMyVerse } from './study.js';
+import { today } from './plans.js';
 import { HL_COLORS, ICONS, iconName, listMarks, listNotes, marksIn, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
@@ -113,6 +115,47 @@ function readSelection() {
   sel.clear(); sel.add(part.v);
   paintStudy();
   renderBar();
+}
+
+// ── 형광펜 바로 칠하기: 켜 두면 끌어 고른 글자가 손을 떼는 대로 칠해집니다 (여러 절도)
+const lsGet = (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
+export const hlAuto = () => lsGet('dailybible.hlAuto', '0') === '1';
+const hlColor = () => lsGet('dailybible.hlColor', 'yellow');
+function autoPaint() {
+  if (!hlAuto() || !passage) return false;
+  const s = getSelection(), r = s.rangeCount && !s.isCollapsed ? s.getRangeAt(0) : null;
+  if (!r || !$('text').contains(r.commonAncestorContainer)) return false;
+  const version = passage.shown[0].v, color = hlColor() === 'erase' ? null : hlColor();
+  let n = 0;
+  for (const span of $('text').querySelectorAll('.verse p:not(.parallel) .t')) {
+    if (!r.intersectsNode(span)) continue;
+    const pre = document.createRange();
+    pre.selectNodeContents(span);
+    const len = pre.toString().length;
+    let a = 0, b = len;
+    if (span.contains(r.startContainer)) { pre.setEnd(r.startContainer, r.startOffset); a = pre.toString().length; pre.selectNodeContents(span); }
+    if (span.contains(r.endContainer)) { pre.setEnd(r.endContainer, r.endOffset); b = pre.toString().length; }
+    const v = Number(span.closest('.verse').dataset.v), text = verseText(v);
+    if (b <= a || !text.slice(a, b).trim()) continue;
+    setPart(state.hl, passage, v, a, b, color, version, text.slice(a, b), text);
+    n++;
+  }
+  if (!n) return false;
+  s.removeAllRanges(); part = null; sel.clear();
+  save(); paintStudy(); renderBar();
+  toast(color ? '🖍 ' + t('hlPainted') : '⌫ ' + t('hlErased'));
+  return true;
+}
+export function renderHlBar() {
+  const on = hlAuto();
+  $('hlAuto').setAttribute('aria-pressed', String(on));
+  $('hlAutoBar').hidden = !on;
+  if (!on) return;
+  const pick = c => () => { lsSet('dailybible.hlColor', c); renderHlBar(); };
+  $('hlAutoBar').replaceChildren(...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'aria-label': t('color_' + c), 'aria-pressed': String(hlColor() === c), onclick: pick(c) })),
+    el('button', { type: 'button', class: 'swatch clear', 'aria-label': t('hlClear'), 'aria-pressed': String(hlColor() === 'erase'), onclick: pick('erase') }, '⌫'),
+    el('span', { class: 'small' }, hlColor() === 'erase' ? t('hlEraseHint') : t('hlAutoHint')));
 }
 
 function mark(patch) {
@@ -326,6 +369,11 @@ export function initStudy(goTo) {
   $('selCopy').onclick = copy;
   $('selShare').onclick = share;
   $('selImage').onclick = openImage;
+  $('selToday').onclick = () => {
+    const [r] = rangesOf(passage, sel);
+    state.myVerses = setMyVerse(state.myVerses, today(), r);
+    save(); clearSel(); toast('✦ ' + t('votdSet'));
+  };
   $('selDict').onclick = () => openDict({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
     verses: [...sel].sort((a, b) => a - b).map(n => ({ n, text: verseText(n) })) });
   $('wordsQ').oninput = () => renderWords($('wordList'), $('wordsQ').value.trim());
@@ -359,12 +407,22 @@ export function initStudy(goTo) {
     if (isView('mine')) renderNotes();
   };
   onNotes(() => { paintStudy(); if (isView('mine') && !$('noteDlg').open) renderNotes(); });
-  document.addEventListener('selectionchange', () => { clearTimeout(selTimer); selTimer = setTimeout(readSelection, 300); });
+  // 형광펜을 켜 두면: 마우스는 놓을 때, 터치는 고르기 손잡이를 다 옮기고 잠시 멈췄을 때 칠합니다
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  document.addEventListener('selectionchange', () => {
+    clearTimeout(selTimer);
+    if (hlAuto()) { if (coarse) selTimer = setTimeout(autoPaint, 900); return; }
+    selTimer = setTimeout(readSelection, 300);
+  });
+  $('text').addEventListener('mouseup', e => { if (e.button === 0 && hlAuto()) setTimeout(autoPaint, 0); });
+  $('hlAuto').onclick = () => { lsSet('dailybible.hlAuto', hlAuto() ? '0' : '1'); renderHlBar(); };
+  renderHlBar();
   addEventListener('keydown', e => { if (e.key === 'Escape' && sel.size && !document.querySelector('dialog[open]')) clearSel(); });
 }
 
 /** 언어를 바꿨을 때 */
 export function renderStudy() {
+  renderHlBar();
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-label', t('color_' + b.dataset.c));
   paintStudy();
   renderBar();
