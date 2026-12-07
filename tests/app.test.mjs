@@ -379,3 +379,18 @@ test('기도 횟수: 날마다 더하고 주·달·전체로', async () => {
   assert.equal(prayDays([n, n])['2026-12-06'], 4);
   assert.equal(cleanNote(JSON.parse(JSON.stringify(n))).pray.cnt['2026-12-06'], 2, '저장했다 다시 읽어도');
 });
+
+test('회의 노트: 할 일 정리·지난 회의 할 일 이어 가기·회의록 글', async () => {
+  const { cleanNote, carryActs, filledText, meetingText, actsDone } = await import('../js/study.js');
+  const a = cleanNote({ id: 'mta1', nb: 'meeting', title: '임원회의', f: { date: '2026-12-06', mtype: '임원회의', time: '7pm', decide: '성탄 예배' }, acts: [{ x: '순서지', who: '김' }, { x: '음향', done: '2026-12-06' }, { x: ' ' }], updated: 1 });
+  assert.equal(a.acts.length, 2); assert.ok(a.acts[0].id); assert.equal(a.f.time, undefined);
+  assert.deepEqual(actsDone(a), { done: 1, total: 2 });
+  const b = { id: 'mtb1', nb: 'meeting', f: { date: '2026-12-13', mtype: '임원회의' }, acts: [] };
+  const c = carryActs({ mta1: a }, b);
+  assert.equal(c.length, 1); assert.equal(c[0].x, '순서지'); assert.equal(c[0].from, a.acts[0].id);
+  assert.equal(carryActs({ mta1: a }, { ...b, acts: c }).length, 0); // 이미 가져온 것은 다시 안 나옴
+  assert.equal(carryActs({ mta1: a }, { ...b, f: { ...b.f, mtype: '교사 회의' } }).length, 0);
+  assert.equal(filledText('■ 보고\n- \n\n■ 논의\n- 예산\n  의견:'), '■ 논의\n- 예산');
+  const txt = meetingText(a, k => k, () => '');
+  assert.match(txt, /\[f_decide\]\n성탄 예배/); assert.match(txt, /☐ 순서지 — 김/); assert.match(txt, /☑ 음향/);
+});

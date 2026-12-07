@@ -10,6 +10,8 @@ import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { parseRef } from './ref.js';
 import { glossOf } from './study.js';
+import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
+import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
@@ -21,13 +23,13 @@ let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }]
 const sel = new Set();
 let part = null; // 절 안의 몇 글자를 고른 때 { v, s, e, text }
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
-const nbName = nb => (/^(memo|sermon|qt|prayer|family|study)$/.test(nb) ? t('nb_' + nb) : nb);
+const nbName = nb => (/^(memo|sermon|qt|prayer|family|study|meeting)$/.test(nb) ? t('nb_' + nb) : nb);
 // 노트북마다 아이콘·색 (직접 만든 노트북은 책갈피·회색)
-const NB_STYLE = { memo: ['note', 'amber'], sermon: ['church', 'blue'], qt: ['sun', 'teal'], prayer: ['pray', 'purple'], family: ['home', 'green'], study: ['school', 'coral'] };
+const NB_STYLE = { memo: ['note', 'amber'], sermon: ['church', 'blue'], qt: ['sun', 'teal'], prayer: ['pray', 'purple'], family: ['home', 'green'], study: ['school', 'coral'], meeting: ['clipboard', 'indigo'] };
 const nbStyle = nb => NB_STYLE[nb] || ['bookmark', 'gray'];
 const nbIcon = (nb, size = 18) => el('span', { class: `nb-ico nb-${nbStyle(nb)[1]}` }, icon(nbStyle(nb)[0], size));
 // 칸마다 아이콘
-const FIELD_ICON = { date: 'cal', speaker: 'user', place: 'pin', series: 'bookmark', leader: 'user', people: 'users', hymn: 'music', group: 'users', lesson: 'dict', apply: 'bulb', observe: 'search', prayLine: 'pray', share: 'users', questions: 'dict' };
+const FIELD_ICON = { date: 'cal', speaker: 'user', place: 'pin', series: 'bookmark', leader: 'user', people: 'users', hymn: 'music', group: 'users', lesson: 'dict', apply: 'bulb', observe: 'search', prayLine: 'pray', share: 'users', questions: 'dict', time: 'clock', mtype: 'clipboard', scribe: 'pen', absent: 'user', agenda: 'tally', decide: 'check', next: 'cal' };
 const metaItem = (ic, text) => el('span', { class: 'nc-mi' }, icon(ic, 14), text);
 
 /** 「요한복음 3장 16–17절」 「John 3:16–17」 */
@@ -457,13 +459,27 @@ function noteCard(n) {
       el('h3', {}, noteLabel(n, t('noteUntitled'))),
       prayer ? prayMeta(n) : fieldMeta(n),
       n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, 4).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null,
-      n.body ? el('p', { class: 'note-snippet' }, n.body.slice(0, 200)) : null,
-      prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null),
+      (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, (n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200)) : null,
+      prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
+      n.nb === 'meeting' ? actsRow(n) : null),
     el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
       e.stopPropagation();
       if (!confirm(t('noteDeleteAsk'))) return;
       deleteNote(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted'));
     } }, icon('trash', 17)));
+}
+// 회의 노트 카드: 결정 사항 한 줄, 못 끝낸 할 일 (동그라미를 누르면 마침)
+function actsRow(n) {
+  const open = (n.acts || []).filter(a => !a.done);
+  const dec = (n.f?.decide || '').trim().split('\n')[0];
+  if (!open.length && !dec) return null;
+  const toggle = a => e => { e.stopPropagation(); const c = structuredClone(n); c.acts.find(x => x.id === a.id).done = today(); putNote(c); toast(t('mtActDone')); };
+  return el('div', { class: 'mt-card' },
+    dec ? el('div', { class: 'mt-dec' }, icon('check', 14, 2.2), el('span', {}, dec)) : null,
+    ...open.slice(0, 3).map(a => el('div', { class: 'mt-act' + (a.due && a.due < today() ? ' late' : '') },
+      el('button', { type: 'button', class: 'chk', 'aria-label': t('mtActDone'), onclick: toggle(a) }, icon('check', 12, 2.4)),
+      el('span', { class: 'mt-x' }, a.x), a.who ? el('span', { class: 'mt-who' }, a.who) : null, a.due ? el('span', { class: 'mt-due' }, a.due.slice(5).replace('-', '/')) : null)),
+    open.length > 3 ? el('small', { class: 'mt-more' }, fill(t('mtMore'), { n: open.length - 3 })) : null);
 }
 // 「기도했어요」 한 번 누를 때마다 오늘 횟수 +1
 function prayedRow(n) {
@@ -500,7 +516,7 @@ function renderNbFilter(chip) {
   for (const k of tagKeys(nb)) {
     const vals = tags[k] || [];
     if (!vals.length) continue;
-    const name = k === 'who' ? t('prayWho') : t('f_' + k);
+    const name = k === 'who' ? t('prayWho') : t(`f_${nb}_${k}`) || t('f_' + k);
     parts.push(row(el('span', { class: 'small chip-label' }, name), chip(fill(t('allOf'), { k: name }), !filter.tags[k], () => { filter.tags = { ...filter.tags, [k]: '' }; renderNotes(); }),
       ...vals.map(v => chip(v, filter.tags[k] === v, setTag(k, v)))));
   }
@@ -511,7 +527,12 @@ function fieldMeta(n) {
   const fs = fieldsOf(n.nb);
   if (!fs.length) return null;
   const f = n.f || {};
-  const items = [metaItem('cal', noteDay(n)), ...fs.filter(([k, kind]) => (kind === 'tag' || k === 'series' || k === 'lesson') && f[k]).map(([k]) => metaItem(FIELD_ICON[k] || 'bookmark', f[k]))];
+  const items = [metaItem('cal', noteDay(n) + (f.time ? ' ' + f.time : '')), ...fs.filter(([k, kind]) => (kind === 'tag' || k === 'series' || k === 'lesson') && f[k]).map(([k]) => metaItem(FIELD_ICON[k] || 'bookmark', f[k]))];
+  if (n.nb === 'meeting') {
+    const a = actsDone(n);
+    if (f.people) items.push(metaItem('users', fill(t('mtPeopleN'), { n: f.people.split(/[,，、·]/).filter(x => x.trim()).length })));
+    if (a.total) items.push(el('span', { class: 'nc-mi' + (a.done === a.total ? ' all' : '') }, icon('check', 14), fill(t('mtActsSum'), { d: a.done, n: a.total })));
+  }
   return el('div', { class: 'nc-meta' }, ...items);
 }
 function prayMeta(n) {
@@ -575,6 +596,7 @@ function renderEditor() {
   options($('noteStatus'), PRAY_STATUS.map(k => [k, t(k)]), editing.status || 'praying');
   renderPray();
   renderFields();
+  renderMeet();
   const nb = editing.nb;
   $('noteDlgIcon').replaceChildren(nbIcon(nb, 20));
   $('noteDlgTitle').textContent = editing.id ? nbName(nb) : fill(t('noteNewOf'), { nb: nbName(nb) });
@@ -596,18 +618,68 @@ function renderFields() {
   const field = ([k, kind]) => {
     const attrs = { 'data-k': k, oninput: e => { f[k] = e.target.value; } };
     let input;
-    if (kind === 'area') input = el('textarea', { ...attrs, rows: 3, maxlength: 4000 });
+    if (kind === 'area' || kind === 'top') input = el('textarea', { ...attrs, rows: kind === 'top' ? 7 : 3, maxlength: 4000, placeholder: t(`ph_${editing.nb}_${k}`) || t('ph_' + k) || '' });
     else if (kind === 'date') input = el('input', { ...attrs, type: 'date' });
+    else if (kind === 'time') input = el('input', { ...attrs, type: 'time' });
     else {
-      input = el('input', { ...attrs, maxlength: 200, autocomplete: 'off', placeholder: t('ph_' + k) || '', ...(kind === 'tag' ? { list: 'fl-' + k } : {}) });
+      input = el('input', { ...attrs, maxlength: 200, autocomplete: 'off', placeholder: t(`ph_${editing.nb}_${k}`) || t('ph_' + k) || '', ...(kind === 'tag' ? { list: 'fl-' + k } : {}) });
     }
     input.value = f[k] || '';
-    return el('label', { class: `nf nf-${kind}` }, el('span', { class: 'nf-l' }, icon(FIELD_ICON[k] || 'note', 14), t('f_' + k)), input,
+    return el('label', { class: `nf nf-${kind === 'top' ? 'area' : kind}` }, el('span', { class: 'nf-l' }, icon(FIELD_ICON[k] || 'note', 14), t(`f_${editing.nb}_${k}`) || t('f_' + k)), input,
       kind === 'tag' && past[k] ? el('datalist', { id: 'fl-' + k }, ...[...past[k]].map(v => el('option', { value: v }))) : null);
   };
   const short = fs.filter(([, kind]) => kind !== 'area'), long = fs.filter(([, kind]) => kind === 'area');
   $('noteFields').hidden = !short.length; $('noteFields').replaceChildren(...short.map(field));
   $('noteFieldsAfter').hidden = !long.length; $('noteFieldsAfter').replaceChildren(...long.map(field));
+}
+// 회의 노트: 양식 고르기(위) · 할 일 목록 · 지난 회의 할 일 가져오기 · 회의록 공유(아래)
+function applyTpl(id) {
+  const tp = meetingTpl(id, state.lang), f = (editing.f ||= {});
+  const filled = (f.agenda || '').trim() || $('noteBody').value.trim();
+  if (filled && !confirm(t('mtTplAsk'))) return;
+  f.agenda = tp.agenda; $('noteBody').value = tp.body;
+  if (!$('noteTitle').value.trim()) $('noteTitle').value = tp.title;
+  if (!f.mtype) f.mtype = tp.title;
+  renderEditor();
+}
+function renderMeet() {
+  const on = editing.nb === 'meeting';
+  $('meetTpl').hidden = $('meetBox').hidden = !on;
+  if (!on) return;
+  $('meetTpl').replaceChildren(el('span', { class: 'mt-tpl-l' }, icon('clipboard', 14), t('mtTpl')),
+    el('div', { class: 'mt-tpls' }, ...MEETING_TPLS.map(id => { const tp = meetingTpl(id, state.lang); return el('button', { type: 'button', class: 'chip', onclick: () => applyTpl(id) }, icon(tp.icon, 15), tp.name); })));
+  const acts = (editing.acts ||= []);
+  const row = a => el('li', { class: 'mt-row' + (a.done ? ' done' : '') },
+    el('button', { type: 'button', class: 'chk' + (a.done ? ' on' : ''), 'aria-pressed': String(!!a.done), onclick: () => { a.done = a.done ? '' : today(); renderMeet(); } }, icon('check', 12, 2.4)),
+    el('input', { class: 'mt-x', value: a.x, maxlength: 300, oninput: e => { a.x = e.target.value; } }),
+    el('input', { class: 'mt-who', value: a.who, maxlength: 60, placeholder: t('mtWho'), list: 'mtWhoList', oninput: e => { a.who = e.target.value; } }),
+    el('input', { class: 'mt-due', type: 'date', value: a.due, title: t('mtDue'), oninput: e => { a.due = e.target.value; } }),
+    el('button', { type: 'button', class: 'ibtn mt-del', 'aria-label': t('noteDelete'), onclick: () => { acts.splice(acts.indexOf(a), 1); renderMeet(); } }, icon('close', 14)));
+  const who = new Set(); for (const n of Object.values(notes)) for (const a of n.acts || []) if (a.who) who.add(a.who);
+  for (const p of (editing.f?.people || '').split(/[,，、·]/)) if (p.trim()) who.add(p.trim());
+  const carry = carryActs(notes, { ...editing, f: editing.f || {} });
+  const sum = actsDone({ acts });
+  $('meetBox').replaceChildren(...[
+    el('div', { class: 'mt-head' }, el('span', {}, icon('check', 15, 2.2), t('mtActs')), sum.total ? el('small', {}, fill(t('mtActsSum'), { d: sum.done, n: sum.total })) : null),
+    carry.length ? el('button', { type: 'button', class: 'mt-carry', onclick: () => { acts.unshift(...carry); renderMeet(); } }, icon('refresh', 15), fill(t('mtCarry'), { n: carry.length })) : null,
+    el('ul', { class: 'mt-list' }, ...acts.map(row)),
+    el('div', { class: 'mt-add' }, el('input', { id: 'mtNew', maxlength: 300, placeholder: t('mtActPh'), autocomplete: 'off', enterkeyhint: 'done', onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addAct(); } } }),
+      el('button', { type: 'button', class: 'chip', onclick: addAct }, icon('plus', 15), t('prayLogAdd'))),
+    el('datalist', { id: 'mtWhoList' }, ...[...who].map(v => el('option', { value: v }))),
+    el('button', { type: 'button', class: 'mt-share', onclick: shareMinutes }, icon('share', 16), t('mtShare'))].filter(Boolean));
+}
+function addAct() {
+  const x = $('mtNew')?.value.trim();
+  if (!x) return;
+  editing.acts.push({ id: newId(), x, who: '', due: '', done: '' });
+  renderMeet();
+  $('mtNew').focus();
+}
+async function shareMinutes() {
+  const n = { ...editing, title: $('noteTitle').value.trim(), body: $('noteBody').value, acts: cleanActs(editing.acts || []) };
+  const text = meetingText(n, t, r => rangeLabel(r));
+  if (navigator.share) { try { await navigator.share({ title: n.title || t('nb_meeting'), text }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  try { await navigator.clipboard.writeText(text); toast(t('mtShared')); } catch { toast(t('error')); }
 }
 // 「요 3:16-21」처럼 적어 말씀 연결
 function addRefFromInput() {
@@ -738,9 +810,11 @@ export function initStudy(goTo) {
       if (!editing.id && !editing.pray.log.length) editing.pray.log.push({ d: today(), x: t('prayLogStart') });
     }
     if ($('noteRefInput').value.trim()) addRefFromInput();
-    const { pray, f, ...rest } = editing;
+    if (editing.nb === 'meeting') addAct(); // 할 일 칸에 써 두고 저장만 눌렀을 때
+    const { pray, f, acts, ...rest } = editing;
+    const meet = editing.nb === 'meeting' && acts?.length ? { acts: cleanActs(acts) } : {};
     const fields = cleanFields(f || {});
-    const note = putNote({ ...rest, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, status: prayer ? editing.status || 'praying' : '' });
+    const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, status: prayer ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
     if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로

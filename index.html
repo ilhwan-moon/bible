@@ -213,6 +213,7 @@
       <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
       <div class="row"><button id="noteDelete" type="button" class="ghost danger" data-t="noteDelete" data-icon="trash" data-icon-size="18">지우기</button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
     </div>
+    <div id="meetTpl" class="mt-tpl" hidden></div>
     <label><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
     <div class="row">
       <label><span data-t="notebook">노트북</span><select id="noteNb"></select></label>
@@ -241,6 +242,7 @@
       <p id="noteRefErr" class="small danger" hidden></p></div>
     <label><span id="noteBodyLbl" data-t="noteBody">내용</span><textarea id="noteBody" rows="14" maxlength="20000"></textarea></label>
     <div id="noteFieldsAfter" class="note-fields after" hidden></div>
+    <div id="meetBox" class="mt-box" hidden></div>
   </form>
 </dialog>
 
