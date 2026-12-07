@@ -28,61 +28,97 @@ export function eventsAround(events, now, days = 14) {
 }
 
 const LOCALE = { ko: 'ko-KR', en: 'en-US', es: 'es-US' };
-function dayLabel(d, now) {
-  if (d === now) return t('evToday');
-  if (d === addDays(now, 1)) return t('evTomorrow');
-  const dt = new Date(d + 'T12:00:00');
-  return dt.toLocaleDateString(LOCALE[state.lang] || 'en-US', { month: 'numeric', day: 'numeric', weekday: 'short' });
-}
-const when = (e, now) => [e.start === e.end || e.start <= now ? null : `${dayLabel(e.start, now)} – ${dayLabel(e.end, now)}`, e.time ? `${e.time}${e.until && e.until !== e.time ? '–' + e.until : ''}` : null].filter(Boolean).join(' · ');
+const loc = () => LOCALE[state.lang] || 'en-US';
+const dt = d => new Date(d + 'T12:00:00');
+const md = d => dt(d).toLocaleDateString(loc(), { month: 'short', day: 'numeric' });
+const wk = d => dt(d).toLocaleDateString(loc(), { weekday: 'short' });
 
-function eventRow(e, now, same) {
-  const d = new Date((e.start < now ? now : e.start) + 'T12:00:00');
-  return el('li', { class: 'ev-row' + (e.start <= now ? ' now' : '') + (same ? ' same' : '') },
-    el('div', { class: 'ev-date' }, same ? null : el('b', {}, String(d.getDate())), same ? null : el('small', {}, d.toLocaleDateString(LOCALE[state.lang] || 'en-US', { weekday: 'short' }))),
-    el('div', { class: 'ev-what' }, el('b', {}, e.title),
-      (when(e, now) || e.location) ? el('small', {}, [when(e, now), e.location].filter(Boolean).join(' · ')) : null));
+/** 캘린더 「SUN-P EZRA」 = 그 주일 설교자 → 「주일 설교 · Ezra」 */
+const nameCase = s => s.toLowerCase().replace(/(^|[\s.-])(\p{L})/gu, (m, a, b) => a + b.toUpperCase());
+const sunPreacher = e => (/^SUN-?P\s+(.+)$/i.exec(e.title.trim()) || [])[1];
+
+function eventItem(e, now) {
+  const who = sunPreacher(e);
+  const range = e.start !== e.end ? `${md(e.start)} – ${md(e.end)}` : null;
+  const time = e.time ? `${e.time}${e.until && e.until !== e.time ? '–' + e.until : ''}` : null;
+  const meta = [range && el('span', { class: 'ev-tag' }, icon('cal', 13), range),
+    time && el('span', {}, icon('clock', 13), time),
+    e.location && el('span', {}, icon('pin', 13), e.location)].filter(Boolean);
+  return el('li', { class: 'ev-item' + (who ? ' sermon' : '') },
+    who ? el('b', {}, icon('user', 15), `${t('evSunP')} · ${nameCase(who)}`) : el('b', {}, e.title),
+    meta.length ? el('div', { class: 'ev-meta' }, ...meta) : null);
+}
+
+/** 날짜 하나 = 왼쪽 날짜 칸 + 그날 일정들 */
+function dayGroup(day, list, now) {
+  const rel = day === now ? t('evToday') : day === addDays(now, 1) ? t('evTomorrow') : null;
+  return el('li', { class: 'ev-day' + (day === now ? ' today' : '') },
+    el('div', { class: 'ev-tile' }, el('small', {}, wk(day)), el('b', {}, String(dt(day).getDate()))),
+    el('div', { class: 'ev-body' },
+      rel ? el('span', { class: 'ev-rel' }, rel) : null,
+      el('ul', { class: 'ev-items' }, ...[...list].sort((a, b) => !!sunPreacher(b) - !!sunPreacher(a)).map(e => eventItem(e, now)))));
 }
 
 /** 「요한복음 5:39」 같은 글 → 누르면 그 말씀으로 가는 칩 (못 읽으면 글만) */
-function refChip(text, go) {
+function refChip(text, go, cls = 'chip') {
   const [ref] = parseRef(String(text).split(/[;,]/)[0].replace(/\s*[-~–]\s*\d+\s*절?\s*$/, ''));
-  return ref?.chapter ? el('button', { type: 'button', class: 'chip', onclick: () => go({ ...ref, verse: ref.verse || null }) }, icon('book', 14), text) : el('span', {}, text);
+  return ref?.chapter ? el('button', { type: 'button', class: cls, onclick: () => go({ ...ref, verse: ref.verse || null }) }, icon('book', 15), el('span', {}, text), icon('right', 14)) : el('span', { class: cls + ' plain' }, text);
 }
 
 /** 소식지에서 이번 주 언어에 맞는 판 (없으면 있는 것) */
 const pick = b => b?.[state.lang] || b?.ko || b?.en || b?.es || null;
+const HYMN = { ko: /찬송가|찬송\s*\d/, en: /hymn/i, es: /himno/i };
+const hymnOf = b => (b.hymns || []).map(h => h.trim()).filter(h => h && !h.startsWith('※'))
+  .sort((x, y) => (HYMN[state.lang]?.test(y) || 0) - (HYMN[state.lang]?.test(x) || 0))[0];
 
 export function churchCard(go) {
   const c = churchOf(state.church);
   if (!c || !state.churchEvents || !hasChurchFeed(c.id)) return null;
   const now = today();
-  const evBox = el('div', { class: 'ev-box' }, el('p', { class: 'small' }, t('loading')));
+  const evBox = el('div', { class: 'ev-box' }, el('div', { class: 'ev-skel' }, el('i'), el('i'), el('i')));
   const blBox = el('div', { class: 'bl-box', hidden: true });
   const box = el('section', { class: 'card church-feed' },
-    el('div', { class: 'card-head' }, el('h3', {}, icon('church', 18), c.name[state.lang]),
-      c.bulletin ? el('a', { class: 'link', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, t('bulletinOpen'), icon('right', 14)) : null),
+    el('div', { class: 'cf-head' },
+      el('span', { class: 'cf-badge' }, icon('church', 20)),
+      el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub'))),
+      c.bulletin ? el('a', { class: 'cf-open', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, icon('note', 15), t('bulletinOpen')) : null),
     blBox, evBox);
 
-  if (c.events) loadEvents(c).then(d => {
-    const { on, next } = eventsAround(d.events || [], now);
-    const rows = [];
-    if (on.length) rows.push(el('div', { class: 'ev-sec' }, t('evToday')), el('ul', { class: 'ev-list' }, ...on.map((e, i) => eventRow(e, now, i > 0))));
-    if (next.length) rows.push(el('div', { class: 'ev-sec' }, t('evNext')), el('ul', { class: 'ev-list' }, ...next.slice(0, 6).map((e, i, a) => eventRow(e, now, i > 0 && a[i - 1].start === e.start))));
-    evBox.replaceChildren(...(rows.length ? rows : [el('p', { class: 'small' }, t('evNone'))]));
-  }).catch(() => { evBox.replaceChildren(el('p', { class: 'small' }, t('evFail'))); });
-  else evBox.remove();
+  const evs = c.events ? loadEvents(c).then(d => d.events || []) : Promise.resolve(null);
+  evs.then(all => {
+    if (!all) return evBox.remove();
+    const { on, next } = eventsAround(all, now);
+    const days = new Map();
+    for (const e of [...on.map(e => [now, e]), ...next.map(e => [e.start, e])]) days.set(e[0], [...(days.get(e[0]) || []), e[1]]);
+    const groups = [...days].map(([d, l]) => dayGroup(d, l, now));
+    if (!groups.length) return evBox.replaceChildren(el('p', { class: 'ev-empty' }, icon('cal', 18), t('evNone')));
+    const SHOW = 4;
+    const list = el('ol', { class: 'ev-days' }, ...groups.slice(0, SHOW));
+    const more = groups.length > SHOW ? el('button', { type: 'button', class: 'ev-more', onclick: () => { list.append(...groups.slice(SHOW)); more.remove(); } },
+      t('evMore').replace('{n}', groups.length - SHOW), icon('down', 14)) : null;
+    evBox.replaceChildren(el('div', { class: 'cf-sec' }, icon('cal', 15), t('evTitle')), list, ...(more ? [more] : []));
+  }).catch(() => { evBox.replaceChildren(el('p', { class: 'ev-empty' }, t('evFail'))); });
 
-  if (c.bulletin) loadBulletin(c).then(d => {
+  if (c.bulletin) loadBulletin(c).then(async d => {
     const b = { ...pick(d.bulletin) };
     // 소식지 글 뽑기가 칸 이름(Preacher 등)을 제목으로 잘못 잡은 주가 있어 걸러 냅니다
-    if (/^(preacher|sermon|title|설교자?|설교 제목|predicador|serm[oó]n|t[ií]tulo)$/i.test((b.sermonTitle || '').trim())) b.sermonTitle = '';
+    if (/^(preacher|sermon|title|dom|설교자?|설교 제목|predicador|serm[oó]n|t[ií]tulo)$/i.test((b.sermonTitle || '').trim())) b.sermonTitle = '';
     if (!b.sermonTitle && !b.scripture) return;
-    blBox.replaceChildren(
-      el('div', { class: 'bl-top' }, el('small', {}, `${t('bulletinSermon')} · ${(d.bulletin.date || '').slice(5).replace('-', '/')}`), b.sermonTitle ? el('b', { class: 'bl-title' }, b.sermonTitle) : null),
-      el('div', { class: 'bl-meta' }, b.preacher ? el('span', {}, b.preacher) : null,
-        b.scripture ? refChip(b.scripture, go) : null),
-      b.memoryVerseRef ? el('div', { class: 'bl-memory' }, el('small', {}, t('bulletinMemory')), refChip(b.memoryVerseRef, go)) : null);
+    const day = d.bulletin.date || '';
+    // 설교자가 비면 교회 캘린더의 그 주일 「SUN-P …」에서 찾습니다
+    if (!b.preacher && day) {
+      const sp = (await evs.catch(() => null) || []).find(e => e.start === day && sunPreacher(e));
+      if (sp) b.preacher = nameCase(sunPreacher(sp));
+    }
+    const hymn = hymnOf(b);
+    blBox.replaceChildren(...[
+      el('div', { class: 'bl-eyebrow' }, el('span', {}, icon('sparkle', 14), t('bulletinSermon')), day ? el('time', {}, md(day)) : null),
+      b.sermonTitle ? el('b', { class: 'bl-title' }, b.sermonTitle) : null,
+      b.preacher ? el('div', { class: 'bl-preacher' }, icon('user', 15), b.preacher) : null,
+      b.scripture ? refChip(b.scripture, go, 'bl-verse') : null,
+      (b.memoryVerseRef || hymn) ? el('div', { class: 'bl-rows' },
+        b.memoryVerseRef ? el('div', { class: 'bl-row' }, icon('bookmark', 16), el('small', {}, t('bulletinMemory')), refChip(b.memoryVerseRef, go, 'bl-link')) : null,
+        hymn ? el('div', { class: 'bl-row' }, icon('music', 16), el('small', {}, t('bulletinHymn')), el('span', { class: 'bl-hymn' }, hymn)) : null) : null].filter(Boolean));
     blBox.hidden = false;
   }).catch(() => {});
   return box;
