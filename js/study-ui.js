@@ -11,7 +11,7 @@ import { today } from './plans.js';
 import { findRefs, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
-import { NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
+import { NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, setArchived, sortNotes } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
@@ -400,10 +400,10 @@ async function shareImage() {
 }
 
 // ── 노트 화면
-let filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {} }, tab = 'marks', markFilter = { color: '', icon: '' };
+let filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {}, archived: false }, tab = 'marks', markFilter = { color: '', icon: '' };
 export function openNotes(f = {}) {
   const { tab: want, ...rest } = f;
-  filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {}, ...rest };
+  filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {}, archived: false, ...rest };
   tab = want || (rest.ref || rest.nb || rest.q ? 'notes' : tab);
   $('notesQ').value = filter.q;
   showView('mine');
@@ -427,7 +427,7 @@ function renderNotes() {
   if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
   const count = {};
-  for (const n of Object.values(notes)) if (!n.deleted) count[n.nb] = (count[n.nb] || 0) + 1;
+  for (const n of Object.values(notes)) if (!n.deleted && !n.archived) count[n.nb] = (count[n.nb] || 0) + 1;
   const nbChip = (nb, label, on, onclick) => el('button', { type: 'button', class: `chip nb-chip${nb ? ' nb-' + nbStyle(nb)[1] : ''}`, 'aria-pressed': String(on), onclick },
     nb ? icon(nbStyle(nb)[0], 16) : icon('columns', 16), label, count[nb] || (!nb && Object.values(count).reduce((a, b) => a + b, 0)) ? el('span', { class: 'nb-n' }, String(nb ? count[nb] : Object.values(count).reduce((a, b) => a + b, 0))) : null);
   $('notebooks').replaceChildren(
@@ -442,17 +442,35 @@ function renderNotes() {
   const list = sortNotes(listNotes(notes, filter), view.sort, state.lang);
   const q = filter.q.trim();
   // 「모두」: 한눈에 보는 현황 + 챙길 것 + 노트북별 최근 노트 (찾는 중이거나 말씀으로 거를 때는 노트북별로 묶은 목록)
-  if (!filter.nb && !filter.ref && !q && list.length) { $('noteList').replaceChildren(...noteHub(list)); return; }
+  const arcBar = archiveBar();
+  if (!filter.nb && !filter.ref && !q && !filter.archived && list.length) { $('noteList').replaceChildren(...noteHub(list), ...(arcBar ? [arcBar] : [])); return; }
   if (!list.length) {
-    $('noteList').replaceChildren(el('div', { class: 'empty-state' },
+    $('noteList').replaceChildren(...(arcBar ? [arcBar] : []), el('div', { class: 'empty-state' },
       filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
-      el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'prayEmpty' : 'noteEmpty')),
-      narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew'))));
+      el('p', {}, q ? fill(t('srtNoHit'), { q }) : filter.archived ? t('archiveEmpty') : t(narrowed ? 'prayEmpty' : 'noteEmpty')),
+      narrowed || q || filter.archived ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew'))));
     return;
   }
-  const board = filter.nb === 'meeting' && !narrowed && !q ? actsBoard(listNotes(notes, { nb: 'meeting' })) : null;
-  $('noteList').replaceChildren(...[board, filter.nb ? sortBar(filter.nb, view, list.length) : el('div', { class: 'ns-bar' }, el('div', { class: 'ns-row' }, el('span', { class: 'ns-n' }, fill(t(q ? 'srtHits' : 'fewerNotes'), { n: list.length })))),
-    ...groupedList(filter.nb, list, view.group, view.sort, filter.nb || '*')].filter(Boolean));
+  const board = filter.nb === 'meeting' && !narrowed && !q && !filter.archived ? actsBoard(listNotes(notes, { nb: 'meeting' })) : null;
+  $('noteList').replaceChildren(...[filter.archived ? arcBar : null, board, filter.nb ? sortBar(filter.nb, view, list.length) : el('div', { class: 'ns-bar' }, el('div', { class: 'ns-row' }, el('span', { class: 'ns-n' }, fill(t(q ? 'srtHits' : 'fewerNotes'), { n: list.length })))),
+    ...groupedList(filter.nb, list, view.group, view.sort, filter.nb || '*'), filter.archived ? null : arcBar].filter(Boolean));
+}
+
+// ── 보관함: 지우지 않고 치워 둔 노트 (목록·현황에서 빠지고, 여기서 다시 꺼낼 수 있음)
+function archiveBar() {
+  const n = listNotes(notes, { nb: filter.nb, archived: true }).length;
+  if (!filter.archived) return n ? el('button', { type: 'button', class: 'arc-open', onclick: () => { filter.archived = true; renderNotes(); } },
+    icon('archive', 16), el('span', {}, filter.nb ? fill(t('archiveNbN'), { nb: nbName(filter.nb), n }) : fill(t('archiveN'), { n })), icon('right', 14)) : null;
+  return el('div', { class: 'arc-head' },
+    el('div', { class: 'arc-title' }, icon('archive', 18), el('b', {}, filter.nb ? fill(t('archiveNb'), { nb: nbName(filter.nb) }) : t('archiveBox')), el('span', { class: 'ng-n' }, String(n)),
+      el('button', { type: 'button', class: 'arc-back', onclick: () => { filter.archived = false; renderNotes(); } }, icon('left', 14), t('archiveBack'))),
+    el('p', {}, t('archiveHint')));
+}
+function toggleArchive(n) {
+  const back = Boolean(n.archived);
+  putNote(setArchived(n, back ? '' : today()));
+  toast(t(back ? 'noteRestored' : 'noteArchived'));
+  refreshPeek();
 }
 
 // ── 노트북 안 정렬·묶음 (노트북마다 고른 것을 기억합니다)
@@ -700,7 +718,7 @@ function cardParts(n) {
         st === 'answered' && p.answer ? el('div', { class: 'nc-answer' }, icon('sparkle', 15), el('span', {}, ...linkRefs(firstLine(p.answer)))) : null,
         snippetEl(n, searching ? n.body : ''),
         !searching && last && p.log.length > 1 && st === 'praying' ? el('div', { class: 'nc-line log' }, icon('refresh', 14), el('b', {}, last.d.slice(5).replace('-', '/')), el('span', {}, last.x)) : null,
-        st === 'praying' ? prayedRow(n) : null]];
+        st === 'praying' && !n.archived ? prayedRow(n) : null]];
     }
     case 'meeting': {
       const a = actsDone(n), ppl = peopleOf(f.people);
@@ -747,7 +765,9 @@ const qWords = () => filter.q.toLowerCase().split(/\s+/).filter(w => w.length > 
 function noteCard(n) {
   const [lead, parts] = cardParts(n);
   return el('article', { class: `note-card nc-${/^(memo|sermon|qt|prayer|family|study|meeting)$/.test(n.nb) ? n.nb : 'custom'} nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
-    lead, el('div', { class: 'nc-main' }, ...parts.filter(Boolean)),
+    lead, el('div', { class: 'nc-main' }, ...[n.archived ? el('span', { class: 'arc-badge' }, icon('archive', 12), fill(t('archiveOn'), { d: shortDay(n.archived) })) : null, ...parts].filter(Boolean)),
+    el('button', { type: 'button', class: 'ibtn nc-arc', title: t(n.archived ? 'noteUnarchive' : 'noteArchive'), 'aria-label': t(n.archived ? 'noteUnarchive' : 'noteArchive'),
+      onclick: e => { e.stopPropagation(); toggleArchive(n); } }, icon(n.archived ? 'undo' : 'archive', 17)),
     el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
       e.stopPropagation();
       if (!confirm(t('noteDeleteAsk'))) return;
@@ -784,7 +804,7 @@ function prayedOnce(n) {
 const tk = (k, alt) => t(k) ?? t(alt) ?? '';
 function renderNbFilter(chip) {
   const nb = filter.nb, box = $('prayFilter');
-  box.hidden = !nb || (nb !== 'prayer' && !fieldsOf(nb).length);
+  box.hidden = !nb || filter.archived || (nb !== 'prayer' && !fieldsOf(nb).length);
   if (box.hidden) return;
   const all = listNotes(notes, { nb });
   const { years, tags } = nbStats(all, nb);
@@ -873,6 +893,8 @@ export function editNote(n) {
   rich?.closePop();
   renderEditor();
   $('noteDelete').hidden = !n.id;
+  $('noteArchive').hidden = !n.id;
+  $('noteArchive').replaceChildren(icon(n.archived ? 'undo' : 'archive', 18), el('span', {}, t(n.archived ? 'noteUnarchive' : 'noteArchive')));
   $('noteDlg').showModal();
   $('noteDlg').style.setProperty('--dh', $('noteDlg').querySelector('.dialog-head').offsetHeight + 'px'); // 도구 막대가 머리 아래에 붙도록
   if (!n.id) $('noteTitle').focus();
@@ -1130,6 +1152,12 @@ export function initStudy(goTo) {
     if (sel.size) clearSel();
     if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로
     refreshPeek();
+  };
+  $('noteArchive').onclick = () => {
+    if (!editing.id || !notes[editing.id]) return;
+    toggleArchive(notes[editing.id]);
+    $('noteDlg').close();
+    if (isView('mine')) renderNotes();
   };
   $('noteDelete').onclick = () => {
     if (!editing.id || !confirm(t('noteDeleteAsk'))) return;

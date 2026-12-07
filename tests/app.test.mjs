@@ -456,3 +456,15 @@ test('memory verse: same week as the memory app, streak, sync keeps the newer si
   const merged = mergeRemote({ memorized: { '2026-12-06': '2026-12-07' }, updatedAt: 2 }, { memorized: { '2026-11-29': '2026-11-30' }, updatedAt: 1 });
   assert.deepEqual(merged.memorized, { '2026-12-06': '2026-12-07' });
 });
+
+test('notes: archive hides from lists, archive view shows them, restore brings back', async () => {
+  const { listNotes, cleanNote, setArchived } = await import('../js/study.js');
+  const a = cleanNote({ id: 'aaaa1', nb: 'prayer', title: 'A', updated: 1 }), b = cleanNote({ id: 'bbbb2', nb: 'prayer', title: 'B', updated: 2 });
+  const arc = cleanNote(setArchived(b, '2026-12-07'));
+  assert.equal(arc.archived, '2026-12-07');
+  assert.equal(cleanNote({ ...a, archived: 'x' }).archived, undefined);
+  const db = { [a.id]: a, [b.id]: arc };
+  assert.deepEqual(listNotes(db, { nb: 'prayer' }).map(n => n.id), ['aaaa1']);
+  assert.deepEqual(listNotes(db, { nb: 'prayer', archived: true }).map(n => n.id), ['bbbb2']);
+  assert.equal(cleanNote(setArchived(arc, '')).archived, undefined);
+});
