@@ -8,7 +8,7 @@ import { icon } from './icons.js';
 import { schoolCard } from './school.js';
 import { churchCard } from './church.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
-import { itemLabel, refLabel, save, state, t } from './store.js';
+import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes, noteLabel } from './study.js';
 import { notes } from './notes-store.js';
 import { PHOTOS, editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
@@ -89,7 +89,9 @@ export async function renderToday() {
   const start = addDays(now, -weekday(now)), st = stats(state, now.slice(0, 4), now);
   if (!pickDay || pickDay < start || pickDay > addDays(start, 6)) pickDay = now;
   const foot = el('div', { class: 'streak' }, icon('flame', 16), el('span', {}, el('b', {}, fill(t('days'), { n: st.streak })), ` ${t('streak')} · ${t('thisWeek')} `, el('b', {}, `${st.week}${t('chapterUnit')}`)));
-  const head = el('div', { class: 'card-head' }, el('h3', {}, t('weekReading')), el('button', { type: 'button', class: 'link', onclick: openPlanner }, t('plans'), icon('right', 14)));
+  const head = el('div', { class: 'cf-head rd-head' }, el('span', { class: 'cf-badge' }, icon('cal', 20)),
+    el('div', { class: 'cf-name' }, el('h3', {}, t('weekReading')), el('small', { class: 'rd-plans' })),
+    el('button', { type: 'button', class: 'cf-open', onclick: openPlanner }, t('plans'), icon('right', 14)));
   const week = card('', head, el('p', { class: 'small' }, t('loading')));
   const active = state.plans.filter(p => p.start <= addDays(start, 6) && planEnd(p) >= start);
   if (!active.length) {
@@ -97,6 +99,7 @@ export async function renderToday() {
     week.replaceChildren(head, el('div', { class: 'empty-plan' }, el('p', {}, t('todayNoPlan')),
       el('button', { type: 'button', class: 'btn pri', onclick: openPlanner }, t('planChoose'))), foot);
   } else prepare(active).then(() => {
+    head.querySelector('.rd-plans').textContent = active.map(p => planName(p.id, state.lang)).join(' · ');
     const sm = summary(state, active[0], now);
     ringBox.replaceWith(miniRing(sm.total ? sm.done / sm.total : 0));
     const itemsOf = d => active.flatMap(p => day(state, p, d).map(it => ({ ...it, plan: p })));
@@ -109,14 +112,28 @@ export async function renderToday() {
     }));
     const items = itemsOf(pickDay), doneN = items.filter(it => okOf(it, pickDay)).length;
     const when = pickDay === now ? t('guideToday') : t('guideDay').replace('{d}', `${+pickDay.slice(5, 7)}/${+pickDay.slice(8)}`);
-    const todos = items.length ? items.map(it => {
-      const ok = okOf(it, pickDay);
-      return el('div', { class: `todo${ok ? ' ok' : ''}` },
-        el('button', { type: 'button', class: 'chk' + (ok ? ' on' : ''), 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, pickDay, it.i, !it.done, now); save(); renderToday(); } }, icon('check', 14, 2.4)),
-        el('button', { type: 'button', class: 'go', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null, day: pickDay }) },
-          el('span', {}, itemLabel(it), active.length > 1 ? el('small', { class: 'todo-plan' }, planName(it.plan.id, state.lang)) : null), icon('right', 16)));
-    }) : [el('p', { class: 'small' }, t('noToday'))];
-    week.replaceChildren(head, days, el('p', { class: 'plan-name' }, el('span', {}, when), el('span', {}, `${doneN}/${items.length}`)), ...todos, foot);
+    const pct = items.length ? Math.round(doneN / items.length * 100) : 0;
+    const allDone = items.length > 0 && doneN === items.length;
+    const prog = el('div', { class: 'rd-prog' + (allDone ? ' done' : '') },
+      el('div', { class: 'rd-prog-top' }, el('span', {}, allDone ? icon('check', 14, 2.4) : null, allDone ? t('readAllDone') : when), el('b', {}, `${doneN}/${items.length}`)),
+      el('div', { class: 'rd-bar' }, el('i', { style: `width:${pct}%` })));
+    // 읽을 곳 = 책·장 칸 (두 줄 바둑판), 칸을 누르면 읽기, 동그라미는 읽음 표시
+    const tile = it => {
+      const ok = okOf(it, pickDay), name = bookName(it.book), full = refLabel({ book: it.book, chapter: it.chapter });
+      const vs = it.from || it.to ? itemLabel(it).slice(full.length).trim() : '';
+      return el('div', { class: `rd-tile${ok ? ' ok' : ''}` },
+        el('button', { type: 'button', class: 'rd-go', onclick: () => go({ book: it.book, chapter: it.chapter, verse: it.from || null, day: pickDay }) },
+          el('small', {}, name), el('b', {}, full.slice(name.length).trim() || full), vs ? el('span', { class: 'rd-vs' }, vs) : null,
+          null),
+        el('button', { type: 'button', class: 'chk' + (ok ? ' on' : ''), 'aria-pressed': String(ok), 'aria-label': `${itemLabel(it)} ${t('readMark')}`, onclick: () => { setDone(state, it.plan, pickDay, it.i, !it.done, now); save(); renderToday(); } }, icon('check', 14, 2.4)));
+    };
+    const grid = list => el('div', { class: 'rd-grid' + (list.length === 1 ? ' one' : '') }, ...list.map(tile));
+    // 읽기표가 여럿이면 읽기표마다 이름을 달고 따로 묶습니다
+    const groups = active.map(p => [p, items.filter(it => it.plan === p)]).filter(g => g[1].length);
+    const todos = items.length ? (groups.length > 1
+      ? groups.map(([p, list]) => el('div', { class: 'rd-group' }, el('div', { class: 'rd-plan' }, el('span', {}, planName(p.id, state.lang)), el('small', {}, `${list.filter(it => okOf(it, pickDay)).length}/${list.length}`)), grid(list)))
+      : [grid(items)]) : [el('p', { class: 'rd-rest' }, icon('sun', 18), t('noToday'))];
+    week.replaceChildren(head, days, ...(items.length ? [prog] : []), ...todos, foot);
   }, () => week.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
   const church = el('p', { class: 'small church-line' });
   churchLine(now).then(s => { church.textContent = s; church.hidden = !s; });
