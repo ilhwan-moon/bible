@@ -124,6 +124,17 @@ function memoryBox(c, data, now, go, box) {
   box.hidden = false;
 }
 
+/** 소식지(주보 앱)의 그 칸으로 바로: #sec-sermon·#sec-news·#sec-schedule·#sec-serve·#sec-prayer */
+const bulletinAt = (c, sec) => `${c.bulletin.page}?lang=${state.lang}${sec ? '#sec-' + sec : ''}`;
+const BL_SECS = [['news', 'bell', 'blNews'], ['schedule', 'cal', 'blSchedule'], ['serve', 'hand', 'blServe'], ['prayer', 'pray', 'blPrayer']];
+/** 「일정·광고·봉사·기도제목은 소식지에서 자세히」 안내 + 칸 바로가기 */
+function bulletinGuide(c) {
+  return el('div', { class: 'bl-guide' },
+    el('p', {}, icon('note', 16), el('span', {}, t('blGuide'))),
+    el('div', { class: 'bl-jump' }, ...BL_SECS.map(([sec, ic, k]) =>
+      el('a', { href: bulletinAt(c, sec), target: '_blank', rel: 'noopener' }, icon(ic, 15), t(k)))));
+}
+
 /** 날짜 하나 = 왼쪽 날짜 칸 + 그날 일정들 */
 function dayGroup(day, list, now) {
   const rel = day === now ? t('evToday') : day === addDays(now, 1) ? t('evTomorrow') : null;
@@ -173,7 +184,7 @@ export function churchCard(go) {
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub'))),
       c.bulletin ? el('a', { class: 'cf-open', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, icon('note', 15), t('bulletinOpen')) : null),
-    ytBox, blBox, mvBox, evBox);
+    ytBox, blBox, mvBox, evBox, c.bulletin ? bulletinGuide(c) : null);
 
   const mem = c.memoryVerses ? loadMemory(c).then(d => (memoryWeek(d, now) ? d : null)).catch(() => null) : Promise.resolve(null);
   mem.then(d => d && memoryBox(c, d, now, go, mvBox));
@@ -198,7 +209,8 @@ export function churchCard(go) {
     const list = el('ol', { class: 'ev-days' }, ...groups.slice(0, SHOW));
     const more = groups.length > SHOW ? el('button', { type: 'button', class: 'ev-more', onclick: () => { list.append(...groups.slice(SHOW)); more.remove(); } },
       t('evMore').replace('{n}', groups.length - SHOW), icon('down', 14)) : null;
-    evBox.replaceChildren(el('div', { class: 'cf-sec' }, icon('cal', 15), t('evTitle')), list, ...(more ? [more] : []));
+    evBox.replaceChildren(el('div', { class: 'cf-sec' }, icon('cal', 15), t('evTitle'),
+      c.bulletin ? el('a', { class: 'cf-sec-more', href: bulletinAt(c, 'schedule'), target: '_blank', rel: 'noopener' }, t('blMore'), icon('right', 13)) : null), list, ...(more ? [more] : []));
   }).catch(() => { evBox.replaceChildren(el('p', { class: 'ev-empty' }, t('evFail'))); });
 
   if (c.bulletin) loadBulletin(c).then(async d => {

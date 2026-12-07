@@ -978,3 +978,13 @@ mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;bor
 .mv-streak{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:#c0602b}
 html[data-theme=dark] .mv-ref,html[data-theme=dark] .mv-btn.on,html[data-theme=dark] .mv-app{color:#b9a3f5}
 html[data-theme=dark] .mv-eyebrow,html[data-theme=dark] .mv-when.other,html[data-theme=dark] .mv-text sup{color:#a58cf0}
+
+/* 소식지에서 자세히 */
+.cf-sec .cf-sec-more{margin-left:auto;display:inline-flex;align-items:center;gap:1px;font-size:12px;font-weight:650;color:var(--accent);text-decoration:none;letter-spacing:0}
+.bl-guide{display:grid;gap:10px;padding:12px 14px;border-radius:16px;background:var(--surface-2)}
+.bl-guide p{display:flex;align-items:flex-start;gap:8px;margin:0;font-size:13.5px;line-height:1.5;color:var(--muted)}
+.bl-guide p svg{flex:none;margin-top:2px;color:var(--accent)}
+.bl-jump{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.bl-jump a{display:grid;justify-items:center;gap:4px;padding:10px 2px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--line);color:var(--fg);font-size:12px;font-weight:650;text-decoration:none;text-align:center}
+.bl-jump a svg{color:var(--accent)}
+.bl-jump a:hover{box-shadow:0 0 0 1.5px var(--accent)}
