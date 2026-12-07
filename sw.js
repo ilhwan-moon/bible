@@ -1,5 +1,5 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v47';
+const CACHE = 'dailybible-v48';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'design.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
   ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'school', 'memo', 'finds', 'church', 'demo-boot', 'demo'].map(n => `js/${n}.js`),

@@ -14,7 +14,7 @@ const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { 
 /** 저장된 값이나 계정에서 받은 값을 안전한 상태로 바꿉니다. */
 export function clean(s) {
   const nav = (navigator.language || 'ko').slice(0, 2);
-  const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: '', theme: 'system', accent: 'blue',
+  const st = { lang: LANG_COL[nav] !== undefined ? nav : 'en', versions: null, book: 42, chapter: 1, verse: 1, church: 'lacc', theme: 'paper', accent: 'blue',
     fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, churchEvents: true, notify: false, notifyTime: '07:00', ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
@@ -26,7 +26,7 @@ export function clean(s) {
   st.churchEvents = st.churchEvents !== false;
   st.notify = st.notify === true;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(st.notifyTime)) st.notifyTime = '07:00';
-  if (!THEMES.some(x => x.id === st.theme)) st.theme = 'system';
+  if (!THEMES.some(x => x.id === st.theme)) st.theme = 'paper';
   if (!ACCENTS.some(x => x.id === st.accent)) st.accent = 'blue';
   if (!FONTS.ko.some(x => x.id === st.fontKo)) st.fontKo = FONTS.ko[0].id;
   if (!FONTS.latin.some(x => x.id === st.fontLatin)) st.fontLatin = FONTS.latin[0].id;
