@@ -416,10 +416,108 @@ function renderNotes() {
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
   const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean));
   const list = listNotes(notes, filter);
+  // 「모두」: 한눈에 보는 현황 + 챙길 것 + 노트북별 최근 노트 (찾는 중이거나 말씀으로 거를 때는 그냥 목록)
+  if (!filter.nb && !filter.ref && !filter.q.trim() && list.length) { $('noteList').replaceChildren(...noteHub(list)); return; }
+  if (filter.nb === 'meeting' && !narrowed && !filter.q.trim()) { const all = listNotes(notes, { nb: 'meeting' }); if (all.length) { $('noteList').replaceChildren(actsBoard(all), ...list.map(noteCard)); return; } }
   $('noteList').replaceChildren(...(list.length ? list.map(noteCard) : [el('div', { class: 'empty-state' },
     filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon('note', 26)),
     el('p', {}, t(narrowed ? 'prayEmpty' : 'noteEmpty')),
     narrowed ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')))]));
+}
+
+// ── 노트 한눈에 보기 (「모두」)
+const dayDiff = (a, b) => Math.round((Date.parse(a + 'T12:00:00Z') - Date.parse(b + 'T12:00:00Z')) / 864e5);
+const dayOf = ms => { const d = new Date(ms); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const shortDay = d => new Date(d + 'T12:00:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric' });
+/** 모든 회의 노트의 남은 할 일 (기한 지난 것 → 기한 가까운 것 → 기한 없는 것) */
+function openActs(all) {
+  const out = [];
+  for (const n of all) if (n.nb === 'meeting') for (const a of n.acts || []) if (!a.done) out.push({ a, n });
+  return out.sort((x, y) => (x.a.due || '9999').localeCompare(y.a.due || '9999') || noteDay(y.n).localeCompare(noteDay(x.n)));
+}
+function dueLabel(due, now) {
+  if (!due) return null;
+  const k = dayDiff(due, now);
+  return el('span', { class: 'mt-due' + (k < 0 ? ' late' : k <= 2 ? ' soon' : '') }, k < 0 ? fill(t('dueLate'), { n: -k }) : k === 0 ? t('dueToday') : shortDay(due));
+}
+function actLine({ a, n }, now) {
+  const done = e => { e.stopPropagation(); const c = structuredClone(n); c.acts.find(x => x.id === a.id).done = today(); putNote(c); toast(t('mtActDone')); };
+  return el('div', { class: 'nh-act', onclick: () => editNote(n) },
+    el('button', { type: 'button', class: 'chk', 'aria-label': t('mtActDone'), onclick: done }, icon('check', 12, 2.4)),
+    el('div', { class: 'nh-act-main' }, el('b', {}, a.x), el('small', {}, [n.f?.mtype || n.title, a.who].filter(Boolean).join(' · '))),
+    dueLabel(a.due, now));
+}
+/** 노트북마다 한 줄 현황 */
+function nbStat(nb, list, now) {
+  const month = now.slice(0, 7), inMonth = list.filter(n => noteDay(n).startsWith(month)).length;
+  if (nb === 'prayer') { const st = prayStats(list).st; return fill(t('st_prayer'), { p: st.praying, a: st.answered }); }
+  if (nb === 'meeting') { const k = openActs(list).length, next = list.map(n => n.f?.next).filter(d => d && d >= now).sort()[0];
+    return [fill(t('st_meeting'), { k }), next ? fill(t('st_next'), { d: shortDay(next) }) : null].filter(Boolean).join(' · '); }
+  if (nb === 'qt') { const days = new Set(list.map(noteDay)); let s = 0; while (days.has(addDaysISO(now, -s - (days.has(now) ? 0 : 1)))) s++;
+    return fill(t('st_qt'), { m: new Set(list.map(noteDay).filter(d => d.startsWith(month))).size, s }); }
+  if (nb === 'memo') return fill(t('st_memo'), { n: list.length });
+  if (fieldsOf(nb).length) return fill(t('st_month'), { m: inMonth });
+  return fill(t('st_custom'), { n: list.length });
+}
+const addDaysISO = (d, k) => new Date(Date.parse(d + 'T12:00:00Z') + k * 864e5).toISOString().slice(0, 10);
+function noteHub(all) {
+  const now = today(), month = now.slice(0, 7);
+  const acts = openActs(all), late = acts.filter(x => x.a.due && x.a.due < now).length;
+  const praying = all.filter(n => n.nb === 'prayer' && (n.status || 'praying') === 'praying');
+  const stat = (ic, n, label, cls = '') => el('div', { class: 'nh-stat ' + cls }, icon(ic, 16), el('b', {}, String(n)), el('small', {}, label));
+  // 최근 12주 주마다 새로 쓴 노트 수
+  const start = addDaysISO(now, -new Date(now + 'T12:00:00').getDay() - 77);
+  const weeks = Array(12).fill(0);
+  for (const n of all) { const k = Math.floor(dayDiff(dayOf(n.created || n.updated), start) / 7); if (k >= 0 && k < 12) weeks[k]++; }
+  const max = Math.max(1, ...weeks);
+  const board = el('section', { class: 'nh-board' },
+    el('div', { class: 'nh-stats' },
+      stat('note', all.length, t('nhTotal')),
+      stat('plus', all.filter(n => dayOf(n.created || n.updated).startsWith(month)).length, t('nhMonth')),
+      stat('check', acts.length, late ? fill(t('nhOverdue'), { n: late }) : t('nhActs'), late ? 'warn' : ''),
+      stat('pray', praying.length, t('nhPraying'))),
+    el('div', { class: 'nh-weeks' }, el('small', {}, t('nhWeeks')),
+      el('div', { class: 'nh-bars' }, ...weeks.map((c, i) => el('i', { class: i === 11 ? 'now' : '', title: String(c), style: `height:${c ? 18 + 82 * c / max : 6}%` })))));
+  // 챙길 것: 기한 있는 할 일 · 오늘 기도 · 다가오는 회의
+  const watch = [];
+  for (const x of acts.filter(x => x.a.due && dayDiff(x.a.due, now) <= 7).slice(0, 4)) watch.push(actLine(x, now));
+  const notYet = praying.filter(n => !n.pray?.cnt?.[now]);
+  if (notYet.length) watch.push(el('button', { type: 'button', class: 'nh-watch nb-purple', onclick: () => { Object.assign(filter, { nb: 'prayer', year: 0, status: '', tags: {} }); renderNotes(); } },
+    nbIcon('prayer', 16), el('span', {}, fill(t('nhPrayToday'), { n: notYet.length })), icon('right', 15)));
+  const meet = all.filter(n => n.nb === 'meeting' && n.f?.next && n.f.next >= now && dayDiff(n.f.next, now) <= 14).sort((a, b) => a.f.next.localeCompare(b.f.next))[0];
+  if (meet) watch.push(el('button', { type: 'button', class: 'nh-watch nb-indigo', onclick: () => editNote(meet) },
+    nbIcon('meeting', 16), el('span', {}, fill(t('nhNextMeet'), { d: shortDay(meet.f.next), m: meet.f.mtype || meet.title })), icon('right', 15)));
+  const watchBox = el('section', { class: 'nh-sec' }, el('h3', { class: 'nh-h' }, icon('bell', 16), t('nhWatch')),
+    watch.length ? el('div', { class: 'nh-watchlist' }, ...watch) : el('p', { class: 'nh-ok' }, icon('check', 15, 2.2), t('nhWatchNone')));
+  // 노트북별: 머리(아이콘·이름·개수·현황) + 최근 노트 두 개
+  const by = {};
+  for (const n of all) (by[n.nb] ||= []).push(n);
+  const open = nb => () => { Object.assign(filter, { nb, year: 0, status: '', tags: {} }); renderNotes(); };
+  const rank = nb => (NB_ORDER.includes(nb) ? NB_ORDER.indexOf(nb) : 99);
+  const groups = notebooksOf(notes).filter(nb => by[nb]?.length).sort((a, b) => rank(a) - rank(b)).map(nb => {
+    const list = listNotes(notes, { nb }), [ic, color] = nbStyle(nb);
+    return el('section', { class: `nh-nb nb-${color}` },
+      el('button', { type: 'button', class: 'nh-nb-head', onclick: open(nb) }, nbIcon(nb, 18),
+        el('div', { class: 'nh-nb-name' }, el('b', {}, nbName(nb), el('span', { class: 'nb-n' }, String(list.length))), el('small', {}, nbStat(nb, list, now))),
+        el('span', { class: 'nh-more' }, t('nhSeeAll'), icon('right', 14))),
+      el('div', { class: 'nh-rows' }, ...list.slice(0, 2).map(n => el('button', { type: 'button', class: 'nh-row', onclick: () => editNote(n) },
+        el('span', { class: 'nh-t' }, noteLabel(n, t('noteUntitled'))),
+        el('span', { class: 'nh-d' }, nb === 'prayer' ? t(n.status || 'praying') : shortDay(noteDay(n)))))));
+  });
+  const empty = NB_ORDER.filter(nb => !by[nb]?.length);
+  const starts = empty.length ? el('section', { class: 'nh-sec' }, el('h3', { class: 'nh-h' }, icon('plus', 16), t('nhStart')),
+    el('div', { class: 'nh-starts' }, ...empty.map(nb => el('button', { type: 'button', class: `nh-start nb-${nbStyle(nb)[1]}`, onclick: () => editNote({ nb, title: '', body: '', refs: [], status: '', f: {} }) }, nbIcon(nb, 16), nbName(nb))))) : null;
+  return [board, watchBox, el('h3', { class: 'nh-h nh-h2' }, icon('columns', 16), t('nhByNb')), ...groups, starts].filter(Boolean);
+}
+const NB_ORDER = ['sermon', 'qt', 'prayer', 'meeting', 'family', 'study', 'memo'];
+// 회의 노트북 맨 위: 모든 회의의 남은 할 일
+function actsBoard(all) {
+  const now = today(), acts = openActs(all), late = acts.filter(x => x.a.due && x.a.due < now).length;
+  return el('section', { class: 'nh-board nb-indigo mt-board' },
+    el('div', { class: 'mt-head' }, el('span', {}, icon('check', 16, 2.2), t('mtBoard')),
+      el('small', {}, [fill(t('mtOpenN'), { n: acts.length }), late ? fill(t('nhOverdue'), { n: late }) : null].filter(Boolean).join(' · '))),
+    acts.length ? el('div', { class: 'nh-watchlist' }, ...acts.slice(0, 8).map(x => actLine(x, now)),
+      acts.length > 8 ? el('small', { class: 'mt-more' }, fill(t('mtMore'), { n: acts.length - 8 })) : null) : el('p', { class: 'nh-ok' }, icon('check', 15, 2.2), t('mtBoardNone')));
 }
 
 // 기도 현황표: 오늘·이번 주·이번 달·연속, 최근 4주 기도한 날, 기도제목마다 횟수
@@ -478,7 +576,7 @@ function actsRow(n) {
     dec ? el('div', { class: 'mt-dec' }, icon('check', 14, 2.2), el('span', {}, dec)) : null,
     ...open.slice(0, 3).map(a => el('div', { class: 'mt-act' + (a.due && a.due < today() ? ' late' : '') },
       el('button', { type: 'button', class: 'chk', 'aria-label': t('mtActDone'), onclick: toggle(a) }, icon('check', 12, 2.4)),
-      el('span', { class: 'mt-x' }, a.x), a.who ? el('span', { class: 'mt-who' }, a.who) : null, a.due ? el('span', { class: 'mt-due' }, a.due.slice(5).replace('-', '/')) : null)),
+      el('span', { class: 'mt-x' }, a.x), a.who ? el('span', { class: 'mt-who' }, a.who) : null, dueLabel(a.due, today()))),
     open.length > 3 ? el('small', { class: 'mt-more' }, fill(t('mtMore'), { n: open.length - 3 })) : null);
 }
 // 「기도했어요」 한 번 누를 때마다 오늘 횟수 +1
