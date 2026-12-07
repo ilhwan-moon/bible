@@ -21,21 +21,29 @@ export function lessonWeek(now = new Date()) {
 const cache = {};
 const load = w => cache[w] ||= fetch(API + w).then(r => (r.ok ? r.json() : null)).catch(() => (delete cache[w], null));
 
+const DEPT_STYLE = { kindergarten: ['amber', 'sun'], elementary: ['green', 'sparkle'], youthgroup: ['purple', 'users'] };
+
 export function schoolCard() {
   const week = lessonWeek();
   const box = el('section', { class: 'card school', hidden: true });
   load(week).then(data => {
     const rows = DEPTS.filter(k => data?.[k]?.title).map(k => {
-      const l = data[k];
-      return el('div', { class: 'school-row' },
-        el('div', { class: 'school-top' }, el('small', {}, t('school_' + k)), el('b', {}, l.title)),
-        el('div', { class: 'chips' },
-          l.sermon ? el('a', { class: 'chip', href: l.sermon, target: '_blank', rel: 'noopener' }, icon('right', 14, 2), t('schoolVideo')) : null,
-          ...(l.books || []).map(b => el('a', { class: 'chip', href: b.link, target: '_blank', rel: 'noopener' }, icon('note', 14), b.grade))));
+      const l = data[k], [color, ic] = DEPT_STYLE[k];
+      return el('article', { class: `sc-dept nb-${color}` },
+        el('div', { class: 'sc-top' }, el('span', { class: 'sc-pill' }, icon(ic, 14), t('school_' + k))),
+        el('b', { class: 'sc-title' }, l.title),
+        el('div', { class: 'sc-acts' },
+          l.sermon ? el('a', { class: 'sc-play', href: l.sermon, target: '_blank', rel: 'noopener' }, el('span', { class: 'sc-play-ic' }, icon('play', 12)), t('schoolVideo')) : null,
+          ...(l.books || []).map(b => el('a', { class: 'sc-book', href: b.link, target: '_blank', rel: 'noopener' }, icon('note', 14), b.grade))));
     });
     if (!rows.length) return;
-    box.replaceChildren(el('div', { class: 'card-head' }, el('h3', {}, t('schoolTitle')), el('small', {}, t('schoolWeek').replace('{n}', week))), ...rows,
-      el('p', { class: 'small src' }, t('schoolSource')));
+    box.replaceChildren(
+      el('div', { class: 'cf-head' },
+        el('span', { class: 'cf-badge sc-badge' }, icon('school', 20)),
+        el('div', { class: 'cf-name' }, el('h3', {}, t('schoolTitle')), el('small', {}, t('schoolOrg'))),
+        el('span', { class: 'sc-week' }, t('schoolWeek').replace('{n}', week))),
+      el('div', { class: 'sc-list' }, ...rows),
+      el('p', { class: 'sc-src' }, icon('link', 13), t('schoolSource')));
     box.hidden = false;
   });
   return box;
