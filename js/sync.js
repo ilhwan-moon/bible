@@ -12,6 +12,7 @@ export function mergeRemote(local, remote) {
     words: mergeWords(local.words || [], remote.words || []),
     myVerses: mergeMyVerses(local.myVerses || [], remote.myVerses || []),
     ...mergeInk(local, remote),
+    memorized: local.memorized || {}, // 외운 주도 나중에 고친 쪽 그대로 (취소가 되살아나지 않게)
     // 책갈피는 지운 것이 되살아나지 않게 이 기기(나중에 고친 쪽) 것 그대로
     updatedAt: Math.max(local.updatedAt || 0, remote.updatedAt || 0) };
 }
@@ -20,7 +21,7 @@ export function mergeRemote(local, remote) {
 export function reconcile(local, remote, uid) {
   const same = local.owner === uid;
   const other = Boolean(local.owner) && !same; // 다른 계정이 쓰던 기록은 넘기지 않습니다
-  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, plans: [], planGone: {}, done: {}, log: {}, history: {} } : {}), owner: uid };
+  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, memorized: {}, plans: [], planGone: {}, done: {}, log: {}, history: {} } : {}), owner: uid };
   if (same) { // 설정·읽던 곳은 나중에 고친 쪽, 기록은 둘을 합침
     const newer = remote.updatedAt > local.updatedAt;
     return { ...mergeRemote(newer ? remote : local, newer ? local : remote), owner: uid };
@@ -31,6 +32,7 @@ export function reconcile(local, remote, uid) {
     hl: mergeMarks(remote.hl || {}, local.hl || {}),
     words: mergeWords(remote.words || [], local.words || []),
     myVerses: mergeMyVerses(remote.myVerses || [], local.myVerses || []),
+    memorized: { ...(local.memorized || {}), ...(remote.memorized || {}) },
     ...mergeInk(remote, local),
     marks: union(remote.marks || [], local.marks, m => `${m.book}.${m.chapter}.${m.verse || ''}`),
     recent: union(remote.recent || [], local.recent, r => `${r.book}.${r.chapter}`) };

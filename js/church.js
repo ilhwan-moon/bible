@@ -6,10 +6,11 @@ import { $, el } from './dom.js';
 import { icon } from './icons.js';
 import { addDays, today } from './plans.js';
 import { parseRef } from './ref.js';
-import { state, t } from './store.js';
+import { save, state, t } from './store.js';
+import { memoryStreak, memoryText, memoryWeek } from './memory.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
-export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.sermons);
+export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.sermons || churchOf(id)?.memoryVerses);
 
 const cache = {};
 const once = (key, make) => (cache[key] ||= make().catch(e => { delete cache[key]; throw e; }));
@@ -18,6 +19,7 @@ const hour = () => Math.floor(Date.now() / 36e5);
 
 export const loadEvents = c => once('ev:' + c.id + hour(), () => json(`${c.events}?h=${hour()}`));
 export const loadSermons = c => once('yt:' + c.id + hour(), () => json(`${c.sermons}?h=${hour()}`));
+export const loadMemory = c => once('mv:' + c.id + hour(), () => json(`${c.memoryVerses}?h=${hour()}`));
 export const loadBulletin = c => once('bl:' + c.id + hour(), () => json(`${c.bulletin.api}?t=${hour()}`));
 
 /** 그날 걸쳐 있는 일정, 그 뒤 일정 (며칠짜리는 한 번만) */
@@ -89,6 +91,39 @@ function sermonVideo(pick, box, topic) {
   box.hidden = false;
 }
 
+/** 이번 주 성구암송 (성구암송 앱과 같은 구절) — 가리고 외우기, 외웠어요(계정에 저장), 앱에서 열기 */
+function memoryBox(c, data, now, go, box) {
+  let off = 0, hide = false;
+  const draw = () => {
+    const w = memoryWeek(data, addDays(now, off * 7));
+    if (!w) return;
+    const m = memoryText(w.entry, state.lang), done = state.memorized[w.week], streak = memoryStreak(state.memorized, now);
+    const mask = txt => txt.split(/(\s+)/).map(x => (/^\s*$/.test(x) ? x : el('span', { class: 'mv-w' }, [...x][0], el('i', {}, [...x].slice(1).join('')))));
+    const text = el('div', { class: 'mv-text' + (hide ? ' hide' : ''), onclick: e => { const w2 = e.target.closest('.mv-w'); if (hide && w2) w2.classList.toggle('show'); } },
+      ...m.verses.map(v => el('p', {}, el('sup', {}, v.n), ...(hide ? mask(v.text) : [v.text]))));
+    const rel = off === 0 ? t('mvThisWeek') : off < 0 ? t('mvLastWeek') : t('mvNextWeek');
+    box.replaceChildren(
+      el('div', { class: 'mv-head' },
+        el('span', { class: 'mv-eyebrow' }, icon('bookmark', 14), t('mvTitle')),
+        el('div', { class: 'mv-nav' },
+          el('button', { type: 'button', class: 'mv-arrow', 'aria-label': t('mvLastWeek'), onclick: () => { off--; draw(); } }, icon('left', 15)),
+          el('span', { class: 'mv-when' + (off ? ' other' : '') }, rel),
+          el('button', { type: 'button', class: 'mv-arrow', 'aria-label': t('mvNextWeek'), onclick: () => { off++; draw(); } }, icon('right', 15)))),
+      el('div', { class: 'mv-refrow' }, refChip(m.ref, go, 'mv-ref'), m.theme ? el('span', { class: 'mv-theme' }, m.theme) : null),
+      text,
+      el('div', { class: 'mv-actions' },
+        el('button', { type: 'button', class: 'mv-btn' + (hide ? ' on' : ''), 'aria-pressed': String(hide), onclick: () => { hide = !hide; draw(); } }, icon(hide ? 'eye' : 'eyeOff', 15), t(hide ? 'mvShow' : 'mvHide')),
+        el('button', { type: 'button', class: 'mv-btn done' + (done ? ' on' : ''), 'aria-pressed': String(Boolean(done)), onclick: () => {
+          if (done) delete state.memorized[w.week]; else state.memorized = { ...state.memorized, [w.week]: today() };
+          save(); draw();
+        } }, icon('check', 15, 2.4), t(done ? 'mvDone' : 'mvMark')),
+        c.memoryApp ? el('a', { class: 'mv-app', href: `${c.memoryApp}?lang=${state.lang}#${w.week}`, target: '_blank', rel: 'noopener' }, t('mvApp'), icon('right', 14)) : null),
+      streak ? el('small', { class: 'mv-streak' }, icon('flame', 13), t('mvStreak').replace('{n}', streak)) : null);
+  };
+  draw();
+  box.hidden = false;
+}
+
 /** 날짜 하나 = 왼쪽 날짜 칸 + 그날 일정들 */
 function dayGroup(day, list, now) {
   const rel = day === now ? t('evToday') : day === addDays(now, 1) ? t('evTomorrow') : null;
@@ -132,12 +167,16 @@ export function churchCard(go) {
   const evBox = el('div', { class: 'ev-box' }, el('div', { class: 'ev-skel' }, el('i'), el('i'), el('i')));
   const blBox = el('div', { class: 'bl-box', hidden: true });
   const ytBox = el('div', { class: 'yt-box', hidden: true });
+  const mvBox = el('div', { class: 'mv-box', hidden: true });
   const box = el('section', { class: 'card church-feed' },
     el('div', { class: 'cf-head' },
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub'))),
       c.bulletin ? el('a', { class: 'cf-open', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, icon('note', 15), t('bulletinOpen')) : null),
-    ytBox, blBox, evBox);
+    ytBox, blBox, mvBox, evBox);
+
+  const mem = c.memoryVerses ? loadMemory(c).then(d => (memoryWeek(d, now) ? d : null)).catch(() => null) : Promise.resolve(null);
+  mem.then(d => d && memoryBox(c, d, now, go, mvBox));
 
   if (c.sermons) loadSermons(c).then(async d => {
     const p = pickSermon(d.videos || [], now);
@@ -177,6 +216,7 @@ export function churchCard(go) {
       if (sp) b.preacher = nameCase(sunPreacher(sp));
     }
     const hymn = hymnOf(b);
+    if (await mem) b.memoryVerseRef = '';
     blBox.replaceChildren(...[
       el('div', { class: 'bl-eyebrow' }, el('span', {}, icon('sparkle', 14), t('bulletinSermon')), day ? el('time', {}, md(day)) : null),
       b.sermonTitle ? el('b', { class: 'bl-title' }, b.sermonTitle) : null,

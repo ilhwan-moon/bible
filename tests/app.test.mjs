@@ -437,3 +437,22 @@ test('church: sermon topic line from the bulletin', async () => {
   const p = pickSermon(vs, '2026-12-07');
   assert.equal(p.main.id, 'a'); assert.deepEqual(p.same.map(v => v.id), ['b']); assert.deepEqual(p.past.map(v => v.id), ['c']);
 });
+
+test('memory verse: same week as the memory app, streak, sync keeps the newer side', async () => {
+  const { memoryWeek, memoryText, memoryStreak, cleanMemorized } = await import('../js/memory.js');
+  const { mergeRemote } = await import('../js/sync.js');
+  const entries = Array.from({ length: 10 }, (_, i) => ({ c: ['성경', 'The Bible', 'La Biblia'], r: [`요 ${i + 1}:1`, `John ${i + 1}:1`, `Juan ${i + 1}:1`], v: [{ v: `${i + 1}:1`, ko: '가나 다라', en: 'a b', es: 'c d' }] }));
+  const data = { anchors: [{ week: '2026-09-06', index: 7 }], entries };
+  assert.equal(memoryWeek(data, '2026-09-06').index, 7);
+  assert.equal(memoryWeek(data, '2026-09-12').index, 7); // 토요일도 같은 주
+  assert.equal(memoryWeek(data, '2026-09-13').index, 8);
+  assert.equal(memoryWeek(data, '2026-12-07').week, '2026-12-06');
+  assert.equal(memoryWeek(data, '2026-12-07').index, (7 + 13) % 10);
+  assert.deepEqual(memoryText(entries[0], 'en'), { ref: 'John 1:1', theme: 'The Bible', verses: [{ n: '1', text: 'a b' }] });
+  const m = cleanMemorized({ '2026-12-06': '2026-12-07', '2026-11-29': '2026-11-30', '2026-11-15': '2026-11-16', bad: 1 });
+  assert.equal(Object.keys(m).length, 3);
+  assert.equal(memoryStreak(m, '2026-12-08'), 2);
+  assert.equal(memoryStreak({ '2026-11-29': '2026-11-30' }, '2026-12-08'), 1); // 이번 주는 아직
+  const merged = mergeRemote({ memorized: { '2026-12-06': '2026-12-07' }, updatedAt: 2 }, { memorized: { '2026-11-29': '2026-11-30' }, updatedAt: 1 });
+  assert.deepEqual(merged.memorized, { '2026-12-06': '2026-12-07' });
+});

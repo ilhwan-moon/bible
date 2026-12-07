@@ -949,3 +949,32 @@ mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;bor
 .yt-item img{width:150px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface-2)}
 .yt-item span{font-size:12.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .yt-item small{font-size:11px;color:var(--ink-3)}
+
+/* 이번 주 성구암송 (성구암송 앱과 연결) */
+.mv-box{display:grid;gap:10px;padding:14px 16px;border-radius:18px;background:linear-gradient(160deg,color-mix(in srgb,#7a55d6 9%,var(--card)),var(--card) 70%);box-shadow:0 0 0 1px color-mix(in srgb,#7a55d6 16%,var(--line))}
+.mv-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.mv-eyebrow{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:750;color:#7a55d6}
+.mv-nav{display:flex;align-items:center;gap:2px}
+.mv-arrow{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:grid;place-items:center;background:none;box-shadow:none;color:var(--ink-3)}
+.mv-arrow:hover{background:var(--surface-2)}
+.mv-when{font-size:12px;font-weight:700;color:var(--muted);min-width:52px;text-align:center}
+.mv-when.other{color:#7a55d6}
+.mv-refrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.mv-ref{display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 10px 0 12px;border-radius:999px;background:color-mix(in srgb,#7a55d6 12%,var(--card));color:#6a45c6;font-size:14px;font-weight:750;box-shadow:none}
+.mv-ref.plain{padding:0 12px}
+.mv-theme{font-size:12px;font-weight:650;color:var(--ink-3);padding:2px 9px;border-radius:999px;background:var(--surface-2)}
+.mv-text{display:grid;gap:4px;font-family:var(--font-ko,serif);font-size:16.5px;line-height:1.75;color:var(--fg)}
+.mv-text p{margin:0}
+.mv-text sup{font-family:var(--ui);font-size:10.5px;font-weight:700;color:#7a55d6;margin-right:4px}
+.mv-w i{font-style:normal}
+.mv-text.hide .mv-w{cursor:pointer}
+.mv-text.hide .mv-w i{color:transparent;border-bottom:1.5px dotted color-mix(in srgb,var(--ink-3) 70%,transparent)}
+.mv-text.hide .mv-w.show i{color:inherit;border-bottom:0}
+.mv-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.mv-btn{display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 11px;border-radius:999px;font-size:12.5px;font-weight:650;background:var(--surface-2);color:var(--fg);box-shadow:none}
+.mv-btn.on{background:color-mix(in srgb,#7a55d6 14%,var(--card));color:#6a45c6}
+.mv-btn.done.on{background:#3f8f4a;color:#fff}
+.mv-app{margin-left:auto;display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 8px 0 11px;white-space:nowrap;border-radius:999px;font-size:12.5px;font-weight:650;color:#6a45c6;text-decoration:none;background:color-mix(in srgb,#7a55d6 9%,transparent)}
+.mv-streak{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:#c0602b}
+html[data-theme=dark] .mv-ref,html[data-theme=dark] .mv-btn.on,html[data-theme=dark] .mv-app{color:#b9a3f5}
+html[data-theme=dark] .mv-eyebrow,html[data-theme=dark] .mv-when.other,html[data-theme=dark] .mv-text sup{color:#a58cf0}
