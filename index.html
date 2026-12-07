@@ -11,7 +11,7 @@
 <meta property="og:description" content="한국어 · English · Español 성경 읽기">
 <meta property="og:url" content="https://ilhwan-moon.github.io/bible/">
 <meta property="og:image" content="https://ilhwan-moon.github.io/bible/icons/icon-512.png">
-<meta name="theme-color" content="#f6f5f1">
+<meta name="theme-color" content="#1f5492">
 <meta name="apple-mobile-web-app-title" content="매일 성경">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -67,7 +67,8 @@
   <div id="chapTitle" class="chapter-title"></div>
   <div id="guideTop" class="guide-top" hidden></div>
   <section id="inkPeek" class="card ink-peek" hidden></section>
-  <article id="text"></article>
+  <div class="reader-cols"><article id="text"></article>
+  <aside id="sidePane" class="side-pane" hidden></aside></div>
   <div id="inkArea" hidden></div>
   <section id="guideEnd" class="card guide-end" hidden></section>
   <div class="endcap">
@@ -336,6 +337,7 @@
     <label><span data-t="version1">본문</span><select id="v1"></select></label>
     <label><span data-t="version2">함께 보기 1</span><select id="v2"></select></label>
     <label><span data-t="version3">함께 보기 2</span><select id="v3"></select></label>
+    <label><span data-t="paneVersion">두 칸 보기 (넓은 화면 오른쪽 칸)</span><select id="pane"></select></label>
   </fieldset>
   <label><span data-t="theme">테마</span><select id="theme"></select></label>
   <label><span data-t="accent">대표 색</span><select id="accent"></select></label>

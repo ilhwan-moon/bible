@@ -50,6 +50,7 @@ export function renderSettings() {
   $('churchEvents').checked = state.churchEvents;
   const versions = Object.entries(VERSIONS).map(([k, v]) => [k, v.short]);
   ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, state.versions[i] || ''));
+  options($('pane'), [['', t('none')], ...versions], state.pane);
   options($('theme'), names(THEMES), state.theme);
   options($('accent'), names(ACCENTS), state.accent);
   options($('fontKo'), FONTS.ko.map(f => [f.id, f.name]), state.fontKo);
@@ -75,6 +76,7 @@ export function initSettings(update) {
   $('churchCount').onchange = e => update({ churchCount: e.target.checked }, false);
   $('churchEvents').onchange = e => update({ churchEvents: e.target.checked }, false);
   for (const id of ['v1', 'v2', 'v3']) $(id).onchange = () => update({ versions: [...new Set(['v1', 'v2', 'v3'].map(x => $(x).value).filter(Boolean))] }, true);
+  $('pane').onchange = e => update({ pane: e.target.value }, true);
   for (const id of ['theme', 'accent', 'fontKo', 'fontLatin']) on(id, v => ({ [id]: v }));
   for (const id of ['size', 'leading']) on(id, v => ({ [id]: Number(v) }));
 

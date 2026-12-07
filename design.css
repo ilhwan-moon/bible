@@ -988,3 +988,16 @@ html[data-theme=dark] .mv-eyebrow,html[data-theme=dark] .mv-when.other,html[data
 .bl-jump a{display:grid;justify-items:center;gap:4px;padding:10px 2px;border-radius:12px;background:var(--card);box-shadow:0 0 0 1px var(--line);color:var(--fg);font-size:12px;font-weight:650;text-decoration:none;text-align:center}
 .bl-jump a svg{color:var(--accent)}
 .bl-jump a:hover{box-shadow:0 0 0 1.5px var(--accent)}
+
+/* 두 칸 보기 (넓은 화면): 본문 | 다른 번역(따로 스크롤) */
+@media (min-width:1000px){
+  body.two-pane #reader .reader-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:24px;align-items:start}
+  body.two-pane #text{max-width:none}
+  .side-pane{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto;padding:4px 8px 24px;border-left:1px solid var(--line,#ddd);font-size:var(--size);line-height:var(--leading)}
+  .side-pane .pane-head{position:sticky;top:0;background:var(--bg,#fff);padding:6px 0;font-weight:700}
+  .side-pane .pane-verse{display:flex;gap:8px;padding:4px 0}
+  .side-pane .pane-verse p{margin:0}
+  .side-pane .num{min-width:1.6em;color:var(--accent);font-weight:700;font-size:.8em}
+  .side-pane [lang=ko]{font-family:var(--font-ko)}
+  .side-pane [lang=en],.side-pane [lang=es]{font-family:var(--font-latin)}
+}

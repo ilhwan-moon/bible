@@ -1,6 +1,7 @@
 import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
+import { renderPane, syncPane, WIDE } from './sidepane.js';
 import { EXTERNAL, VERSIONS, loadBook, saveAll } from './data.js';
 import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
@@ -156,6 +157,7 @@ function reveal(verse) {
   const row = verse && $('text').querySelector(`[data-v="${verse}"]`);
   if (!row) { scrollTo(0, 0); return; }
   row.scrollIntoView({ block: 'center' });
+  syncPane(verse);
   row.classList.add('flash');
   setTimeout(() => row.classList.remove('flash'), 2200);
 }
@@ -172,6 +174,7 @@ async function renderText(target) {
     $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
     renderInk(book, chapter, target);
     paintMarks();
+    renderPane(book, chapter);
     shownAt = Date.now(); clearTimeout(endTimer); setTimeout(checkEnd, 1500);
     return;
   }
@@ -204,6 +207,7 @@ async function renderText(target) {
   const passage = encodeURIComponent(`${BOOKS[book][1]} ${chapter}`);
   $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
   paintMarks();
+  renderPane(book, chapter);
   setPassage({ book, chapter, shown });
   const peekMine = ++peekShown; // 이 장에 쓴 필기: 위에 미리보기, 절 아래에 글자 메모·아이콘
   // 이 장에 쓴 필기: 필기가 있는 절 바로 아래에 그 부분의 필기 종이를 잘라 보여 줍니다 (누르면 필기 화면 그 절로)
@@ -226,6 +230,8 @@ async function renderText(target) {
   clearTimeout(endTimer);
   checkEnd();
 }
+
+matchMedia(WIDE).addEventListener('change', () => { if (!inkOn()) renderPane(state.book, state.chapter); });
 
 function go({ book, chapter, verse = null, day = null }) {
   setGuideDay(day);

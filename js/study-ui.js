@@ -1,3 +1,4 @@
+import { syncPane } from './sidepane.js';
 // 절 고르기 막대(형광펜·아이콘·책갈피·복사·공유·말씀 이미지)와 노트 화면
 import { VERSIONS, loadBook } from './data.js';
 import { icon } from './icons.js';
@@ -135,7 +136,7 @@ export function setPassage(p) {
 
 export function toggleVerse(v) {
   if (part) { part = null; sel.clear(); }
-  if (sel.has(v)) sel.delete(v); else sel.add(v);
+  if (sel.has(v)) sel.delete(v); else { sel.add(v); syncPane(v); }
   paintStudy();
   renderBar();
 }
