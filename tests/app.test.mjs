@@ -394,3 +394,12 @@ test('회의 노트: 할 일 정리·지난 회의 할 일 이어 가기·회의
   const txt = meetingText(a, k => k, () => '');
   assert.match(txt, /\[f_decide\]\n성탄 예배/); assert.match(txt, /☐ 순서지 — 김/); assert.match(txt, /☑ 음향/);
 });
+
+test('글 속 말씀 찾기: 요 3:16 · 요한복음 3장 16-18절 · 시 23편 · John 3:16 (날짜·시간은 아님)', async () => {
+  const { findRefs } = await import('../js/ref.js');
+  const r = findRefs('오늘 요 3:16 과 요한복음 3장 16-18절, 시 23편. 1 Cor 13:4-7 끝');
+  assert.deepEqual(r.map(f => f.text), ['요 3:16', '요한복음 3장 16-18절', '시 23편', '1 Cor 13:4-7']);
+  assert.deepEqual(r[1].ref, { book: 42, chapter: 3, verse: 16, to: 18 });
+  assert.deepEqual(findRefs('2026년 12월 6일 3:30에 회의, 예배 3:00'), []);
+  assert.deepEqual(findRefs('창 51:1'), []); // 창세기는 50장까지
+});

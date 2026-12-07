@@ -8,7 +8,7 @@ import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
 import { today } from './plans.js';
-import { parseRef } from './ref.js';
+import { findRefs, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
@@ -37,6 +37,18 @@ export function rangeLabel(r, lang = state.lang) {
   if (!r.to) return refLabel(r, lang);
   const base = refLabel({ book: r.book, chapter: r.chapter }, lang);
   return lang === 'ko' ? `${base} ${r.verse}–${r.to}절` : `${base}:${r.verse}–${r.to}`;
+}
+/** 글 속 「요 3:16」을 누르면 그 말씀으로 가는 링크로 (노트 카드·메모·미리보기) */
+export function linkRefs(text) {
+  const out = [], s = String(text || '');
+  let at = 0;
+  for (const f of findRefs(s)) {
+    if (f.start > at) out.push(s.slice(at, f.start));
+    out.push(el('a', { class: 'ref-link', href: '#', onclick: e => { e.preventDefault(); e.stopPropagation(); openRef(f.ref)(); } }, f.text));
+    at = f.end;
+  }
+  if (at < s.length) out.push(s.slice(at));
+  return out;
 }
 const selLabel = () => rangesOf(passage, sel).map((r, i) => (i ? (state.lang === 'ko' ? `${r.verse}${r.to ? '–' + r.to : ''}절` : `${r.verse}${r.to ? '–' + r.to : ''}`) : rangeLabel(r))).join(', ');
 const verseText = v => passage?.shown[0]?.verses[v - 1] || '';
@@ -74,7 +86,7 @@ export function paintStudy() {
         el('span', {}, '📝'), el('span', { class: 'tag-note-title' }, noteLabel(starts[0], t('noteUntitled'))), starts.length > 1 ? el('b', {}, `+${starts.length - 1}`) : null) : null,
       // 메모는 읽을 때 바로 보이게 내용 그대로 (누르면 고치기)
       ...memos.map(n => el('button', { type: 'button', class: 'memo-box', onclick: e => { e.stopPropagation(); openMemo(n.refs, n); } },
-        el('span', { class: 'memo-ref' }, icon('note', 14), ' ', n.refs.map(r => rangeLabel(r)).join(' · ')), el('span', { class: 'memo-text' }, n.body)))].filter(Boolean));
+        el('span', { class: 'memo-ref' }, icon('note', 14), ' ', n.refs.map(r => rangeLabel(r)).join(' · ')), el('span', { class: 'memo-text' }, ...linkRefs(n.body))))].filter(Boolean));
     tags.hidden = !tags.childElementCount;
   }
   const chapterNotes = noted[0] || [];
@@ -91,7 +103,7 @@ export function peekNotes(list, ref) {
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
     el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
-    el('div', { class: 'peek-body' }, n.body || ''),
+    el('div', { class: 'peek-body' }, ...linkRefs(n.body || '')),
     el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { $('notePeek').close(); editNote(n); } }, '✎ ' + t('editNote'))))));
   if (!$('notePeek').open) $('notePeek').showModal();
 }
@@ -557,7 +569,7 @@ function noteCard(n) {
       el('h3', {}, noteLabel(n, t('noteUntitled'))),
       prayer ? prayMeta(n) : fieldMeta(n),
       n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, 4).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null,
-      (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, (n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200)) : null,
+      (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, ...linkRefs((n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200))) : null,
       prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
       n.nb === 'meeting' ? actsRow(n) : null),
     el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
@@ -705,7 +717,21 @@ function renderEditor() {
   $('noteRefs').replaceChildren(...editing.refs.map((r, i) => el('span', { class: 'chip ref-chip' },
     el('button', { type: 'button', class: 'link', onclick: openRef(r) }, rangeLabel(r)),
     el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { editing.refs.splice(i, 1); renderEditor(); } }, '✕'))));
+  renderBodyRefs();
   $('noteAddRef').hidden = !passage || editing.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && !r.verse);
+}
+// 쓰는 글(본문·칸) 속 「요 3:16」 → 아래에 말씀 칩: 누르면 그 말씀 보기, ＋ 누르면 연결한 말씀에 넣기
+function renderBodyRefs() {
+  const texts = [$('noteBody').value, ...Object.values(editing.f || {}), editing.pray?.answer || '', ...(editing.pray?.log || []).map(e => e.x)];
+  const seen = new Set(), found = [];
+  for (const f of texts.flatMap(x => findRefs(x))) { const k = JSON.stringify(f.ref); if (!seen.has(k)) { seen.add(k); found.push(f.ref); } }
+  const linked = r => editing.refs.some(x => x.book === r.book && x.chapter === r.chapter && (x.verse || null) === (r.verse || null) && (x.to || null) === (r.to || null));
+  $('noteBodyRefs').hidden = !found.length;
+  $('noteBodyRefs').replaceChildren(el('span', { class: 'small' }, icon('link', 13), t('bodyRefs')),
+    ...found.slice(0, 12).map(r => el('span', { class: 'chip body-ref' + (linked(r) ? ' on' : '') },
+      el('button', { type: 'button', class: 'link', onclick: openRef(r) }, icon('book', 14), rangeLabel(r)),
+      linked(r) ? el('span', { class: 'br-ok', title: t('bodyRefLinked') }, icon('check', 13, 2.4))
+        : el('button', { type: 'button', class: 'link br-add', title: t('bodyRefAdd'), 'aria-label': t('bodyRefAdd'), onclick: () => { editing.refs.push({ ...r }); renderEditor(); } }, icon('plus', 14, 2.2)))));
 }
 // 노트북마다 정해 둔 칸 (설교: 날짜·설교자·교회… / 여러 줄 칸은 내용 아래에)
 function renderFields() {
@@ -897,6 +923,8 @@ export function initStudy(goTo) {
   $('prayAnswer').oninput = e => { editing.pray.answer = e.target.value; };
   $('prayLogAdd').onclick = addPrayLog;
   $('prayLogText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPrayLog(); } };
+  let brTimer = 0;
+  $('noteForm').addEventListener('input', () => { clearTimeout(brTimer); brTimer = setTimeout(() => editing && renderBodyRefs(), 400); });
   $('noteRefAddBtn').onclick = addRefFromInput;
   $('noteRefInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addRefFromInput(); } };
   $('noteAddRef').onclick = () => { editing.refs.push({ book: passage.book, chapter: passage.chapter, verse: null }); renderEditor(); };

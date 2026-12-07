@@ -809,3 +809,14 @@ html.is-demo::after{content:"";position:fixed;inset:0;border:3px solid #ff9a1f;p
 .nh-start .nb-ico{width:30px;height:30px;border-radius:50%}
 .mt-board{gap:10px}
 @media (max-width:380px){.nh-stat small{font-size:10.5px}}
+
+/* 글 속 말씀 링크 */
+.ref-link{color:var(--accent);font-weight:600;text-decoration:underline;text-decoration-color:color-mix(in srgb,var(--accent) 35%,transparent);text-underline-offset:3px;text-decoration-thickness:1.5px;border-radius:4px}
+.ref-link:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.body-refs{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin:-4px 0 12px}
+.body-refs>.small{display:inline-flex;align-items:center;gap:4px;font-size:12px;margin-right:2px}
+.body-ref{display:inline-flex;align-items:center;gap:0;padding:0 4px 0 2px;height:34px;min-height:34px;background:color-mix(in srgb,var(--accent) 9%,var(--card));box-shadow:none}
+.body-ref .link{display:inline-flex;align-items:center;gap:5px;height:30px;min-height:30px;padding:0 8px;font-size:13px;color:var(--accent)}
+.body-ref .br-add{padding:0 6px;color:var(--muted)}
+.body-ref .br-ok{display:grid;place-items:center;width:24px;color:#3f8f4a}
+.body-ref.on{background:color-mix(in srgb,#3f8f4a 9%,var(--card))}

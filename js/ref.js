@@ -30,6 +30,24 @@ export function matchBooks(text) {
   return exact.length ? exact : pick(b => b.names.some(n => n.startsWith(q)));
 }
 
+// ── 글 속 말씀 찾기: 「요 3:16」「요한복음 3장 16-18절」「시 23편」「John 3:16」「1 Cor 13:4-7」
+//  책 이름이 정확히 맞고(줄임말 포함) 장:절 또는 「장·편」이 있을 때만 말씀으로 봅니다 (「2026년 12월」 같은 글은 건너뜀)
+const exactBook = name => { const q = key(name); return q ? INDEX.findIndex(b => b.names.includes(q) || b.short.includes(q)) : -1; };
+const SCAN = /(?<![\p{L}\d])((?:[123]\s?)?\p{L}[\p{L}.]{0,15}?)\s?(\d{1,3})(?:\s*(장|편)\s*(?:(\d{1,3})\s*절?)?|\s*:\s*(\d{1,3}))(?:\s*[-~–]\s*(\d{1,3})(?!\s*[:장편])\s*절?)?/gu;
+/** → [{ start, end, text, ref: { book, chapter, verse, to? } }] */
+export function findRefs(text) {
+  const out = [];
+  for (const m of String(text || '').matchAll(SCAN)) {
+    const book = exactBook(m[1]);
+    if (book < 0) continue;
+    const chapter = Number(m[2]), verse = Number(m[4] || m[5]) || null, to = Number(m[6]) || null;
+    if (chapter < 1 || chapter > BOOKS[book][3] || (verse && verse > 176)) continue;
+    const t = m[0].trimEnd();
+    out.push({ start: m.index, end: m.index + t.length, text: t, ref: { book, chapter, verse, ...(verse && to > verse ? { to } : {}) } });
+  }
+  return out;
+}
+
 const PATTERN = /^\s*((?:[123]\s*)?[^\d:]+?)\s*(?:(\d+)\s*(?:장|편)?(?:\s*[:.,]\s*|\s+|(?=$|[-~–]))(?:(\d+)\s*절?)?(?:\s*[-~–]\s*(\d+)\s*[절장편]?)?)?\s*$/;
 
 /** → [{book, chapter|null, verse|null}] 후보. 맞는 것이 없으면 [] */
