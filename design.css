@@ -883,3 +883,41 @@ label.ns-sort{display:inline-flex;flex-direction:row;align-items:center;gap:4px;
 .ng.shut .ng-head b{color:var(--muted)}
 mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .hit-line{color:var(--muted)}
+
+/* 노트 카드: 노트북마다 다른 모양 */
+.nc-tile{flex:none;display:grid;justify-items:center;align-content:center;gap:0;width:54px;min-height:62px;padding:6px 2px;border-radius:14px;background:color-mix(in srgb,var(--nb) 11%,var(--card));color:var(--nb);text-align:center;line-height:1.1}
+.nc-tile b{font-size:22px;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+.nc-tile small{font-size:10.5px;font-weight:700;opacity:.85;max-width:50px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nc-tile.lesson b{font-size:18px}
+.nc-top .nc-when{margin-left:auto;font-size:12px;color:var(--ink-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.nc-pill{display:inline-flex;align-items:center;gap:4px;max-width:100%;font-size:11.5px;font-weight:700;color:var(--nb);background:color-mix(in srgb,var(--nb) 11%,transparent);padding:2px 9px;border-radius:999px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nc-eyebrow{display:flex;align-items:center;gap:5px;font-size:12.5px;font-weight:700;color:var(--nb);padding-right:28px}
+.nc-eyebrow .nc-when{margin-left:auto;font-weight:500;color:var(--ink-3)}
+.nc-scripture{display:flex;align-items:center;gap:7px;padding:7px 11px;border-radius:10px;background:color-mix(in srgb,var(--nb) 8%,transparent);border-left:3px solid var(--nb);color:var(--nb);font-size:13.5px;font-weight:650}
+.nc-line{display:flex;align-items:baseline;gap:6px;font-size:13.5px;line-height:1.5;color:var(--fg);min-width:0}
+.nc-line>svg{flex:none;align-self:center;color:var(--nb)}
+.nc-line b{flex:none;font-size:12px;font-weight:700;color:var(--nb)}
+.nc-line span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nc-line.apply{padding:6px 10px;border-radius:10px;background:color-mix(in srgb,#c98a12 10%,transparent)}
+.nc-line.apply>svg,.nc-line.apply b{color:#a06d0c}
+.nc-line.pray span{font-style:italic;color:var(--muted)}
+.nc-line.log span{color:var(--muted)}
+.nc-line.log b{color:var(--ink-3)}
+.nc-who{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:50%;font-size:19px;font-weight:800;color:var(--nb);background:color-mix(in srgb,var(--nb) 13%,var(--card));box-shadow:0 0 0 3px color-mix(in srgb,var(--nb) 22%,transparent)}
+.nc-who.answered{color:#fff;background:#3f8f4a;box-shadow:0 0 0 3px color-mix(in srgb,#3f8f4a 25%,transparent)}
+.nc-who.closed{color:var(--ink-3);background:var(--surface-2);box-shadow:none}
+.nc-prayer.note-card:has(.nc-who.answered){background:color-mix(in srgb,#3f8f4a 5%,var(--card))}
+.nc-prayer.note-card:has(.nc-who.closed){opacity:.8}
+.nc-answer{display:flex;align-items:flex-start;gap:7px;padding:8px 11px;border-radius:10px;background:color-mix(in srgb,#3f8f4a 10%,transparent);color:#2f7a3a;font-size:13.5px;font-weight:600;line-height:1.5}
+.nc-answer svg{flex:none;margin-top:2px}
+.nc-prog{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;color:var(--muted)}
+.nc-prog i{flex:1;height:6px;border-radius:3px;background:linear-gradient(90deg,var(--nb) var(--p),var(--surface-2) var(--p))}
+.nc-prog.all{color:#3f8f4a}.nc-prog.all i{background:#3f8f4a}
+.nc-faces{display:flex;flex-wrap:wrap;gap:6px}
+.nc-face{display:inline-flex;align-items:center;gap:5px;height:28px;padding:0 10px 0 3px;border-radius:999px;background:var(--surface-2);font-size:12.5px;font-weight:600}
+.nc-face i{display:grid;place-items:center;width:22px;height:22px;border-radius:50%;font-style:normal;font-size:11px;font-weight:800;color:#fff;background:var(--nb)}
+.nc-face.more{padding:0 10px}
+.nc-memo.note-card{padding:14px 16px}
+.nc-quote{margin:0;padding-left:12px;border-left:3px solid color-mix(in srgb,var(--nb) 45%,transparent);font-family:var(--font-ko,serif);font-size:15.5px;line-height:1.65;color:var(--fg);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.nc-meeting .mt-card{margin-top:2px}
+@media (max-width:380px){.nc-tile{width:48px}.nc-tile b{font-size:20px}}

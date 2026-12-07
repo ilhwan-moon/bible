@@ -645,21 +645,109 @@ function prayBoard(all) {
 }
 
 // 노트 카드: 노트북 아이콘 · 제목 · 칸(날짜·설교자…) · 연결한 말씀 · 내용 두 줄
+// ── 노트 카드: 노트북 성격마다 다른 모양
+//  설교 = 날짜 판 + 시리즈·설교자 + 본문 띠 + 적용 / QT = 본문이 머리, 관찰·적용·기도 세 줄 / 기도 = 대상 동그라미 + 상태·기도한 날 수·응답
+//  회의 = 날짜·시간 판 + 회의 종류 + 할 일 진행 막대 / 가정예배 = 함께한 사람 얼굴 + 찬송 / 성경공부 = 과 판 + 질문 / 구절 메모 = 말씀 + 인용 글
+const dateTile = (d, sub) => {
+  const x = new Date(d + 'T12:00:00');
+  return el('span', { class: 'nc-tile' }, el('small', {}, x.toLocaleDateString(state.lang, { month: 'short' })), el('b', {}, String(x.getDate())),
+    el('small', {}, sub || x.toLocaleDateString(state.lang, { weekday: state.lang === 'ko' ? 'long' : 'short' })));
+};
+const firstLine = s => (s || '').split('\n').map(l => l.trim()).find(Boolean) || '';
+const fieldLabel = (nb, k) => t(`f_${nb}_${k}`) || t('f_' + k);
+const titleEl = n => el('h3', {}, ...(qWords().length ? markWords(noteLabel(n, t('noteUntitled')), qWords()) : [noteLabel(n, t('noteUntitled'))]));
+const refChips = (n, max = 4) => (n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, max).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null);
+function snippetEl(n, text, cls = '') {
+  const hit = qWords().length ? hitSnippet(n, qWords()) : null;
+  if (hit) return el('p', { class: 'note-snippet hit-line' }, ...hit);
+  return text ? el('p', { class: 'note-snippet ' + cls }, ...linkRefs(text.slice(0, 220))) : null;
+}
+// 이름표 붙은 한 줄 (적용·관찰·기도·나눔 …)
+const labelLine = (ic, label, text, cls = '') => (firstLine(text) ? el('div', { class: 'nc-line ' + cls }, icon(ic, 14), el('b', {}, label), el('span', {}, ...linkRefs(firstLine(text)))) : null);
+const initial = s => [...String(s || '').trim()][0] || '?';
+const peopleOf = s => String(s || '').split(/[,，、·]/).map(x => x.trim()).filter(Boolean);
+const pill = (ic, text, cls = '') => (text ? el('span', { class: 'nc-pill ' + cls }, ic ? icon(ic, 12) : null, text) : null);
+
+function cardParts(n) {
+  const f = n.f || {}, nb = n.nb, searching = qWords().length > 0;
+  switch (nb) {
+    case 'sermon': return [dateTile(noteDay(n)), [
+      el('div', { class: 'nc-top' }, pill('bookmark', f.series) || el('span', { class: 'nc-nb' }, nbName(nb))),
+      titleEl(n),
+      f.speaker || f.place ? el('div', { class: 'nc-meta' }, f.speaker ? metaItem('user', f.speaker) : null, f.place ? metaItem('pin', f.place) : null) : null,
+      n.refs.length ? el('div', { class: 'nc-scripture' }, icon('book', 15), el('span', {}, n.refs.slice(0, 3).map(r => rangeLabel(r)).join(' · '))) : null,
+      snippetEl(n, n.body),
+      labelLine('bulb', fieldLabel(nb, 'apply'), f.apply, 'apply')]];
+    case 'qt': {
+      const lines = [labelLine('search', fieldLabel(nb, 'observe'), f.observe), labelLine('bulb', fieldLabel(nb, 'apply'), f.apply, 'apply'), labelLine('pray', fieldLabel(nb, 'prayLine'), f.prayLine, 'pray')].filter(Boolean);
+      return [dateTile(noteDay(n)), [
+        el('div', { class: 'nc-eyebrow' }, icon('book', 13), n.refs.length ? n.refs.slice(0, 2).map(r => rangeLabel(r)).join(' · ') : nbName(nb)),
+        titleEl(n),
+        searching || !lines.length ? snippetEl(n, n.body) : null,
+        ...(searching ? [] : lines)]];
+    }
+    case 'prayer': {
+      const p = n.pray || {}, st = n.status || 'praying';
+      const days = Math.max(1, dayDiff(today(), (p.log?.[0]?.d || dayOf(n.created || n.updated || Date.now()))) + 1);
+      const last = p.log?.at(-1);
+      return [el('span', { class: 'nc-who ' + st }, p.who ? initial(p.who) : icon('pray', 20)), [
+        el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, p.who || nbName(nb)), el('span', { class: `badge ${st}` }, st === 'answered' ? icon('check', 12, 2.4) : null, t(st))),
+        titleEl(n),
+        el('div', { class: 'nc-meta' },
+          st === 'praying' ? metaItem('flame', fill(t('prayDaysN'), { n: days })) : null,
+          st === 'answered' && p.on ? metaItem('check', fill(t('prayAnsweredOn'), { d: p.on })) : null,
+          st === 'closed' ? metaItem('cal', fill(t('prayYearN'), { y: prayYear(n) })) : null),
+        st === 'answered' && p.answer ? el('div', { class: 'nc-answer' }, icon('sparkle', 15), el('span', {}, ...linkRefs(firstLine(p.answer)))) : null,
+        snippetEl(n, searching ? n.body : ''),
+        !searching && last && p.log.length > 1 && st === 'praying' ? el('div', { class: 'nc-line log' }, icon('refresh', 14), el('b', {}, last.d.slice(5).replace('-', '/')), el('span', {}, last.x)) : null,
+        st === 'praying' ? prayedRow(n) : null]];
+    }
+    case 'meeting': {
+      const a = actsDone(n), ppl = peopleOf(f.people);
+      return [dateTile(noteDay(n), f.time || ''), [
+        el('div', { class: 'nc-top' }, pill('clipboard', f.mtype) || el('span', { class: 'nc-nb' }, nbName(nb)), f.place ? el('span', { class: 'nc-when' }, f.place) : null),
+        titleEl(n),
+        el('div', { class: 'nc-meta' }, f.leader ? metaItem('user', f.leader) : null, ppl.length ? metaItem('users', fill(t('mtPeopleN'), { n: ppl.length })) : null,
+          f.next ? metaItem('cal', `${t('f_next')} ${shortDay(f.next)}`) : null),
+        a.total ? el('div', { class: 'nc-prog' + (a.done === a.total ? ' all' : '') }, el('i', { style: `--p:${Math.round(a.done / a.total * 100)}%` }), el('span', {}, fill(t('mtActsSum'), { d: a.done, n: a.total }))) : null,
+        searching ? snippetEl(n, '') : null,
+        actsRow(n)]];
+    }
+    case 'family': {
+      const ppl = peopleOf(f.people);
+      return [dateTile(noteDay(n)), [
+        el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(nb)), f.leader ? el('span', { class: 'nc-when' }, `${fieldLabel(nb, 'leader')} ${f.leader}`) : null),
+        titleEl(n),
+        ppl.length ? el('div', { class: 'nc-faces' }, ...ppl.slice(0, 6).map(x => el('span', { class: 'nc-face' }, el('i', {}, initial(x)), x)), ppl.length > 6 ? el('span', { class: 'nc-face more' }, '+' + (ppl.length - 6)) : null) : null,
+        refChips(n, 3),
+        f.hymn ? el('div', { class: 'nc-line hymn' }, icon('music', 14), el('b', {}, fieldLabel(nb, 'hymn')), el('span', {}, f.hymn)) : null,
+        searching ? snippetEl(n, '') : labelLine('users', fieldLabel(nb, 'share'), f.share) || snippetEl(n, n.body)]];
+    }
+    case 'study': {
+      const qs = (f.questions || '').split('\n').map(l => l.trim()).filter(Boolean);
+      const no = (f.lesson || '').match(/\d+/)?.[0];
+      return [no ? el('span', { class: 'nc-tile lesson' }, el('small', {}, f.lesson.replace(/\s*(제|lesson|lección)?\s*\d+\s*(과|강|장)?\s*/i, ' ').trim().slice(0, 8) || fieldLabel(nb, 'lesson')), el('b', {}, no), el('small', {}, t('ncLesson'))) : dateTile(noteDay(n)), [
+        el('div', { class: 'nc-top' }, pill('users', f.group) || el('span', { class: 'nc-nb' }, nbName(nb)), el('span', { class: 'nc-when' }, shortDay(noteDay(n)))),
+        titleEl(n),
+        f.leader ? el('div', { class: 'nc-meta' }, metaItem('user', f.leader)) : null,
+        refChips(n, 3),
+        snippetEl(n, n.body),
+        qs.length && !searching ? el('div', { class: 'nc-line qs' }, icon('dict', 14), el('b', {}, fill(t('ncQs'), { n: qs.length })), el('span', {}, qs[0].replace(/^\d+[.)]\s*/, ''))) : null]];
+    }
+    case 'memo': return [null, [
+      el('div', { class: 'nc-eyebrow' }, icon('book', 13), n.refs.length ? n.refs.slice(0, 2).map(r => rangeLabel(r)).join(' · ') : nbName(nb), el('span', { class: 'nc-when' }, shortDay(dayOf(n.updated)))),
+      searching ? el('p', { class: 'nc-quote' }, ...(hitSnippet(n, qWords()) || markWords(n.body || n.title || '', qWords())))
+        : el('p', { class: 'nc-quote' }, ...linkRefs((n.body || n.title || '').slice(0, 260)))]];
+    default: return [nbIcon(nb, 20), [
+      el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(nb)), el('span', { class: 'nc-when' }, when(n.updated))),
+      titleEl(n), fieldMeta(n), refChips(n), snippetEl(n, n.body)]];
+  }
+}
 const qWords = () => filter.q.toLowerCase().split(/\s+/).filter(w => w.length > 0);
 function noteCard(n) {
-  const prayer = n.nb === 'prayer';
-  return el('article', { class: `note-card nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
-    nbIcon(n.nb, 20),
-    el('div', { class: 'nc-main' },
-      el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(n.nb)), el('span', { class: 'nc-when' }, when(n.updated)),
-        n.status ? el('span', { class: `badge ${n.status}` }, n.status === 'answered' ? icon('check', 12, 2.4) : null, t(n.status)) : null),
-      el('h3', {}, ...(qWords().length ? markWords(noteLabel(n, t('noteUntitled')), qWords()) : [noteLabel(n, t('noteUntitled'))])),
-      prayer ? prayMeta(n) : fieldMeta(n),
-      n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, 4).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null,
-      (qWords().length && hitSnippet(n, qWords())) ? el('p', { class: 'note-snippet hit-line' }, ...hitSnippet(n, qWords()))
-        : (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, ...linkRefs((n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200))) : null,
-      prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
-      n.nb === 'meeting' ? actsRow(n) : null),
+  const [lead, parts] = cardParts(n);
+  return el('article', { class: `note-card nc-${/^(memo|sermon|qt|prayer|family|study|meeting)$/.test(n.nb) ? n.nb : 'custom'} nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
+    lead, el('div', { class: 'nc-main' }, ...parts.filter(Boolean)),
     el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
       e.stopPropagation();
       if (!confirm(t('noteDeleteAsk'))) return;
