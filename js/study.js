@@ -145,6 +145,8 @@ export function cleanNote(n) {
     ...(n.pray ? { pray: cleanPray(n.pray) } : {}),
     ...(n.f && typeof n.f === 'object' ? { f: cleanFields(n.f) } : {}),
     ...(Array.isArray(n.acts) && n.acts.length ? { acts: cleanActs(n.acts) } : {}),
+    // 서식 있는 내용 (화면에 넣을 때 rich.js 의 sanitizeHtml 로 다시 거릅니다)
+    ...(typeof n.html === 'string' && n.html.trim() && n.html.length <= 900000 ? { html: n.html.replace(/<(script|iframe|object|embed)\b[\s\S]*?(<\/\1>|$)/gi, '') } : {}),
   };
 }
 

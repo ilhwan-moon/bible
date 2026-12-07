@@ -12,6 +12,7 @@ import { findRefs, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
+import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
@@ -49,6 +50,15 @@ export function linkRefs(text) {
   }
   if (at < s.length) out.push(s.slice(at));
   return out;
+}
+/** 서식 있는 노트 보기: 걸러 낸 html + 글 속 말씀 링크 */
+function richView(html) {
+  const box = el('div', { class: 'peek-body rich-view' });
+  box.innerHTML = sanitizeHtml(html);
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), texts = [];
+  while (walk.nextNode()) if (!walk.currentNode.parentElement.closest('a')) texts.push(walk.currentNode);
+  for (const n of texts) { const parts = linkRefs(n.nodeValue); if (parts.length > 1 || typeof parts[0] !== 'string') n.replaceWith(...parts); }
+  return box;
 }
 const selLabel = () => rangesOf(passage, sel).map((r, i) => (i ? (state.lang === 'ko' ? `${r.verse}${r.to ? '–' + r.to : ''}절` : `${r.verse}${r.to ? '–' + r.to : ''}`) : rangeLabel(r))).join(', ');
 const verseText = v => passage?.shown[0]?.verses[v - 1] || '';
@@ -103,7 +113,7 @@ export function peekNotes(list, ref) {
     el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
     el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
-    el('div', { class: 'peek-body' }, ...linkRefs(n.body || '')),
+    n.html ? richView(n.html) : el('div', { class: 'peek-body' }, ...linkRefs(n.body || '')),
     el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { $('notePeek').close(); editNote(n); } }, '✎ ' + t('editNote'))))));
   if (!$('notePeek').open) $('notePeek').showModal();
 }
@@ -688,14 +698,17 @@ function renderMarks() {
 }
 
 // ── 노트 쓰기
-let editing = null;
+let editing = null, rich = null;
 export function editNote(n) {
   editing = structuredClone(n);
   $('noteTitle').value = n.title || '';
-  $('noteBody').value = n.body || '';
+  if (n.html) $('noteBody').html = n.html; else $('noteBody').value = n.body || '';
+  if (rich && rich.lang !== state.lang) { rich.build(); rich.lang = state.lang; }
+  rich?.closePop();
   renderEditor();
   $('noteDelete').hidden = !n.id;
   $('noteDlg').showModal();
+  $('noteDlg').style.setProperty('--dh', $('noteDlg').querySelector('.dialog-head').offsetHeight + 'px'); // 도구 막대가 머리 아래에 붙도록
   if (!n.id) $('noteTitle').focus();
 }
 function renderEditor() {
@@ -755,6 +768,11 @@ function renderFields() {
   const short = fs.filter(([, kind]) => kind !== 'area'), long = fs.filter(([, kind]) => kind === 'area');
   $('noteFields').hidden = !short.length; $('noteFields').replaceChildren(...short.map(field));
   $('noteFieldsAfter').hidden = !long.length; $('noteFieldsAfter').replaceChildren(...long.map(field));
+}
+// 서식이 있으면 html 도 저장 (없으면 글만)
+function richHtml() {
+  const html = $('noteBody').html;
+  return hasFormat(html) ? { html } : { html: '' };
 }
 // 회의 노트: 양식 고르기(위) · 할 일 목록 · 지난 회의 할 일 가져오기 · 회의록 공유(아래)
 function applyTpl(id) {
@@ -923,6 +941,7 @@ export function initStudy(goTo) {
   $('prayAnswer').oninput = e => { editing.pray.answer = e.target.value; };
   $('prayLogAdd').onclick = addPrayLog;
   $('prayLogText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPrayLog(); } };
+  rich = initRich($('noteBody'), $('noteBar'), { t, toast });
   let brTimer = 0;
   $('noteForm').addEventListener('input', () => { clearTimeout(brTimer); brTimer = setTimeout(() => editing && renderBodyRefs(), 400); });
   $('noteRefAddBtn').onclick = addRefFromInput;
@@ -940,7 +959,7 @@ export function initStudy(goTo) {
     const { pray, f, acts, ...rest } = editing;
     const meet = editing.nb === 'meeting' && acts?.length ? { acts: cleanActs(acts) } : {};
     const fields = cleanFields(f || {});
-    const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, status: prayer ? editing.status || 'praying' : '' });
+    const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, ...richHtml(), status: prayer ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
     if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로

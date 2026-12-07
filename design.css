@@ -820,3 +820,43 @@ html.is-demo::after{content:"";position:fixed;inset:0;border:3px solid #ff9a1f;p
 .body-ref .br-add{padding:0 6px;color:var(--muted)}
 .body-ref .br-ok{display:grid;place-items:center;width:24px;color:#3f8f4a}
 .body-ref.on{background:color-mix(in srgb,#3f8f4a 9%,var(--card))}
+
+/* 노트 서식 편집기 */
+.rich-box{display:grid;gap:6px;margin-bottom:12px}
+.rich-lbl{font-size:13px;color:var(--ink-3);font-weight:500}
+.rt-bar{position:sticky;top:var(--dh,72px);z-index:1;display:grid;gap:6px;padding:6px;border-radius:14px;background:color-mix(in srgb,var(--card) 94%,transparent);box-shadow:0 0 0 1px var(--line),0 6px 16px -10px rgba(0,0,0,.25);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.rt-row{display:flex;align-items:center;gap:4px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.rt-row::-webkit-scrollbar{display:none}
+.rt-g{flex:none;display:flex;align-items:center;gap:2px;padding-right:4px;margin-right:2px;border-right:1px solid var(--line)}
+.rt-g:last-child{border-right:0}
+.rt-b{flex:none;width:36px;height:36px;min-height:36px;padding:0;border-radius:9px;display:grid;place-items:center;background:none;box-shadow:none;color:var(--muted)}
+.rt-b:hover{background:var(--surface-2);color:var(--fg)}
+.rt-b.on{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent)}
+.rt-tbl .rt-b{width:auto;padding:0 8px}
+.rt-t{font-size:16px;font-weight:600;line-height:1;font-family:Georgia,'Times New Roman',serif}
+.rt-t.b{font-weight:800}.rt-t.i{font-style:italic}.rt-t.u{text-decoration:underline}.rt-t.s{text-decoration:line-through}
+.rt-tbl .rt-t{font-family:var(--ui);font-size:12.5px;font-weight:650}
+.rt-color{border-bottom:3px solid #c0392b;padding:0 2px 1px}
+.rt-s{flex:none;height:36px;min-height:36px;padding:0 26px 0 10px;border-radius:9px;font-size:13px;font-weight:600;background-color:var(--surface-2);max-width:96px}
+.rt-pop{display:flex;flex-wrap:wrap;gap:6px;padding:4px 2px 2px}
+.rt-pop[hidden]{display:none}
+.rt-sw{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;background:var(--c);box-shadow:inset 0 0 0 1px rgba(0,0,0,.12)}
+.rt-sw.none{background:linear-gradient(135deg,transparent 45%,#c0392b 45%,#c0392b 55%,transparent 55%),var(--card)}
+.rich{min-height:320px;padding:14px 16px;border-radius:14px;background:var(--card);box-shadow:0 0 0 1px var(--line);font-size:17px;line-height:1.75;outline:none;overflow-wrap:anywhere;cursor:text}
+.rich:focus{box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 55%,transparent)}
+.rich.empty::before{content:attr(data-ph);color:var(--ink-3);pointer-events:none;position:absolute}
+.rich h2,.rich-view h2{font-size:1.35em;font-weight:750;line-height:1.35;margin:.6em 0 .3em;letter-spacing:-.02em}
+.rich h3,.rich-view h3{font-size:1.13em;font-weight:700;line-height:1.4;margin:.5em 0 .25em}
+.rich blockquote,.rich-view blockquote{margin:.4em 0;padding:.2em 0 .2em 14px;border-left:3px solid var(--accent);color:var(--muted)}
+.rich ul,.rich ol,.rich-view ul,.rich-view ol{padding-left:1.4em;margin:.3em 0}
+.rich a,.rich-view a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
+.rich img,.rich-view img{display:inline-block;max-width:100%;height:auto;border-radius:10px;margin:6px 0}
+.rich hr,.rich-view hr{border:0;border-top:1.5px solid var(--line-2);margin:14px 0}
+.rich table,.rich-view table{border-collapse:collapse;width:100%;margin:8px 0;font-size:.92em;display:table}
+.rich td,.rich th,.rich-view td,.rich-view th{border:1px solid var(--line-2);padding:6px 8px;vertical-align:top;min-width:48px}
+.rich th,.rich-view th{background:var(--surface-2);font-weight:650;text-align:left}
+.rich-view{white-space:normal;line-height:1.7}
+.rt-g[hidden]{display:none}
+.rich{position:relative}
+:root[data-theme=dark] :is(.rich,.rich-view) [style*="background-color"]:not([style*="transparent"]){color:#1b1e23}
+:root[data-theme=dark] :is(.rich,.rich-view) [style*="color: rgb(27, 30, 35)"],:root[data-theme=dark] :is(.rich,.rich-view) [style*="color:rgb(27, 30, 35)"],:root[data-theme=dark] :is(.rich,.rich-view) [style*="#1b1e23"]{color:var(--fg)!important}
