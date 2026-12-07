@@ -132,6 +132,9 @@ export function cleanRef(r) {
   return { book: r.book, chapter: r.chapter, verse, ...(to ? { to } : {}) };
 }
 
+/** 노트 태그: 앞의 # 과 빈칸을 다듬고, 겹치지 않게 10개까지 */
+export const cleanTags = list => [...new Set((Array.isArray(list) ? list : []).filter(x => typeof x === 'string').map(x => x.replace(/^[#\s]+/, '').trim().slice(0, 20)).filter(Boolean))].slice(0, 10);
+
 export function cleanNote(n) {
   if (!n || typeof n !== 'object' || typeof n.id !== 'string' || !/^[a-z0-9]{4,30}$/.test(n.id)) return null;
   const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
@@ -143,6 +146,7 @@ export function cleanNote(n) {
     status: PRAY_STATUS.includes(n.status) ? n.status : '',
     created: Number.isFinite(n.created) ? n.created : updated, updated,
     ...(n.pray ? { pray: cleanPray(n.pray) } : {}),
+    ...(cleanTags(n.tags).length ? { tags: cleanTags(n.tags) } : {}),
     ...(n.f && typeof n.f === 'object' ? { f: cleanFields(n.f) } : {}),
     ...(Array.isArray(n.acts) && n.acts.length ? { acts: cleanActs(n.acts) } : {}),
     // 서식 있는 내용 (화면에 넣을 때 rich.js 의 sanitizeHtml 로 다시 거릅니다)
@@ -268,15 +272,16 @@ export function notesIn(notes, book, chapter) {
 /** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
 // 말씀 검색용 낱말: 책 이름(한·영·스), 줄임말, 「요 3:16」「요3:16」
 const refWords = r => { const b = BOOKS[r.book]; if (!b) return []; const cv = r.chapter + (r.verse ? ':' + r.verse : ''); return [b[0], b[1], b[2], b[4], b[5], `${b[4]} ${cv}`, `${b[4]}${cv}`, `${b[0]} ${r.chapter}장`, `${b[1]} ${cv}`]; };
-export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {} } = {}) {
+export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {}, book = null, since = '', tag = '' } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const want = Object.entries({ ...tags, ...(who ? { who } : {}) }).filter(([, v]) => v);
-  const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.acts || []).flatMap(a => [a.x, a.who]), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : []), ...(n.refs || []).flatMap(refWords)].join('\n').toLowerCase();
+  const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.acts || []).flatMap(a => [a.x, a.who]), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : []), ...(n.refs || []).flatMap(refWords), ...(n.tags || []).map(x => '#' + x)].join('\n').toLowerCase();
   const dated = Boolean(fieldsOf(nb).length);
   return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
     && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
     && (!year || (n.nb === 'prayer' ? prayYear(n) : Number(noteDay(n).slice(0, 4))) === year)
     && want.every(([k, v]) => tagOf(n, k) === v) && (!status || (n.status || 'praying') === status)
+    && (book === null || n.refs.some(r => r.book === book)) && (!since || noteDay(n) >= since) && (!tag || (n.tags || []).includes(tag))
     && words.every(w => text(n).includes(w)))
     // 날짜 칸이 있는 노트북(설교·QT 등)은 그 날짜 순, 나머지는 고친 순
     .sort(nb === 'prayer' ? (a, b) => ((a.status || 'praying') === 'praying' ? 0 : 1) - ((b.status || 'praying') === 'praying' ? 0 : 1) || (b.created || 0) - (a.created || 0)

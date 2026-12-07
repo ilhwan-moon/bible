@@ -3,7 +3,8 @@
 import { $ } from './dom.js';
 import { icon } from './icons.js';
 import { deleteNote, putNote } from './notes-store.js';
-import { t } from './store.js';
+import { state, t } from './store.js';
+import { loadBook } from './data.js';
 import { rangeLabel } from './study-ui.js';
 
 let cur = null; // { refs, note }
@@ -29,16 +30,41 @@ export function openMemo(refs, note = null) {
   $('memoText').value = note?.body || '';
   $('memoText').placeholder = t('memoHint');
   $('memoDelete').hidden = !note;
+  renderStatus();
+  showQuote(refs[0]);
   if (!$('memoDlg').open) $('memoDlg').showModal();
   setTimeout(() => $('memoText').focus(), 50);
 }
 
 function close() { $('memoDlg').close(); cur = null; }
+const dirty = () => Boolean(cur && $('memoDlg').open && $('memoText').value.trim() !== (cur.note?.body || '').trim());
+/** 취소·✕·바깥 누르기·Esc: 저장 안 한 글이 있으면 한 번 묻습니다 */
+function cancel() { if (!dirty() || confirm(t(cur.note ? 'neDiscardEdit' : 'neDiscardNew'))) close(); }
+function renderStatus() {
+  const changed = $('memoText').value.trim() !== (cur?.note?.body || '').trim();
+  $('memoState').className = 'ne-state ' + (changed ? 'dirty' : cur?.note ? 'saved' : 'new');
+  $('memoState').textContent = t(changed ? 'neUnsaved' : cur?.note ? 'neSaved' : 'neNew');
+  $('memoCount').textContent = t('neCount').replace('{n}', [...$('memoText').value].length.toLocaleString(state.lang));
+}
+function showQuote(r) {
+  const box = $('memoQuote');
+  box.hidden = true;
+  if (!r.verse) return;
+  loadBook(state.versions[0], r.book).then(bk => {
+    box.textContent = (bk[r.chapter - 1] || []).slice(r.verse - 1, r.to || r.verse).join(' ');
+    box.hidden = !box.textContent;
+  }).catch(() => {});
+}
 
 export function initMemo() {
   applyMemos();
   $('memoBtn').onclick = toggleMemos;
-  $('memoClose').onclick = close;
+  $('memoClose').onclick = $('memoCancel').onclick = cancel;
+  $('memoText').oninput = renderStatus;
+  $('memoDlg').addEventListener('click', e => { if (e.target === $('memoDlg')) cancel(); });
+  $('memoDlg').addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); cancel(); } });
+  $('memoDlg').addEventListener('cancel', e => { e.preventDefault(); cancel(); });
+  addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
   $('memoForm').onsubmit = e => {
     e.preventDefault();
     if (!cur) return close();

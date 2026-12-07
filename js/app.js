@@ -371,7 +371,7 @@ $('readMark').onclick = () => {
   }
   readChapter();
 };
-for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
 initGuide(go);

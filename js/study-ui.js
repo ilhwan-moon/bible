@@ -12,7 +12,7 @@ import { today } from './plans.js';
 import { findRefs, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
-import { NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
+import { BODY_MAX, cleanTags, NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
@@ -33,7 +33,6 @@ const nbStyle = nb => NB_STYLE[nb] || ['bookmark', 'gray'];
 const nbIcon = (nb, size = 18) => el('span', { class: `nb-ico nb-${nbStyle(nb)[1]}` }, icon(nbStyle(nb)[0], size));
 // 칸마다 아이콘
 const FIELD_ICON = { date: 'cal', speaker: 'user', place: 'pin', series: 'bookmark', leader: 'user', people: 'users', hymn: 'music', group: 'users', lesson: 'dict', apply: 'bulb', observe: 'search', prayLine: 'pray', share: 'users', questions: 'dict', time: 'clock', mtype: 'clipboard', scribe: 'pen', absent: 'user', agenda: 'tally', decide: 'check', next: 'cal' };
-const metaItem = (ic, text) => el('span', { class: 'nc-mi' }, icon(ic, 14), text);
 
 /** 「요한복음 3장 16–17절」 「John 3:16–17」 */
 export function rangeLabel(r, lang = state.lang) {
@@ -401,16 +400,17 @@ async function shareImage() {
 }
 
 // ── 노트 화면
-let filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {} }, tab = 'marks', markFilter = { color: '', icon: '' };
+const noFilter = () => ({ nb: '', ref: null, q: '', year: 0, status: '', tags: {}, book: null, period: '', tag: '' });
+let filter = noFilter(), tab = 'marks', markFilter = { color: '', icon: '' };
 export function openNotes(f = {}) {
   const { tab: want, ...rest } = f;
-  filter = { nb: '', ref: null, q: '', year: 0, status: '', tags: {}, ...rest };
+  filter = { ...noFilter(), ...rest };
   tab = want || (rest.ref || rest.nb || rest.q ? 'notes' : tab);
   $('notesQ').value = filter.q;
   showView('mine');
   renderNotes();
 }
-const openRef = r => () => { $('noteDlg').close(); go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
+const openRef = r => () => { if ($('noteDlg').open && !closeEditor()) return; go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
 const when = ms => new Date(ms).toLocaleDateString(state.lang, { year: 'numeric', month: 'short', day: 'numeric' });
 
 function renderNotes() {
@@ -438,31 +438,39 @@ function renderNotes() {
   $('notesQ').placeholder = t('notesSearch');
   $('notesRef').hidden = !filter.ref;
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
-  const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean));
-  const view = filter.nb ? viewOf(filter.nb) : { sort: 'updated', group: 'nb' };
-  const list = sortNotes(listNotes(notes, filter), view.sort, state.lang);
+  const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean) || filter.book !== null || filter.period || filter.tag);
+  const key = filter.nb || '*';
+  const view = viewOf(key);
+  const list = sortNotes(listNotes(notes, { ...filter, since: sinceOf(filter.period) }), view.sort, state.lang);
+  const scope = listNotes(notes, { nb: filter.nb, ref: filter.ref });
   const q = filter.q.trim();
-  // 「모두」: 한눈에 보는 현황 + 챙길 것 + 노트북별 최근 노트 (찾는 중이거나 말씀으로 거를 때는 노트북별로 묶은 목록)
-  if (!filter.nb && !filter.ref && !q && list.length) { $('noteList').replaceChildren(...noteHub(list)); return; }
-  if (!list.length) {
-    $('noteList').replaceChildren(el('div', { class: 'empty-state' },
-      filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
-      el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'prayEmpty' : 'noteEmpty')),
-      narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew'))));
-    return;
-  }
-  const board = filter.nb === 'meeting' && !narrowed && !q ? actsBoard(listNotes(notes, { nb: 'meeting' })) : null;
-  $('noteList').replaceChildren(...[board, filter.nb ? sortBar(filter.nb, view, list.length) : el('div', { class: 'ns-bar' }, el('div', { class: 'ns-row' }, el('span', { class: 'ns-n' }, fill(t(q ? 'srtHits' : 'fewerNotes'), { n: list.length })))),
-    ...groupedList(filter.nb, list, view.group, view.sort, filter.nb || '*')].filter(Boolean));
+  const plain = !narrowed && !q && !filter.ref;
+  // 현황판은 접어 두고, 바로 아래에 세로 목록
+  const summary = plain && list.length && !filter.nb ? fold('hub', t('nlSummary'), noteHub(list))
+    : plain && list.length && filter.nb === 'meeting' ? fold('meeting', t('mtBoard'), [actsBoard(listNotes(notes, { nb: 'meeting' }))]) : null;
+  const empty = list.length ? null : el('div', { class: 'empty-state' },
+    filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
+    el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'nlNone' : 'noteEmpty')),
+    narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')));
+  $('noteList').replaceChildren(...[summary, scope.length ? sortBar(key, view, list.length, scope) : null, empty,
+    ...(list.length ? groupedList(filter.nb, list, view.group, view.sort, key) : [])].filter(Boolean));
+}
+const folds = new Set();
+const fold = (id, label, nodes) => el('details', { class: 'nl-sum', open: folds.has(id), ontoggle: e => { if (e.target.open) folds.add(id); else folds.delete(id); } },
+  el('summary', {}, icon('chart', 16), el('span', {}, label), icon('down', 16)), el('div', { class: 'nl-sum-body' }, ...nodes));
+function sinceOf(period) {
+  if (!period) return '';
+  return period === 'year' ? today().slice(0, 4) + '-01-01' : addDaysISO(today(), 1 - Number(period));
 }
 
 // ── 노트북 안 정렬·묶음 (노트북마다 고른 것을 기억합니다)
 const VIEW_KEY = 'dailybible.noteView', folded = new Set();
 const readViews = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; } };
+const defaultView = nb => (nb === '*' ? { sort: 'date', group: '' } : noteViewDefault(nb));
 function viewOf(nb) {
-  const v = { ...noteViewDefault(nb), ...(readViews()[nb] || {}) };
-  if (!noteGroups(nb).includes(v.group)) v.group = noteViewDefault(nb).group;
-  if (!NOTE_SORTS.includes(v.sort) && !(nb === 'prayer' && v.sort === 'status')) v.sort = noteViewDefault(nb).sort;
+  const base = defaultView(nb), v = { ...base, ...(readViews()[nb] || {}) };
+  if (!noteGroups(nb).includes(v.group)) v.group = base.group;
+  if (!NOTE_SORTS.includes(v.sort) && !(nb === 'prayer' && v.sort === 'status')) v.sort = base.sort;
   return v;
 }
 function setView(nb, v) {
@@ -481,30 +489,41 @@ function groupLabel(nb, g, key) {
   if (g === 'nb') return nbName(key);
   return key;
 }
-// 정렬(고르기) + 묶음(칩) 막대
-function sortBar(nb, view, n) {
-  const sorts = [...(nb === 'prayer' ? ['status'] : []), ...NOTE_SORTS];
-  // 고른 묶음 칩이 가려지지 않게 (옆으로 밀어 보는 줄)
-  requestAnimationFrame(() => { const g = document.querySelector('.ns-groups'), on = g?.querySelector('[aria-pressed=true]'); if (on && on.offsetLeft + on.offsetWidth > g.clientWidth) g.scrollLeft = on.offsetLeft - 60; });
+// 정렬(최신순·권별·그 밖) + 거르기(권·기간·태그·묶음). 옆으로 밀지 않고 줄을 바꿔 모두 보입니다
+function sortBar(nb, view, n, scope) {
+  const more = [...(nb === 'prayer' ? ['status'] : []), ...NOTE_SORTS.filter(k => k !== 'date' && k !== 'bible')];
+  const byBook = view.sort === 'bible', latest = view.sort === 'date';
+  const seg = (label, on, v) => el('button', { type: 'button', 'aria-pressed': String(on), onclick: () => setView(nb, v) }, label);
+  const pick = (label, value, opts, onchange) => el('select', { class: 'nl-pick' + (value === '' ? '' : ' on'), 'aria-label': label, onchange: e => onchange(e.target.value) },
+    ...opts.map(([v, text]) => el('option', { value: v, selected: String(v) === String(value) }, text)));
+  const books = {}, tags = new Set();
+  for (const x of scope) { for (const b of new Set(x.refs.map(r => r.book))) books[b] = (books[b] || 0) + 1; for (const k of x.tags || []) tags.add(k); }
+  const set = patch => { Object.assign(filter, patch); renderNotes(); };
+  const active = filter.book !== null || filter.period || filter.tag;
   return el('div', { class: 'ns-bar' },
     el('div', { class: 'ns-row' },
       el('span', { class: 'ns-n' }, fill(t(filter.q.trim() ? 'srtHits' : 'fewerNotes'), { n })),
-      el('label', { class: 'ns-sort' }, icon('listUl', 15),
-        el('select', { 'aria-label': t('srtLabel'), onchange: e => setView(nb, { sort: e.target.value }) },
-          ...sorts.map(k => el('option', { value: k, ...(view.sort === k ? { selected: '' } : {}) }, t('srt_' + k)))))),
-    el('div', { class: 'ns-groups', role: 'group', 'aria-label': t('grpLabel') }, el('span', { class: 'ns-lbl' }, icon('columns', 14), t('grpLabel')),
-      ...noteGroups(nb).map(g => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(view.group === g), onclick: () => setView(nb, { group: g }) }, groupName(nb, g)))));
+      el('div', { class: 'nl-seg', role: 'group', 'aria-label': t('srtLabel') },
+        seg(t('nlLatest'), latest, { sort: 'date', group: defaultView(nb).group }),
+        seg(t('nlByBook'), byBook, { sort: 'bible', group: 'book' }),
+        pick(t('srtLabel'), latest || byBook ? '' : view.sort, [['', t('nlMoreSort')], ...more.map(k => [k, t('srt_' + k)])], v => v && setView(nb, { sort: v, group: '' })))),
+    el('div', { class: 'nl-filters' },
+      pick(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...Object.keys(books).map(Number).sort((a, b) => a - b).map(b => [b, `${bookName(b)} (${books[b]})`])], v => set({ book: v === '' ? null : Number(v) })),
+      pick(t('nlPeriod'), filter.period, [['', t('nlAllTime')], ['7', t('nl7')], ['30', t('nl30')], ['year', t('nlThisYear')]], v => set({ period: v })),
+      tags.size ? pick(t('nlTags'), filter.tag, [['', t('nlAllTags')], ...[...tags].sort().map(k => [k, '#' + k])], v => set({ tag: v })) : null,
+      pick(t('grpLabel'), view.group, noteGroups(nb).map(g => [g, g ? `${t('grpLabel')}: ${groupName(nb, g)}` : t('grpNone')]), v => setView(nb, { group: v })),
+      active ? el('button', { type: 'button', class: 'link nl-clear', onclick: () => set({ book: null, period: '', tag: '' }) }, icon('close', 13), t('nlClear')) : null));
 }
 // 묶음 머리(이름·개수, 누르면 접기) + 노트 카드
 function groupedList(nb, list, group, sort, scope) {
   const gs = groupNotes(list, group, sort, state.lang);
-  if (gs.length === 1 && gs[0].key === null) return list.map(noteCard);
+  if (gs.length === 1 && gs[0].key === null) return list.map(noteRow);
   return gs.map(({ key, items }) => {
     const id = `${scope}|${group}|${key}`, shut = folded.has(id);
     return el('section', { class: 'ng' + (shut ? ' shut' : '') + (group === 'nb' ? ` nb-${nbStyle(key)[1]}` : '') },
       el('button', { type: 'button', class: 'ng-head', 'aria-expanded': String(!shut), onclick: () => { if (shut) folded.delete(id); else folded.add(id); renderNotes(); } },
         group === 'nb' ? nbIcon(key, 15) : null, el('b', {}, groupLabel(nb, group, key)), el('span', { class: 'ng-n' }, String(items.length)), el('i', { class: 'ng-line' }), icon('down', 16)),
-      ...(shut ? [] : items.map(noteCard)));
+      ...(shut ? [] : items.map(noteRow)));
   });
 }
 // 찾는 말이 들어 있는 줄 (본문·칸·할 일·기도 이력 어디든), 찾은 말은 표시
@@ -645,115 +664,51 @@ function prayBoard(all) {
         el('td', {}, (n.status || 'praying') === 'praying' ? el('button', { type: 'button', class: 'ibtn pb-plus', title: t('prayedBtn'), 'aria-label': t('prayedBtn'), onclick: e => { e.stopPropagation(); prayedOnce(n); } }, icon('plus', 16, 2)) : null))))) : null);
 }
 
-// 노트 카드: 노트북 아이콘 · 제목 · 칸(날짜·설교자…) · 연결한 말씀 · 내용 두 줄
-// ── 노트 카드: 노트북 성격마다 다른 모양
-//  설교 = 날짜 판 + 시리즈·설교자 + 본문 띠 + 적용 / QT = 본문이 머리, 관찰·적용·기도 세 줄 / 기도 = 대상 동그라미 + 상태·기도한 날 수·응답
-//  회의 = 날짜·시간 판 + 회의 종류 + 할 일 진행 막대 / 가정예배 = 함께한 사람 얼굴 + 찬송 / 성경공부 = 과 판 + 질문 / 구절 메모 = 말씀 + 인용 글
-const dateTile = (d, sub) => {
-  const x = new Date(d + 'T12:00:00');
-  return el('span', { class: 'nc-tile' }, el('small', {}, x.toLocaleDateString(state.lang, { month: 'short' })), el('b', {}, String(x.getDate())),
-    el('small', {}, sub || x.toLocaleDateString(state.lang, { weekday: state.lang === 'ko' ? 'long' : 'short' })));
-};
+// ── 노트 목록 한 줄: 날짜 · 성경 위치 · 첫 줄. 누르면 그 자리에서 펼쳐 봅니다
 const firstLine = s => (s || '').split('\n').map(l => l.trim()).find(Boolean) || '';
 const fieldLabel = (nb, k) => t(`f_${nb}_${k}`) || t('f_' + k);
-const titleEl = n => el('h3', {}, ...(qWords().length ? markWords(noteLabel(n, t('noteUntitled')), qWords()) : [noteLabel(n, t('noteUntitled'))]));
-const refChips = (n, max = 4) => (n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, max).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null);
-function snippetEl(n, text, cls = '') {
-  const hit = qWords().length ? hitSnippet(n, qWords()) : null;
-  if (hit) return el('p', { class: 'note-snippet hit-line' }, ...hit);
-  return text ? el('p', { class: 'note-snippet ' + cls }, ...linkRefs(text.slice(0, 220))) : null;
-}
-// 이름표 붙은 한 줄 (적용·관찰·기도·나눔 …)
-const labelLine = (ic, label, text, cls = '') => (firstLine(text) ? el('div', { class: 'nc-line ' + cls }, icon(ic, 14), el('b', {}, label), el('span', {}, ...linkRefs(firstLine(text)))) : null);
-const initial = s => [...String(s || '').trim()][0] || '?';
-const peopleOf = s => String(s || '').split(/[,，、·]/).map(x => x.trim()).filter(Boolean);
-const pill = (ic, text, cls = '') => (text ? el('span', { class: 'nc-pill ' + cls }, ic ? icon(ic, 12) : null, text) : null);
-
-function cardParts(n) {
-  const f = n.f || {}, nb = n.nb, searching = qWords().length > 0;
-  switch (nb) {
-    case 'sermon': return [dateTile(noteDay(n)), [
-      el('div', { class: 'nc-top' }, pill('bookmark', f.series) || el('span', { class: 'nc-nb' }, nbName(nb))),
-      titleEl(n),
-      f.speaker || f.place ? el('div', { class: 'nc-meta' }, f.speaker ? metaItem('user', f.speaker) : null, f.place ? metaItem('pin', f.place) : null) : null,
-      n.refs.length ? el('div', { class: 'nc-scripture' }, icon('book', 15), el('span', {}, n.refs.slice(0, 3).map(r => rangeLabel(r)).join(' · '))) : null,
-      snippetEl(n, n.body),
-      labelLine('bulb', fieldLabel(nb, 'apply'), f.apply, 'apply')]];
-    case 'qt': {
-      const lines = [labelLine('search', fieldLabel(nb, 'observe'), f.observe), labelLine('bulb', fieldLabel(nb, 'apply'), f.apply, 'apply'), labelLine('pray', fieldLabel(nb, 'prayLine'), f.prayLine, 'pray')].filter(Boolean);
-      return [dateTile(noteDay(n)), [
-        el('div', { class: 'nc-eyebrow' }, icon('book', 13), n.refs.length ? n.refs.slice(0, 2).map(r => rangeLabel(r)).join(' · ') : nbName(nb)),
-        titleEl(n),
-        searching || !lines.length ? snippetEl(n, n.body) : null,
-        ...(searching ? [] : lines)]];
-    }
-    case 'prayer': {
-      const p = n.pray || {}, st = n.status || 'praying';
-      const days = Math.max(1, dayDiff(today(), (p.log?.[0]?.d || dayOf(n.created || n.updated || Date.now()))) + 1);
-      const last = p.log?.at(-1);
-      return [el('span', { class: 'nc-who ' + st }, p.who ? initial(p.who) : icon('pray', 20)), [
-        el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, p.who || nbName(nb)), el('span', { class: `badge ${st}` }, st === 'answered' ? icon('check', 12, 2.4) : null, t(st))),
-        titleEl(n),
-        el('div', { class: 'nc-meta' },
-          st === 'praying' ? metaItem('flame', fill(t('prayDaysN'), { n: days })) : null,
-          st === 'answered' && p.on ? metaItem('check', fill(t('prayAnsweredOn'), { d: p.on })) : null,
-          st === 'closed' ? metaItem('cal', fill(t('prayYearN'), { y: prayYear(n) })) : null),
-        st === 'answered' && p.answer ? el('div', { class: 'nc-answer' }, icon('sparkle', 15), el('span', {}, ...linkRefs(firstLine(p.answer)))) : null,
-        snippetEl(n, searching ? n.body : ''),
-        !searching && last && p.log.length > 1 && st === 'praying' ? el('div', { class: 'nc-line log' }, icon('refresh', 14), el('b', {}, last.d.slice(5).replace('-', '/')), el('span', {}, last.x)) : null,
-        st === 'praying' ? prayedRow(n) : null]];
-    }
-    case 'meeting': {
-      const a = actsDone(n), ppl = peopleOf(f.people);
-      return [dateTile(noteDay(n), f.time || ''), [
-        el('div', { class: 'nc-top' }, pill('clipboard', f.mtype) || el('span', { class: 'nc-nb' }, nbName(nb)), f.place ? el('span', { class: 'nc-when' }, f.place) : null),
-        titleEl(n),
-        el('div', { class: 'nc-meta' }, f.leader ? metaItem('user', f.leader) : null, ppl.length ? metaItem('users', fill(t('mtPeopleN'), { n: ppl.length })) : null,
-          f.next ? metaItem('cal', `${t('f_next')} ${shortDay(f.next)}`) : null),
-        a.total ? el('div', { class: 'nc-prog' + (a.done === a.total ? ' all' : '') }, el('i', { style: `--p:${Math.round(a.done / a.total * 100)}%` }), el('span', {}, fill(t('mtActsSum'), { d: a.done, n: a.total }))) : null,
-        searching ? snippetEl(n, '') : null,
-        actsRow(n)]];
-    }
-    case 'family': {
-      const ppl = peopleOf(f.people);
-      return [dateTile(noteDay(n)), [
-        el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(nb)), f.leader ? el('span', { class: 'nc-when' }, `${fieldLabel(nb, 'leader')} ${f.leader}`) : null),
-        titleEl(n),
-        ppl.length ? el('div', { class: 'nc-faces' }, ...ppl.slice(0, 6).map(x => el('span', { class: 'nc-face' }, el('i', {}, initial(x)), x)), ppl.length > 6 ? el('span', { class: 'nc-face more' }, '+' + (ppl.length - 6)) : null) : null,
-        refChips(n, 3),
-        f.hymn ? el('div', { class: 'nc-line hymn' }, icon('music', 14), el('b', {}, fieldLabel(nb, 'hymn')), el('span', {}, f.hymn)) : null,
-        searching ? snippetEl(n, '') : labelLine('users', fieldLabel(nb, 'share'), f.share) || snippetEl(n, n.body)]];
-    }
-    case 'study': {
-      const qs = (f.questions || '').split('\n').map(l => l.trim()).filter(Boolean);
-      const no = (f.lesson || '').match(/\d+/)?.[0];
-      return [no ? el('span', { class: 'nc-tile lesson' }, el('small', {}, f.lesson.replace(/\s*(제|lesson|lección)?\s*\d+\s*(과|강|장)?\s*/i, ' ').trim().slice(0, 8) || fieldLabel(nb, 'lesson')), el('b', {}, no), el('small', {}, t('ncLesson'))) : dateTile(noteDay(n)), [
-        el('div', { class: 'nc-top' }, pill('users', f.group) || el('span', { class: 'nc-nb' }, nbName(nb)), el('span', { class: 'nc-when' }, shortDay(noteDay(n)))),
-        titleEl(n),
-        f.leader ? el('div', { class: 'nc-meta' }, metaItem('user', f.leader)) : null,
-        refChips(n, 3),
-        snippetEl(n, n.body),
-        qs.length && !searching ? el('div', { class: 'nc-line qs' }, icon('dict', 14), el('b', {}, fill(t('ncQs'), { n: qs.length })), el('span', {}, qs[0].replace(/^\d+[.)]\s*/, ''))) : null]];
-    }
-    case 'memo': return [null, [
-      el('div', { class: 'nc-eyebrow' }, icon('book', 13), n.refs.length ? n.refs.slice(0, 2).map(r => rangeLabel(r)).join(' · ') : nbName(nb), el('span', { class: 'nc-when' }, shortDay(dayOf(n.updated)))),
-      searching ? el('p', { class: 'nc-quote' }, ...(hitSnippet(n, qWords()) || markWords(n.body || n.title || '', qWords())))
-        : el('p', { class: 'nc-quote' }, ...linkRefs((n.body || n.title || '').slice(0, 260)))]];
-    default: return [nbIcon(nb, 20), [
-      el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(nb)), el('span', { class: 'nc-when' }, when(n.updated))),
-      titleEl(n), fieldMeta(n), refChips(n), snippetEl(n, n.body)]];
-  }
-}
 const qWords = () => filter.q.toLowerCase().split(/\s+/).filter(w => w.length > 0);
-function noteCard(n) {
-  const [lead, parts] = cardParts(n);
-  return el('article', { class: `note-card nc-${/^(memo|sermon|qt|prayer|family|study|meeting)$/.test(n.nb) ? n.nb : 'custom'} nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
-    lead, el('div', { class: 'nc-main' }, ...parts.filter(Boolean)),
-    el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {
-      e.stopPropagation();
-      if (!confirm(t('noteDeleteAsk'))) return;
-      deleteNote(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted'));
-    } }, icon('trash', 17)));
+const marked = text => (qWords().length ? markWords(text, qWords()) : [text]);
+const opened = new Set();
+const previewOf = n => firstLine(n.body) || fieldsOf(n.nb).filter(([, kind]) => kind === 'area' || kind === 'top').map(([k]) => firstLine(n.f?.[k])).find(Boolean) || firstLine(n.pray?.answer) || n.pray?.log.at(-1)?.x || '';
+function noteRow(n) {
+  const open = opened.has(n.id), day = noteDay(n), d = new Date(day + 'T12:00:00'), thisYear = day.slice(0, 4) === today().slice(0, 4);
+  const hit = qWords().length ? hitSnippet(n, qWords()) : null;
+  const preview = previewOf(n);
+  const where = n.refs.length ? rangeLabel(n.refs[0]) + (n.refs.length > 1 ? ` +${n.refs.length - 1}` : '') : '';
+  const row = el('article', { class: `nl-item nb-${nbStyle(n.nb)[1]}${open ? ' open' : ''}`, 'data-id': n.id },
+    el('button', { type: 'button', class: 'nl-head', 'aria-expanded': String(open), onclick: () => {
+      if (open) opened.delete(n.id); else opened.add(n.id);
+      const next = noteRow(n); row.replaceWith(next); next.querySelector('.nl-head').focus({ preventScroll: true });
+    } },
+      el('span', { class: 'nl-date' }, el('b', {}, d.toLocaleDateString(state.lang, { month: 'short', day: 'numeric' })),
+        el('small', {}, thisYear ? d.toLocaleDateString(state.lang, { weekday: 'short' }) : day.slice(0, 4))),
+      el('span', { class: 'nl-main' },
+        el('span', { class: 'nl-top' }, where ? el('b', { class: 'nl-ref' }, where) : null, el('span', { class: 'nl-nb' }, nbName(n.nb)),
+          n.nb === 'prayer' ? el('span', { class: `badge ${n.status || 'praying'}` }, t(n.status || 'praying')) : null),
+        n.title ? el('span', { class: 'nl-title' }, ...marked(n.title)) : null,
+        hit ? el('span', { class: 'nl-first' }, ...hit) : preview ? el('span', { class: 'nl-first' }, preview) : n.title ? null : el('span', { class: 'nl-first' }, t('noteUntitled'))),
+      icon('down', 16)),
+    open ? noteBodyView(n) : null);
+  return row;
+}
+function noteBodyView(n) {
+  const f = n.f || {}, p = n.pray;
+  const fields = fieldsOf(n.nb).filter(([k]) => k !== 'date' && !(n.nb === 'meeting' && k === 'decide') && f[k]);
+  return el('div', { class: 'nl-body' },
+    fields.length ? el('dl', { class: 'nl-fields' }, ...fields.map(([k]) => el('div', {}, el('dt', {}, fieldLabel(n.nb, k)), el('dd', {}, ...linkRefs(f[k]))))) : null,
+    n.html ? richView(n.html) : n.body ? el('div', { class: 'peek-body' }, ...linkRefs(n.body)) : null,
+    p?.who || p?.answer || p?.log.length ? el('dl', { class: 'nl-fields' },
+      p.who ? el('div', {}, el('dt', {}, t('prayWho')), el('dd', {}, p.who)) : null,
+      p.answer ? el('div', {}, el('dt', {}, t('prayAnswer')), el('dd', {}, ...linkRefs(p.answer))) : null,
+      p.log.length ? el('div', {}, el('dt', {}, t('prayLog')), el('dd', {}, p.log.slice(-5).map(e => `${e.d} ${e.x}`).join('\n'))) : null) : null,
+    n.nb === 'prayer' && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
+    n.nb === 'meeting' ? actsRow(n) : null,
+    n.refs.length ? el('div', { class: 'nl-chips' }, ...n.refs.map(r => el('button', { type: 'button', class: 'nl-refbtn', onclick: openRef(r) }, icon('book', 13), rangeLabel(r)))) : null,
+    n.tags?.length ? el('div', { class: 'nl-chips' }, ...n.tags.map(k => el('button', { type: 'button', class: 'nl-tag', onclick: () => { filter.tag = k; renderNotes(); } }, '#' + k))) : null,
+    el('div', { class: 'nl-acts' },
+      el('button', { type: 'button', class: 'ghost danger', onclick: () => { if (!confirm(t('noteDeleteAsk'))) return; deleteNote(n.id); opened.delete(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted')); } }, icon('trash', 16), t('noteDelete')),
+      el('button', { type: 'button', class: 'primary', onclick: () => editNote(n) }, icon('pen', 16), t('editNote'))));
 }
 // 회의 노트 카드: 결정 사항 한 줄, 못 끝낸 할 일 (동그라미를 누르면 마침)
 function actsRow(n) {
@@ -799,7 +754,7 @@ function renderNbFilter(chip) {
     parts.push(row(chip(t('prayAll'), !filter.status, () => { filter.status = ''; renderNotes(); }), ...PRAY_STATUS.map(k => chip(`${t(k)} ${st[k]}`, filter.status === k, set('status', k)))));
   }
   if (years.length > 1 || filter.year) parts.unshift(row(chip(t('allYears'), !filter.year, () => { filter.year = 0; renderNotes(); }), ...years.map(y => chip(fill(t('prayYearN'), { y }), filter.year === y, set('year', y)))));
-  if (nb === 'prayer') parts.unshift(prayBoard(all)); // 현황표는 맨 위
+  if (nb === 'prayer') parts.unshift(fold('prayer', t('prayBoard'), [prayBoard(all)])); // 현황표는 맨 위(접어 둠)
   for (const k of tagKeys(nb)) {
     const vals = tags[k] || [];
     if (!vals.length) continue;
@@ -809,28 +764,6 @@ function renderNbFilter(chip) {
   }
   box.replaceChildren(...parts);
 }
-// 목록 카드에 보이는 칸: 날짜 · 고르는 칸들
-function fieldMeta(n) {
-  const fs = fieldsOf(n.nb);
-  if (!fs.length) return null;
-  const f = n.f || {};
-  const items = [metaItem('cal', noteDay(n) + (f.time ? ' ' + f.time : '')), ...fs.filter(([k, kind]) => (kind === 'tag' || k === 'series' || k === 'lesson') && f[k]).map(([k]) => metaItem(FIELD_ICON[k] || 'bookmark', f[k]))];
-  if (n.nb === 'meeting') {
-    const a = actsDone(n);
-    if (f.people) items.push(metaItem('users', fill(t('mtPeopleN'), { n: f.people.split(/[,，、·]/).filter(x => x.trim()).length })));
-    if (a.total) items.push(el('span', { class: 'nc-mi' + (a.done === a.total ? ' all' : '') }, icon('check', 14), fill(t('mtActsSum'), { d: a.done, n: a.total })));
-  }
-  return el('div', { class: 'nc-meta' }, ...items);
-}
-function prayMeta(n) {
-  const p = n.pray, last = p?.log.at(-1);
-  return el('div', { class: 'nc-meta' },
-    metaItem('cal', fill(t('prayYearN'), { y: prayYear(n) })),
-    p?.who ? metaItem('user', p.who) : null,
-    n.status === 'answered' && p?.on ? metaItem('check', fill(t('prayAnsweredOn'), { d: p.on })) : null,
-    last ? metaItem('refresh', `${last.d.slice(5).replace('-', '/')} ${last.x}`) : null);
-}
-
 // 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기
 let bmOrder = 'recent';
 function renderBookmarks() {
@@ -874,9 +807,68 @@ export function editNote(n) {
   rich?.closePop();
   renderEditor();
   $('noteDelete').hidden = !n.id;
+  $('noteTagInput').value = ''; $('noteRefInput').value = ''; $('noteRefErr').hidden = true; $('prayLogText').value = '';
   $('noteDlg').showModal();
   $('noteDlg').style.setProperty('--dh', $('noteDlg').querySelector('.dialog-head').offsetHeight + 'px'); // 도구 막대가 머리 아래에 붙도록
   if (!n.id) $('noteTitle').focus();
+  $('noteDlg').scrollTop = 0;
+  opening = signature();
+  renderStatus();
+}
+// ── 저장 상태·글자 수·취소. 열었을 때와 달라졌으면 「저장 안 됨」
+let opening = '';
+function signature() {
+  const e = editing, fresh = !e.id, p = e.pray;
+  const f = Object.entries(e.f || {}).filter(([k, v]) => v && !(fresh && k === 'date' && v === today())).sort();
+  return JSON.stringify([$('noteTitle').value.trim(), $('noteBody').html.replace(/<div><br><\/div>/g, ''), fresh ? '' : [e.nb, e.status || ''], e.refs, f, e.tags || [],
+    e.nb === 'prayer' && p ? [p.who, p.on, p.answer, fresh ? '' : p.year, p.log, p.cnt || {}] : '',
+    e.nb === 'meeting' ? (e.acts || []).map(a => [a.x, a.who, a.due, a.done]) : '',
+    ...['noteTagInput', 'noteRefInput', 'prayLogText', 'mtNew'].map(id => $(id)?.value.trim() || '')]);
+}
+const dirty = () => Boolean($('noteDlg').open && editing && signature() !== opening);
+function renderStatus() {
+  if (!editing) return;
+  const changed = signature() !== opening, n = [...$('noteBody').value].length, over = $('noteBody').value.length > BODY_MAX;
+  const at = editing.updated ? new Date(editing.updated).toLocaleString(state.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
+  $('noteState').className = 'ne-state ' + (changed ? 'dirty' : editing.id ? 'saved' : 'new');
+  $('noteState').textContent = changed ? t('neUnsaved') : editing.id ? `${t('neSaved')}${at ? ' · ' + at : ''}` : t('neNew');
+  $('noteCount').classList.toggle('over', over);
+  $('noteCount').textContent = fill(t(over ? 'neOver' : 'neCount'), { n: n.toLocaleString(state.lang), max: BODY_MAX.toLocaleString(state.lang) });
+}
+/** 닫기: 저장 안 한 내용이 있으면 한 번 묻습니다 → 닫았으면 true */
+function closeEditor() {
+  if (dirty() && !confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) return false;
+  $('noteDlg').close();
+  if (isView('mine')) renderNotes();
+  return true;
+}
+function renderTags() {
+  const tags = (editing.tags ||= []);
+  $('noteTags').replaceChildren(...tags.map((k, i) => el('button', { type: 'button', class: 'nl-tag on', 'aria-label': `${t('noteDelete')} #${k}`, onclick: () => { tags.splice(i, 1); renderTags(); renderStatus(); } }, '#' + k, icon('close', 12))));
+  const used = {};
+  for (const n of Object.values(notes)) if (!n.deleted) for (const k of n.tags || []) used[k] = (used[k] || 0) + 1;
+  const hints = Object.keys(used).filter(k => !tags.includes(k)).sort((a, b) => used[b] - used[a]).slice(0, 8);
+  $('noteTagHints').replaceChildren(...hints.map(k => el('button', { type: 'button', class: 'nl-tag', onclick: () => { editing.tags = cleanTags([...tags, k]); renderTags(); renderStatus(); } }, icon('plus', 12), k)));
+  $('noteTagInput').placeholder = t('neTagPh');
+}
+function addTags() {
+  const raw = $('noteTagInput').value;
+  if (!raw.trim()) return;
+  editing.tags = cleanTags([...(editing.tags || []), ...raw.split(/[,，#]/)]);
+  $('noteTagInput').value = '';
+  renderTags();
+}
+// 연결한 말씀: 본문을 함께 보여 주는 인용 카드
+function quoteCard(r, i) {
+  const text = el('blockquote', {}, '…'), version = state.versions[0];
+  loadBook(version, r.book).then(bk => {
+    const ch = bk[r.chapter - 1] || [], from = r.verse || 1, to = r.verse ? r.to || r.verse : Math.min(3, ch.length);
+    const body = ch.slice(from - 1, to).map((x, k) => (to > from ? `${from + k} ` : '') + x).join(' ');
+    text.textContent = body + (!r.verse && ch.length > to ? ' …' : '');
+  }).catch(() => { text.textContent = ''; });
+  return el('figure', { class: 'ne-quote' }, text,
+    el('figcaption', {}, el('button', { type: 'button', class: 'link', onclick: openRef(r) }, icon('book', 14), rangeLabel(r)), el('small', {}, VERSIONS[version].short)),
+    el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); renderEditor(); renderStatus(); } }, icon('close', 13)));
 }
 function renderEditor() {
   const nbs = notebooksOf(notes);
@@ -894,9 +886,8 @@ function renderEditor() {
   $('noteRefsLbl').textContent = tk('refs_' + nb, 'noteRefs');
   $('noteBodyLbl').textContent = tk('body_' + nb, 'noteBody');
   $('noteRefInput').placeholder = t('noteRefPh');
-  $('noteRefs').replaceChildren(...editing.refs.map((r, i) => el('span', { class: 'chip ref-chip' },
-    el('button', { type: 'button', class: 'link', onclick: openRef(r) }, rangeLabel(r)),
-    el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { editing.refs.splice(i, 1); renderEditor(); } }, '✕'))));
+  $('noteRefs').replaceChildren(...editing.refs.map(quoteCard));
+  renderTags();
   renderBodyRefs();
   $('noteAddRef').hidden = !passage || editing.refs.some(r => r.book === passage.book && r.chapter === passage.chapter && !r.verse);
 }
@@ -1114,8 +1105,21 @@ export function initStudy(goTo) {
   $('noteRefAddBtn').onclick = addRefFromInput;
   $('noteRefInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addRefFromInput(); } };
   $('noteAddRef').onclick = () => { editing.refs.push({ book: passage.book, chapter: passage.chapter, verse: null }); renderEditor(); };
+  $('noteCancel').onclick = closeEditor;
+  // 저장 안 한 글이 바깥 누르기·Esc·새로 고침으로 사라지지 않게
+  $('noteDlg').addEventListener('click', e => { if (e.target === $('noteDlg')) closeEditor(); });
+  $('noteDlg').addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); closeEditor(); } });
+  $('noteDlg').addEventListener('cancel', e => { e.preventDefault(); closeEditor(); });
+  addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
+  let stTimer = 0;
+  for (const type of ['input', 'change', 'click']) $('noteForm').addEventListener(type, () => { clearTimeout(stTimer); stTimer = setTimeout(renderStatus, 120); });
+  $('noteTagAdd').onclick = addTags;
+  $('noteTagInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTags(); } };
+  $('noteTagInput').oninput = e => { if (/[,，]/.test(e.target.value) && !e.isComposing) addTags(); };
   $('noteForm').onsubmit = e => {
     e.preventDefault();
+    if ($('noteBody').value.length > BODY_MAX) { alert(fill(t('neOver'), { n: $('noteBody').value.length.toLocaleString(state.lang), max: BODY_MAX.toLocaleString(state.lang) })); return; }
+    addTags();
     const prayer = editing.nb === 'prayer';
     if (prayer) {
       if ($('prayLogText').value.trim()) addPrayLog(); // 이력 칸에 써 두고 저장만 눌렀을 때
@@ -1129,7 +1133,8 @@ export function initStudy(goTo) {
     const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body: $('noteBody').value, ...richHtml(), status: prayer ? editing.status || 'praying' : '' });
     $('noteDlg').close();
     if (sel.size) clearSel();
-    if (isView('mine')) renderNotes(); else { paintStudy(); toast(t('noteSaved')); } // 읽던 화면에 그대로
+    if (isView('mine')) renderNotes(); else paintStudy(); // 읽던 화면에 그대로
+    toast(t('noteSaved'));
     refreshPeek();
   };
   $('noteDelete').onclick = () => {

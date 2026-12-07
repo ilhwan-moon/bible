@@ -195,8 +195,10 @@
 <dialog id="memoDlg" class="peek memo-dlg">
   <form id="memoForm" method="dialog">
     <div class="dialog-head"><h2 id="memoRef"></h2><button class="x-btn" type="button" id="memoClose" data-label="close" data-icon="close" data-icon-size="16"></button></div>
+    <blockquote id="memoQuote" class="memo-quote" hidden></blockquote>
     <textarea id="memoText" rows="6" maxlength="5000" data-label="memoHint"></textarea>
-    <div class="row memo-actions"><button id="memoDelete" type="button" class="link danger" data-t="noteDelete" data-icon="trash" data-icon-size="16">지우기</button><span class="grow"></span><button class="primary" id="memoSave" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
+    <div class="ne-status"><span id="memoState" class="ne-state" role="status"></span><span id="memoCount" class="ne-count"></span></div>
+    <div class="row memo-actions"><button id="memoDelete" type="button" class="link danger" data-t="noteDelete" data-icon="trash" data-icon-size="16">지우기</button><span class="grow"></span><button id="memoCancel" type="button" data-t="noteCancel">취소</button><button class="primary" id="memoSave" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
   </form>
 </dialog>
 <dialog id="notePeek" class="peek">
@@ -210,13 +212,17 @@
 
 <dialog id="noteDlg" class="full">
   <form id="noteForm">
-    <div class="dialog-head">
-      <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
-      <div class="row"><button id="noteDelete" type="button" class="ghost danger" data-t="noteDelete" data-icon="trash" data-icon-size="18">지우기</button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button></div>
+    <div class="dialog-head ne-head">
+      <div class="ne-bar">
+        <button id="noteCancel" type="button" class="ne-cancel" data-t="noteCancel">취소</button>
+        <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
+        <button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button>
+      </div>
+      <div class="ne-status"><span id="noteState" class="ne-state" role="status"></span><span id="noteCount" class="ne-count"></span></div>
     </div>
     <div id="meetTpl" class="mt-tpl" hidden></div>
-    <label><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
-    <div class="row">
+    <label class="ne-title"><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
+    <div class="row ne-meta">
       <label><span data-t="notebook">노트북</span><select id="noteNb"></select></label>
       <label id="noteStatusBox"><span data-t="status">기도 상태</span><select id="noteStatus"></select></label>
     </div>
@@ -237,7 +243,7 @@
       </div>
     </div>
     <div id="noteFields" class="note-fields" hidden></div>
-    <div class="note-refs"><span id="noteRefsLbl" class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="chips"></div>
+    <div class="note-refs"><span id="noteRefsLbl" class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="ne-quotes"></div>
       <div class="row note-ref-add"><input id="noteRefInput" autocomplete="off" enterkeyhint="done" data-label="noteRefAdd"><button id="noteRefAddBtn" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button>
       <button id="noteAddRef" type="button" class="chip" data-t="noteAddRef" data-icon="link" data-icon-size="16">지금 보는 장 연결</button></div>
       <p id="noteRefErr" class="small danger" hidden></p></div>
@@ -245,6 +251,11 @@
     <div id="noteBodyRefs" class="body-refs chips" hidden></div>
     <div id="noteFieldsAfter" class="note-fields after" hidden></div>
     <div id="meetBox" class="mt-box" hidden></div>
+    <div class="ne-tags"><span class="small" data-t="nlTags">태그</span>
+      <div id="noteTags" class="nl-chips"></div>
+      <div class="row ne-tag-add"><input id="noteTagInput" maxlength="60" autocomplete="off" enterkeyhint="done" data-label="nlTags"><button id="noteTagAdd" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button></div>
+      <div id="noteTagHints" class="nl-chips"></div></div>
+    <button id="noteDelete" type="button" class="ghost danger ne-delete" data-t="noteDelete" data-icon="trash" data-icon-size="18">지우기</button>
   </form>
 </dialog>
 
