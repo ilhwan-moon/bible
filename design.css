@@ -708,3 +708,11 @@ button.ghost.danger:hover{background:color-mix(in srgb,#c0392b 8%,transparent)}
 :root[data-theme=dark] .demo-pill{background:#fff3dc;color:#8a3a00}
 :root[data-theme=dark] .demo-bar .link,:root[data-theme=dark] .demo-url{color:#fff3dc}
 html.is-demo::after{content:"";position:fixed;inset:0;border:3px solid #ff9a1f;pointer-events:none;z-index:200}
+
+/* 새 버전 안내 띠 */
+.upd-bar{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100vw - 24px);padding:6px 6px 6px 12px;border-radius:999px;background:var(--fg);color:var(--bg);box-shadow:0 10px 30px -8px rgba(0,0,0,.35);animation:updIn .35s cubic-bezier(.2,.8,.2,1)}
+.upd-ic{display:grid;place-items:center;color:var(--gold)}
+.upd-txt{font-size:14px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upd-go{display:inline-flex;align-items:center;gap:5px;height:34px;min-height:34px;padding:0 13px;border-radius:999px;background:var(--accent);color:var(--on-accent);box-shadow:none;font-size:13.5px;font-weight:650}
+.upd-x{width:30px;height:30px;min-height:30px;padding:0;border-radius:50%;display:grid;place-items:center;background:none;box-shadow:none;color:inherit;opacity:.6}
+@keyframes updIn{from{opacity:0;transform:translate(-50%,16px)}}

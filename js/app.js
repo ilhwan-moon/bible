@@ -478,4 +478,27 @@ else initAuth(signedIn).then(a => {
   renderAuth();
   $('login').onclick = () => (user ? auth.logout() : auth.login()).catch(() => renderAuth('loginFail'));
 }).catch(() => renderAuth('loginFail'));
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+// 새 버전: 앱을 다시 볼 때마다 확인하고, 받아지면 아래에 「새 버전 · 새로고침」 띠를 띄웁니다.
+//  화면을 떠나 있는 동안(쓰는 중인 창이 없으면)에는 조용히 새로 불러 둡니다.
+if ('serviceWorker' in navigator) {
+  const had = Boolean(navigator.serviceWorker.controller);
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
+    setInterval(check, 30 * 60e3);
+  });
+  let ready = false;
+  const busy = () => Boolean(document.querySelector('dialog[open]'));
+  const reload = () => location.reload();
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!had || ready) return;
+    ready = true;
+    if (document.hidden && !busy()) return reload();
+    document.addEventListener('visibilitychange', () => { if (document.hidden && !busy()) reload(); });
+    const bar = el('div', { class: 'upd-bar', role: 'status' },
+      el('span', { class: 'upd-ic' }, icon('sparkle', 16)), el('span', { class: 'upd-txt' }, t('updReady')),
+      el('button', { type: 'button', class: 'upd-go', onclick: reload }, icon('refresh', 15), t('updReload')),
+      el('button', { type: 'button', class: 'upd-x', 'aria-label': t('close'), onclick: () => bar.remove() }, icon('close', 15)));
+    document.body.append(bar);
+  });
+}
