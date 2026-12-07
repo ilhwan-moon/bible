@@ -18,6 +18,8 @@ jobs:
       - run: pip install icalendar recurring-ical-events
       - name: 받아오기
         run: python3 scripts/church/events.py
+      - name: 설교 영상 받아오기 (유튜브 RSS)
+        run: python3 scripts/church/youtube.py
       - name: 바뀐 것이 있으면 올리기
         run: |
           git add data/church

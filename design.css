@@ -921,3 +921,27 @@ mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;bor
 .nc-quote{margin:0;padding-left:12px;border-left:3px solid color-mix(in srgb,var(--nb) 45%,transparent);font-family:var(--font-ko,serif);font-size:15.5px;line-height:1.65;color:var(--fg);white-space:pre-wrap;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .nc-meeting .mt-card{margin-top:2px}
 @media (max-width:380px){.nc-tile{width:48px}.nc-tile b{font-size:20px}}
+
+/* 주일 말씀 영상 (교회 유튜브) */
+.yt-box{display:grid;gap:10px}
+.yt-eyebrow{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12.5px;font-weight:700;color:#c4302b}
+.yt-eyebrow span{display:inline-flex;align-items:center;gap:6px}
+.yt-eyebrow time{color:var(--ink-3);font-weight:600}
+.yt-frame{position:relative;aspect-ratio:16/9;border-radius:16px;overflow:hidden;background:#000;cursor:pointer;box-shadow:0 8px 22px -14px rgba(0,0,0,.6)}
+.yt-frame img,.yt-frame iframe{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border:0}
+.yt-frame::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,transparent 55%,rgba(0,0,0,.35));pointer-events:none}
+.yt-frame:has(iframe)::after{display:none}
+.yt-play{position:absolute;left:50%;top:50%;z-index:1;transform:translate(-50%,-50%);display:grid;place-items:center;width:68px;height:48px;border-radius:14px;background:#e62117;color:#fff;box-shadow:0 6px 18px rgba(0,0,0,.35);transition:transform .15s}
+.yt-play svg{fill:currentColor;margin-left:3px}
+.yt-frame:hover .yt-play{transform:translate(-50%,-50%) scale(1.06)}
+.yt-meta{display:flex;align-items:flex-start;gap:10px}
+.yt-meta b{flex:1;min-width:0;font-size:15px;font-weight:700;line-height:1.4}
+.yt-open{flex:none;display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 10px 0 12px;border-radius:999px;background:var(--surface-2);color:var(--fg);font-size:12.5px;font-weight:650;text-decoration:none}
+.yt-more{display:grid;gap:6px}
+.yt-more>small{font-size:12px;font-weight:650;color:var(--ink-3)}
+.yt-list{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
+.yt-list::-webkit-scrollbar{display:none}
+.yt-item{flex:none;width:150px;display:grid;gap:3px;padding:0;background:none;box-shadow:none;text-align:left;min-height:0;align-content:start}
+.yt-item img{width:150px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface-2)}
+.yt-item span{font-size:12.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yt-item small{font-size:11px;color:var(--ink-3)}

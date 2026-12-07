@@ -23,6 +23,8 @@ export const CHURCHES = [
     name: { ko: 'LA 중앙교회', en: 'LA Central Church', es: 'Iglesia Central de LA' },
     readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
     memoryVerses: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/data.json', // 일요일 알림에 이번 주 성구암송
+    sermons: 'data/church/lacc-sermons.json', // 교회 유튜브(@jbchlacentral) 최근 설교 영상 → GitHub Actions 가 3시간마다 받아 둠
+    youtube: 'https://www.youtube.com/@jbchlacentral/streams',
     events: 'data/church/lacc-events.json', // 교회 구글 캘린더(laccc0691) → GitHub Actions 가 3시간마다 받아 둠
     bulletin: { // 주일 소식지 앱 (jungang-bulletin)
       api: 'https://script.google.com/macros/s/AKfycby_bK84XkJNhSuO4eb6KMV1RGGuZdv7bPvbfh4ZxMVkhE87T1g9Ux0Fs92ZjfNJ4XMhYw/exec',

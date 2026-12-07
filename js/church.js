@@ -9,7 +9,7 @@ import { parseRef } from './ref.js';
 import { state, t } from './store.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
-export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin);
+export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.sermons);
 
 const cache = {};
 const once = (key, make) => (cache[key] ||= make().catch(e => { delete cache[key]; throw e; }));
@@ -17,6 +17,7 @@ const json = url => fetch(url).then(r => (r.ok ? r.json() : Promise.reject(new E
 const hour = () => Math.floor(Date.now() / 36e5);
 
 export const loadEvents = c => once('ev:' + c.id + hour(), () => json(`${c.events}?h=${hour()}`));
+export const loadSermons = c => once('yt:' + c.id + hour(), () => json(`${c.sermons}?h=${hour()}`));
 export const loadBulletin = c => once('bl:' + c.id + hour(), () => json(`${c.bulletin.api}?t=${hour()}`));
 
 /** 그날 걸쳐 있는 일정, 그 뒤 일정 (며칠짜리는 한 번만) */
@@ -49,6 +50,42 @@ function eventItem(e, now) {
     meta.length ? el('div', { class: 'ev-meta' }, ...meta) : null);
 }
 
+/** 이번 주일 말씀 영상: 8일 안의 주일 영상(없으면 가장 최근) — 그 날 다른 영상은 「같은 날」 */
+export function pickSermon(videos, now) {
+  const recent = videos.filter(v => v.date >= addDays(now, -8));
+  const main = recent.find(v => v.sun) || videos[0];
+  return main ? { main, same: videos.filter(v => v !== main && v.date === main.date), past: videos.filter(v => v.date !== main.date) } : null;
+}
+const thumb = (id, q = 'hqdefault') => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
+const watch = id => `https://www.youtube.com/watch?v=${id}`;
+/** 썸네일을 누르면 그 자리에서 재생 (유튜브 nocookie 플레이어), 「유튜브에서 보기」는 앱·새 창 */
+function ytPlayer(v) {
+  const frame = el('div', { class: 'yt-frame' },
+    el('img', { src: thumb(v.id), alt: '', loading: 'lazy', decoding: 'async' }),
+    el('span', { class: 'yt-play' }, icon('play', 26)));
+  frame.onclick = () => frame.replaceChildren(el('iframe', { src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0`, title: v.title,
+    allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' }));
+  frame.setAttribute('role', 'button'); frame.tabIndex = 0; frame.setAttribute('aria-label', `${t('ytPlay')}: ${v.title}`);
+  frame.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); frame.onclick(); } };
+  return frame;
+}
+function sermonVideo(pick, box) {
+  const show = v => {
+    box.replaceChildren(...[
+      el('div', { class: 'yt-eyebrow' }, el('span', {}, icon('play', 14), t('ytTitle')), el('time', {}, (v.sun ? t('ytSun') + ' · ' : '') + md(v.date))),
+      ytPlayer(v),
+      el('div', { class: 'yt-meta' }, el('b', {}, v.title),
+        el('a', { class: 'yt-open', href: watch(v.id), target: '_blank', rel: 'noopener' }, t('ytOpen'), icon('right', 14))),
+      ...(pick.same.length || pick.past.length ? [el('div', { class: 'yt-more' }, el('small', {}, t('ytMore')),
+        el('div', { class: 'yt-list' }, ...[pick.main, ...pick.same, ...pick.past].filter(x => x !== v).slice(0, 6).map(x =>
+          el('button', { type: 'button', class: 'yt-item', onclick: () => show(x) },
+            el('img', { src: thumb(x.id, 'mqdefault'), alt: '', loading: 'lazy', decoding: 'async' }),
+            el('span', {}, x.title), el('small', {}, md(x.date))))))] : [])]);
+  };
+  show(pick.main);
+  box.hidden = false;
+}
+
 /** 날짜 하나 = 왼쪽 날짜 칸 + 그날 일정들 */
 function dayGroup(day, list, now) {
   const rel = day === now ? t('evToday') : day === addDays(now, 1) ? t('evTomorrow') : null;
@@ -77,12 +114,15 @@ export function churchCard(go) {
   const now = today();
   const evBox = el('div', { class: 'ev-box' }, el('div', { class: 'ev-skel' }, el('i'), el('i'), el('i')));
   const blBox = el('div', { class: 'bl-box', hidden: true });
+  const ytBox = el('div', { class: 'yt-box', hidden: true });
   const box = el('section', { class: 'card church-feed' },
     el('div', { class: 'cf-head' },
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub'))),
       c.bulletin ? el('a', { class: 'cf-open', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, icon('note', 15), t('bulletinOpen')) : null),
-    blBox, evBox);
+    ytBox, blBox, evBox);
+
+  if (c.sermons) loadSermons(c).then(d => { const p = pickSermon(d.videos || [], now); if (p) sermonVideo(p, ytBox); }).catch(() => {});
 
   const evs = c.events ? loadEvents(c).then(d => d.events || []) : Promise.resolve(null);
   evs.then(all => {
