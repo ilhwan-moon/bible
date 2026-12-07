@@ -403,3 +403,23 @@ test('글 속 말씀 찾기: 요 3:16 · 요한복음 3장 16-18절 · 시 23편
   assert.deepEqual(findRefs('2026년 12월 6일 3:30에 회의, 예배 3:00'), []);
   assert.deepEqual(findRefs('창 51:1'), []); // 창세기는 50장까지
 });
+
+test('notes: sort, group and search by verse', async () => {
+  const { sortNotes, groupNotes, noteGroups, noteViewDefault, listNotes } = await import('../js/study.js');
+  const mk = (id, date, f = {}, refs = [], extra = {}) => ({ id, nb: 'sermon', title: id, body: '', refs, f: { date, ...f }, created: 1, updated: Number(date.replace(/-/g, '')), ...extra });
+  const ns = [mk('b', '2026-11-02', { speaker: '김' }, [{ book: 42, chapter: 3, verse: 16 }]), mk('a', '2026-12-01', { speaker: '이' }), mk('c', '2026-12-05', { speaker: '이' }, [{ book: 0, chapter: 1 }])];
+  assert.deepEqual(sortNotes(ns, 'date').map(n => n.id), ['c', 'a', 'b']);
+  assert.deepEqual(sortNotes(ns, 'old').map(n => n.id), ['b', 'a', 'c']);
+  assert.deepEqual(sortNotes(ns, 'title').map(n => n.id), ['a', 'b', 'c']);
+  assert.deepEqual(sortNotes(ns, 'bible').map(n => n.id), ['c', 'b', 'a']);
+  const byMonth = groupNotes(sortNotes(ns, 'date'), 'month');
+  assert.deepEqual(byMonth.map(g => [g.key, g.items.length]), [['2026-12', 2], ['2026-11', 1]]);
+  assert.deepEqual(groupNotes(ns, 'speaker').map(g => g.key), ['이', '김']);
+  assert.deepEqual(groupNotes(ns, 'book').map(g => g.key), ['0', '42', '']); // 말씀 없는 노트는 끝
+  assert.deepEqual(groupNotes(ns, '')[0].items.length, 3);
+  assert.ok(noteGroups('meeting').includes('mtype') && noteViewDefault('meeting').group === 'mtype');
+  const db = Object.fromEntries(ns.map(n => [n.id, n]));
+  assert.deepEqual(listNotes(db, { q: '요한복음' }).map(n => n.id), ['b']);
+  assert.deepEqual(listNotes(db, { q: '요 3:16' }).map(n => n.id), ['b']);
+  assert.deepEqual(listNotes(db, { q: 'genesis' }).map(n => n.id), ['c']);
+});

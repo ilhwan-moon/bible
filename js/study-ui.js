@@ -11,6 +11,7 @@ import { today } from './plans.js';
 import { findRefs, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { actsDone, carryActs, cleanActs, filledText, meetingText, newId } from './study.js';
+import { NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
@@ -437,14 +438,89 @@ function renderNotes() {
   $('notesRef').hidden = !filter.ref;
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
   const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean));
-  const list = listNotes(notes, filter);
-  // 「모두」: 한눈에 보는 현황 + 챙길 것 + 노트북별 최근 노트 (찾는 중이거나 말씀으로 거를 때는 그냥 목록)
-  if (!filter.nb && !filter.ref && !filter.q.trim() && list.length) { $('noteList').replaceChildren(...noteHub(list)); return; }
-  if (filter.nb === 'meeting' && !narrowed && !filter.q.trim()) { const all = listNotes(notes, { nb: 'meeting' }); if (all.length) { $('noteList').replaceChildren(actsBoard(all), ...list.map(noteCard)); return; } }
-  $('noteList').replaceChildren(...(list.length ? list.map(noteCard) : [el('div', { class: 'empty-state' },
-    filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon('note', 26)),
-    el('p', {}, t(narrowed ? 'prayEmpty' : 'noteEmpty')),
-    narrowed ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')))]));
+  const view = filter.nb ? viewOf(filter.nb) : { sort: 'updated', group: 'nb' };
+  const list = sortNotes(listNotes(notes, filter), view.sort, state.lang);
+  const q = filter.q.trim();
+  // 「모두」: 한눈에 보는 현황 + 챙길 것 + 노트북별 최근 노트 (찾는 중이거나 말씀으로 거를 때는 노트북별로 묶은 목록)
+  if (!filter.nb && !filter.ref && !q && list.length) { $('noteList').replaceChildren(...noteHub(list)); return; }
+  if (!list.length) {
+    $('noteList').replaceChildren(el('div', { class: 'empty-state' },
+      filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
+      el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'prayEmpty' : 'noteEmpty')),
+      narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew'))));
+    return;
+  }
+  const board = filter.nb === 'meeting' && !narrowed && !q ? actsBoard(listNotes(notes, { nb: 'meeting' })) : null;
+  $('noteList').replaceChildren(...[board, filter.nb ? sortBar(filter.nb, view, list.length) : el('div', { class: 'ns-bar' }, el('div', { class: 'ns-row' }, el('span', { class: 'ns-n' }, fill(t(q ? 'srtHits' : 'fewerNotes'), { n: list.length })))),
+    ...groupedList(filter.nb, list, view.group, view.sort, filter.nb || '*')].filter(Boolean));
+}
+
+// ── 노트북 안 정렬·묶음 (노트북마다 고른 것을 기억합니다)
+const VIEW_KEY = 'dailybible.noteView', folded = new Set();
+const readViews = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; } };
+function viewOf(nb) {
+  const v = { ...noteViewDefault(nb), ...(readViews()[nb] || {}) };
+  if (!noteGroups(nb).includes(v.group)) v.group = noteViewDefault(nb).group;
+  if (!NOTE_SORTS.includes(v.sort) && !(nb === 'prayer' && v.sort === 'status')) v.sort = noteViewDefault(nb).sort;
+  return v;
+}
+function setView(nb, v) {
+  const all = readViews();
+  all[nb] = { ...viewOf(nb), ...v };
+  try { localStorage.setItem(VIEW_KEY, JSON.stringify(all)); } catch { /* 저장 못 해도 이번에는 보입니다 */ }
+  renderNotes();
+}
+const groupName = (nb, g) => (!g ? t('grpNone') : ({ month: t('grpMonth'), book: t('grpBook'), year: t('grpYear'), status: t('grpStatus'), who: t('prayWho') })[g] || t(`f_${nb}_${g}`) || t('f_' + g));
+function groupLabel(nb, g, key) {
+  if (key === '') return g === 'book' ? t('grpNoRef') : fill(t('grpNoVal'), { k: groupName(nb, g) });
+  if (g === 'month') return new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' });
+  if (g === 'year') return fill(t('prayYearN'), { y: key });
+  if (g === 'book') return bookName(Number(key));
+  if (g === 'status') return t(key);
+  if (g === 'nb') return nbName(key);
+  return key;
+}
+// 정렬(고르기) + 묶음(칩) 막대
+function sortBar(nb, view, n) {
+  const sorts = [...(nb === 'prayer' ? ['status'] : []), ...NOTE_SORTS];
+  // 고른 묶음 칩이 가려지지 않게 (옆으로 밀어 보는 줄)
+  requestAnimationFrame(() => { const g = document.querySelector('.ns-groups'), on = g?.querySelector('[aria-pressed=true]'); if (on && on.offsetLeft + on.offsetWidth > g.clientWidth) g.scrollLeft = on.offsetLeft - 60; });
+  return el('div', { class: 'ns-bar' },
+    el('div', { class: 'ns-row' },
+      el('span', { class: 'ns-n' }, fill(t(filter.q.trim() ? 'srtHits' : 'fewerNotes'), { n })),
+      el('label', { class: 'ns-sort' }, icon('listUl', 15),
+        el('select', { 'aria-label': t('srtLabel'), onchange: e => setView(nb, { sort: e.target.value }) },
+          ...sorts.map(k => el('option', { value: k, ...(view.sort === k ? { selected: '' } : {}) }, t('srt_' + k)))))),
+    el('div', { class: 'ns-groups', role: 'group', 'aria-label': t('grpLabel') }, el('span', { class: 'ns-lbl' }, icon('columns', 14), t('grpLabel')),
+      ...noteGroups(nb).map(g => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(view.group === g), onclick: () => setView(nb, { group: g }) }, groupName(nb, g)))));
+}
+// 묶음 머리(이름·개수, 누르면 접기) + 노트 카드
+function groupedList(nb, list, group, sort, scope) {
+  const gs = groupNotes(list, group, sort, state.lang);
+  if (gs.length === 1 && gs[0].key === null) return list.map(noteCard);
+  return gs.map(({ key, items }) => {
+    const id = `${scope}|${group}|${key}`, shut = folded.has(id);
+    return el('section', { class: 'ng' + (shut ? ' shut' : '') + (group === 'nb' ? ` nb-${nbStyle(key)[1]}` : '') },
+      el('button', { type: 'button', class: 'ng-head', 'aria-expanded': String(!shut), onclick: () => { if (shut) folded.delete(id); else folded.add(id); renderNotes(); } },
+        group === 'nb' ? nbIcon(key, 15) : null, el('b', {}, groupLabel(nb, group, key)), el('span', { class: 'ng-n' }, String(items.length)), el('i', { class: 'ng-line' }), icon('down', 16)),
+      ...(shut ? [] : items.map(noteCard)));
+  });
+}
+// 찾는 말이 들어 있는 줄 (본문·칸·할 일·기도 이력 어디든), 찾은 말은 표시
+function hitSnippet(n, words) {
+  const shown = new Set(fieldsOf(n.nb).filter(([k, kind]) => kind === 'tag' || kind === 'date' || kind === 'time' || k === 'series' || k === 'lesson').map(([k]) => k)); // 카드 위에 이미 보이는 칸은 빼고
+  const parts = [n.body, ...Object.entries(n.f || {}).filter(([k]) => !shown.has(k)).map(([, v]) => v), ...(n.acts || []).map(a => [a.x, a.who].filter(Boolean).join(' · ')), ...(n.pray ? [n.pray.answer, ...n.pray.log.map(e => e.x)] : [])].filter(Boolean);
+  for (const p of parts) {
+    const low = p.toLowerCase(), at = words.map(w => low.indexOf(w)).filter(i => i >= 0).sort((a, b) => a - b)[0];
+    if (at === undefined) continue;
+    const from = Math.max(0, p.lastIndexOf('\n', at) + 1, at - 50), piece = (from ? '…' : '') + p.slice(from, from + 170).replace(/\s*\n\s*/g, ' · ');
+    return markWords(piece, words);
+  }
+  return null;
+}
+function markWords(text, words) {
+  const re = new RegExp('(' + words.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+  return text.split(re).map((x, i) => (i % 2 ? el('mark', { class: 'hit' }, x) : x));
 }
 
 // ── 노트 한눈에 보기 (「모두」)
@@ -569,6 +645,7 @@ function prayBoard(all) {
 }
 
 // 노트 카드: 노트북 아이콘 · 제목 · 칸(날짜·설교자…) · 연결한 말씀 · 내용 두 줄
+const qWords = () => filter.q.toLowerCase().split(/\s+/).filter(w => w.length > 0);
 function noteCard(n) {
   const prayer = n.nb === 'prayer';
   return el('article', { class: `note-card nb-${nbStyle(n.nb)[1]}`, onclick: () => editNote(n) },
@@ -576,10 +653,11 @@ function noteCard(n) {
     el('div', { class: 'nc-main' },
       el('div', { class: 'nc-top' }, el('span', { class: 'nc-nb' }, nbName(n.nb)), el('span', { class: 'nc-when' }, when(n.updated)),
         n.status ? el('span', { class: `badge ${n.status}` }, n.status === 'answered' ? icon('check', 12, 2.4) : null, t(n.status)) : null),
-      el('h3', {}, noteLabel(n, t('noteUntitled'))),
+      el('h3', {}, ...(qWords().length ? markWords(noteLabel(n, t('noteUntitled')), qWords()) : [noteLabel(n, t('noteUntitled'))])),
       prayer ? prayMeta(n) : fieldMeta(n),
       n.refs.length ? el('div', { class: 'nc-refs' }, ...n.refs.slice(0, 4).map(r => el('span', { class: 'nc-ref' }, icon('book', 13), rangeLabel(r)))) : null,
-      (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, ...linkRefs((n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200))) : null,
+      (qWords().length && hitSnippet(n, qWords())) ? el('p', { class: 'note-snippet hit-line' }, ...hitSnippet(n, qWords()))
+        : (n.nb === 'meeting' ? filledText(n.body) : n.body) ? el('p', { class: 'note-snippet' }, ...linkRefs((n.nb === 'meeting' ? filledText(n.body) : n.body).slice(0, 200))) : null,
       prayer && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
       n.nb === 'meeting' ? actsRow(n) : null),
     el('button', { type: 'button', class: 'ibtn nc-del', title: t('noteDelete'), 'aria-label': t('noteDelete'), onclick: e => {

@@ -266,10 +266,12 @@ export function notesIn(notes, book, chapter) {
 }
 
 /** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
+// 말씀 검색용 낱말: 책 이름(한·영·스), 줄임말, 「요 3:16」「요3:16」
+const refWords = r => { const b = BOOKS[r.book]; if (!b) return []; const cv = r.chapter + (r.verse ? ':' + r.verse : ''); return [b[0], b[1], b[2], b[4], b[5], `${b[4]} ${cv}`, `${b[4]}${cv}`, `${b[0]} ${r.chapter}장`, `${b[1]} ${cv}`]; };
 export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {} } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const want = Object.entries({ ...tags, ...(who ? { who } : {}) }).filter(([, v]) => v);
-  const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.acts || []).flatMap(a => [a.x, a.who]), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : [])].join('\n').toLowerCase();
+  const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.acts || []).flatMap(a => [a.x, a.who]), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : []), ...(n.refs || []).flatMap(refWords)].join('\n').toLowerCase();
   const dated = Boolean(fieldsOf(nb).length);
   return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
     && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
@@ -396,3 +398,52 @@ export function cleanMyVerses(list) {
 }
 export function setMyVerse(list, d, r) { return cleanMyVerses([{ d, book: r.book, chapter: r.chapter, verse: r.verse, to: r.to || null }, ...list.filter(x => x.d !== d)]); }
 export const mergeMyVerses = (a = [], b = []) => cleanMyVerses([...a, ...b.filter(x => !a.some(y => y.d === x.d))]);
+
+// ── 노트북마다 맞는 정렬·묶음 (설교는 설교자·시리즈, 회의는 회의 종류, 기도는 상태·대상 …)
+export const NOTE_SORTS = ['date', 'old', 'updated', 'title', 'bible'];
+const GROUPS = {
+  sermon: ['month', 'speaker', 'series', 'book'], qt: ['month', 'book'], prayer: ['status', 'who', 'year'],
+  meeting: ['mtype', 'month'], family: ['month', 'leader'], study: ['group', 'lesson', 'month'],
+};
+/** 그 노트북에서 고를 수 있는 묶음 ('' = 묶지 않음) */
+export const noteGroups = nb => ['', ...(GROUPS[nb] || ['month', 'book'])];
+/** 처음 보는 노트북의 기본 정렬·묶음 */
+export const noteViewDefault = nb => ({ sort: nb === 'prayer' ? 'status' : nb === 'memo' || !GROUPS[nb] ? 'updated' : 'date',
+  group: { sermon: 'month', qt: 'month', meeting: 'mtype', family: 'month', study: 'group' }[nb] || '' });
+const firstBook = n => (n.refs?.length ? Math.min(...n.refs.map(r => r.book)) : 999);
+const firstRef = n => (n.refs?.length ? n.refs.reduce((a, r) => (r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) < a ? r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) : a), Infinity) : Infinity);
+const live = n => (n.status || 'praying') === 'praying' ? 0 : 1;
+/** 정렬: date 최근 날짜 · old 오래된 날짜 · updated 고친 순 · title 제목 가나다 · bible 성경 순서 · status 기도 중 먼저 */
+export function sortNotes(list, sort, lang = 'ko') {
+  const day = (a, b) => noteDay(b).localeCompare(noteDay(a)) || b.updated - a.updated;
+  const cmp = {
+    date: day, old: (a, b) => -day(a, b), updated: (a, b) => b.updated - a.updated,
+    title: (a, b) => (a.title || '￿').localeCompare(b.title || '￿', lang) || day(a, b),
+    bible: (a, b) => firstRef(a) - firstRef(b) || day(a, b),
+    status: (a, b) => live(a) - live(b) || (b.created || 0) - (a.created || 0),
+  }[sort] || day;
+  return [...list].sort(cmp);
+}
+/** 묶음 열쇠: month 'YYYY-MM' · book 책 번호 · year · status · 칸 값 ('' = 없음) */
+export function groupKey(n, group) {
+  if (group === 'month') return noteDay(n).slice(0, 7);
+  if (group === 'year') return String(n.nb === 'prayer' ? prayYear(n) : noteDay(n).slice(0, 4));
+  if (group === 'book') return n.refs?.length ? String(firstBook(n)) : '';
+  if (group === 'status') return n.status || 'praying';
+  if (group === 'nb') return n.nb;
+  return tagOf(n, group).trim();
+}
+/** 정렬한 목록을 묶음으로 → [{ key, items }] (묶음 순서: 날짜는 정렬 방향대로, 성경은 책 순서, 상태는 정한 순서, 그 밖은 많은 것부터, 「없음」은 끝) */
+export function groupNotes(list, group, sort = 'date', lang = 'ko') {
+  if (!group) return [{ key: null, items: list }];
+  const map = new Map();
+  for (const n of list) { const k = groupKey(n, group); if (!map.has(k)) map.set(k, []); map.get(k).push(n); }
+  const out = [...map].map(([key, items]) => ({ key, items }));
+  const dated = group === 'month' || group === 'year';
+  const order = group === 'status' ? ['praying', 'answered', 'closed'] : null;
+  return out.sort((a, b) => (a.key === '') - (b.key === '')
+    || (dated ? (sort === 'old' ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key))
+      : group === 'book' ? Number(a.key) - Number(b.key)
+        : order ? order.indexOf(a.key) - order.indexOf(b.key)
+          : b.items.length - a.items.length || a.key.localeCompare(b.key, lang)));
+}
