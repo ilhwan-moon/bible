@@ -50,7 +50,7 @@ export function renderSettings() {
   $('churchEvents').checked = state.churchEvents;
   const versions = Object.entries(VERSIONS).map(([k, v]) => [k, v.short]);
   ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, state.versions[i] || ''));
-  options($('pane'), [['', t('none')], ...versions], state.pane);
+  options($('pane'), [['', t('none')], ['notes', t('notes')], ...versions], state.pane);
   options($('theme'), names(THEMES), state.theme);
   options($('accent'), names(ACCENTS), state.accent);
   options($('fontKo'), FONTS.ko.map(f => [f.id, f.name]), state.fontKo);

@@ -22,7 +22,7 @@ export function clean(s) {
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
   st.versions = [...new Set(Array.isArray(st.versions) ? st.versions.filter(v => VERSIONS[v]) : [])].slice(0, 3);
   if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
-  if (!VERSIONS[st.pane]) st.pane = '';
+  if (!VERSIONS[st.pane] && st.pane !== 'notes') st.pane = '';
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
   st.churchCount = st.churchCount !== false;
   st.churchEvents = st.churchEvents !== false;

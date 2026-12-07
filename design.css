@@ -998,6 +998,8 @@ html[data-theme=dark] .mv-eyebrow,html[data-theme=dark] .mv-when.other,html[data
   .side-pane .pane-verse{display:flex;gap:8px;padding:4px 0}
   .side-pane .pane-verse p{margin:0}
   .side-pane .num{min-width:1.6em;color:var(--accent);font-weight:700;font-size:.8em}
+  .side-pane .pane-new{margin:4px 0 10px}
+  .side-pane .pane-note{display:grid;gap:4px;width:100%;text-align:left;margin:0 0 8px;font-size:.85em;white-space:pre-wrap;overflow-wrap:anywhere}
   .side-pane [lang=ko]{font-family:var(--font-ko)}
   .side-pane [lang=en],.side-pane [lang=es]{font-family:var(--font-latin)}
 }

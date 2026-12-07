@@ -1,7 +1,7 @@
 import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
-import { renderPane, syncPane, WIDE } from './sidepane.js';
+import { initPane, renderPane, syncPane, WIDE } from './sidepane.js';
 import { EXTERNAL, VERSIONS, loadBook, saveAll } from './data.js';
 import { $, el, options } from './dom.js';
 import { initFinder, openFinder } from './finder.js';
@@ -14,7 +14,7 @@ import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
-import { initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
+import { editNote, initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
@@ -378,6 +378,7 @@ initGuide(go);
 initSearch(go);
 initPlanner(go);
 initStudy(go);
+initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
 
