@@ -69,12 +69,15 @@ function ytPlayer(v) {
   frame.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); frame.onclick(); } };
   return frame;
 }
-function sermonVideo(pick, box) {
+function sermonVideo(pick, box, topic) {
   const show = v => {
     box.replaceChildren(...[
       el('div', { class: 'yt-eyebrow' }, el('span', {}, icon('play', 14), t('ytTitle')), el('time', {}, (v.sun ? t('ytSun') + ' · ' : '') + md(v.date))),
       ytPlayer(v),
-      el('div', { class: 'yt-meta' }, el('b', {}, v.title),
+      el('div', { class: 'yt-meta' }, el('div', { class: 'yt-titles' },
+        topic && v.date === pick.main.date ? el('b', { class: 'yt-sermon' }, topic.title) : null,
+        topic && v.date === pick.main.date && topic.scripture ? el('small', { class: 'yt-ref' }, icon('book', 13), topic.scripture) : null,
+        el(topic && v.date === pick.main.date ? 'span' : 'b', { class: 'yt-vtitle' }, v.title)),
         el('a', { class: 'yt-open', href: watch(v.id), target: '_blank', rel: 'noopener' }, t('ytOpen'), icon('right', 14))),
       ...(pick.same.length || pick.past.length ? [el('div', { class: 'yt-more' }, el('small', {}, t('ytMore')),
         el('div', { class: 'yt-list' }, ...[pick.main, ...pick.same, ...pick.past].filter(x => x !== v).slice(0, 6).map(x =>
@@ -102,6 +105,20 @@ function refChip(text, go, cls = 'chip') {
   return ref?.chapter ? el('button', { type: 'button', class: cls, onclick: () => go({ ...ref, verse: ref.verse || null }) }, icon('book', 15), el('span', {}, text), icon('right', 14)) : el('span', { class: cls + ' plain' }, text);
 }
 
+/** 소식지의 「※ 말씀 주제 / 찬양 : 에베소서 5장 - 양육하여 보호하기를」 줄 → { scripture, title } (보는 언어 줄 먼저, 없으면 다른 언어) */
+const TOPIC = { ko: /말씀\s*주제/, en: /sermon\s*topic/i, es: /tema\s*de\s*palabra/i };
+export function sermonTopic(bulletin, lang) {
+  const lines = ['ko', 'en', 'es'].flatMap(k => [...(bulletin?.[k]?.hymns || []), ...String(bulletin?.[k]?.raw || '').split('\n')]).map(l => l.trim());
+  for (const L of [...new Set([lang, 'ko', 'en', 'es'])]) {
+    const line = lines.find(l => TOPIC[L]?.test(l) && /[:：]/.test(l));
+    const rest = line?.slice(line.search(/[:：]/) + 1).trim();
+    if (!rest) continue;
+    const m = /^(.+?)\s+[-–—]\s+(.+)$/.exec(rest);
+    return m ? { scripture: m[1].trim(), title: m[2].trim() } : { scripture: '', title: rest };
+  }
+  return null;
+}
+
 /** 소식지에서 이번 주 언어에 맞는 판 (없으면 있는 것) */
 const pick = b => b?.[state.lang] || b?.ko || b?.en || b?.es || null;
 const HYMN = { ko: /찬송가|찬송\s*\d/, en: /hymn/i, es: /himno/i };
@@ -122,7 +139,13 @@ export function churchCard(go) {
       c.bulletin ? el('a', { class: 'cf-open', href: `${c.bulletin.page}?lang=${state.lang}`, target: '_blank', rel: 'noopener' }, icon('note', 15), t('bulletinOpen')) : null),
     ytBox, blBox, evBox);
 
-  if (c.sermons) loadSermons(c).then(d => { const p = pickSermon(d.videos || [], now); if (p) sermonVideo(p, ytBox); }).catch(() => {});
+  if (c.sermons) loadSermons(c).then(async d => {
+    const p = pickSermon(d.videos || [], now);
+    if (!p) return;
+    const bl = c.bulletin ? await loadBulletin(c).catch(() => null) : null;
+    const tp = bl?.bulletin?.date === p.main.date ? sermonTopic(bl.bulletin, state.lang) : null;
+    sermonVideo(p, ytBox, tp);
+  }).catch(() => {});
 
   const evs = c.events ? loadEvents(c).then(d => d.events || []) : Promise.resolve(null);
   evs.then(all => {
@@ -143,6 +166,9 @@ export function churchCard(go) {
     const b = { ...pick(d.bulletin) };
     // 소식지 글 뽑기가 칸 이름(Preacher 등)을 제목으로 잘못 잡은 주가 있어 걸러 냅니다
     if (/^(preacher|sermon|title|dom|설교자?|설교 제목|predicador|serm[oó]n|t[ií]tulo)$/i.test((b.sermonTitle || '').trim())) b.sermonTitle = '';
+    // 「말씀 주제」 줄이 있으면 그것이 이번 주 설교 제목·본문입니다 (소식지 글 뽑기의 scripture 칸은 암송 구절을 잡는 주가 있음)
+    const tp = sermonTopic(d.bulletin, state.lang);
+    if (tp) { b.sermonTitle = tp.title; if (tp.scripture) b.scripture = tp.scripture; }
     if (!b.sermonTitle && !b.scripture) return;
     const day = d.bulletin.date || '';
     // 설교자가 비면 교회 캘린더의 그 주일 「SUN-P …」에서 찾습니다

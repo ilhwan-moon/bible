@@ -423,3 +423,17 @@ test('notes: sort, group and search by verse', async () => {
   assert.deepEqual(listNotes(db, { q: '요 3:16' }).map(n => n.id), ['b']);
   assert.deepEqual(listNotes(db, { q: 'genesis' }).map(n => n.id), ['c']);
 });
+
+test('church: sermon topic line from the bulletin', async () => {
+  const { sermonTopic, pickSermon } = await import('../js/church.js');
+  const bl = { date: '2026-12-06', ko: null,
+    en: { hymns: ['※ Sermon Topic/Ending Praise : Ephesians 5 - Nourishes and Cherishes', 'Hymn 470'] },
+    es: { hymns: ['※ 말씀 주제 / 찬양 : 에베소서 5장 - 양육하여 보호하기를', '찬송가 470장', '※Tema de Palabra /Alabanza : Efesios cap. 5 - La sustenta y la cuida'] } };
+  assert.deepEqual(sermonTopic(bl, 'ko'), { scripture: '에베소서 5장', title: '양육하여 보호하기를' });
+  assert.deepEqual(sermonTopic(bl, 'en'), { scripture: 'Ephesians 5', title: 'Nourishes and Cherishes' });
+  assert.deepEqual(sermonTopic(bl, 'es'), { scripture: 'Efesios cap. 5', title: 'La sustenta y la cuida' });
+  assert.equal(sermonTopic({ en: { hymns: ['Hymn 1'] } }, 'ko'), null);
+  const vs = [{ id: 'a', date: '2026-12-06', sun: true }, { id: 'b', date: '2026-12-06', sun: true }, { id: 'c', date: '2026-11-30', sun: false }];
+  const p = pickSermon(vs, '2026-12-07');
+  assert.equal(p.main.id, 'a'); assert.deepEqual(p.same.map(v => v.id), ['b']); assert.deepEqual(p.past.map(v => v.id), ['c']);
+});
