@@ -380,6 +380,7 @@
     <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
   <button id="openHelp" type="button" class="help-open"><span class="help-mark" aria-hidden="true">?</span><b>사용법</b></button>
+  <button id="openFeedback" type="button" class="help-again" data-t="fbTitle">의견 보내기</button>
   <button id="openTour" type="button" class="help-again">둘러보기 다시 보기</button>
   <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
@@ -427,6 +428,26 @@
     <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
   </div>
   <div id="helpBody"></div>
+</dialog>
+
+<dialog id="fbDlg" class="full fb">
+  <div class="dialog-head">
+    <h2 data-t="fbTitle">의견 보내기</h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <div id="fbTabs" class="tabs sub-tabs"><button type="button" data-tab="send" data-t="fbSendTab">보내기</button><button type="button" data-tab="mine" data-t="fbMineTab">내 의견</button><button id="fbAdminTab" type="button" data-tab="all" data-t="fbAllTab" hidden>받은 의견</button></div>
+  <div id="fbNeedLogin" hidden><p id="fbNeedText"></p><button id="fbLogin" type="button" class="primary" data-t="login">구글로 로그인</button></div>
+  <form id="fbForm">
+    <div id="fbTypes" class="chips"></div>
+    <label><span data-t="fbText">내용</span><textarea id="fbText" rows="6" maxlength="4000"></textarea></label>
+    <label><span data-t="fbShot">화면 캡처 (선택)</span><input id="fbShot" type="file" accept="image/*"></label>
+    <img id="fbShotPreview" class="fb-shot" alt="" hidden>
+    <button id="fbShotClear" type="button" class="link" data-t="fbShotClear" hidden>캡처 빼기</button>
+    <p id="fbAuto" class="small"></p>
+    <button id="fbSend" class="primary wide" data-t="fbSend">보내기</button>
+    <p id="fbStatus" role="status"></p>
+  </form>
+  <div id="fbList"></div>
 </dialog>
 
 <dialog id="tourDlg" class="help tour">

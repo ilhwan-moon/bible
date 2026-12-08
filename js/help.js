@@ -1,9 +1,10 @@
 // 사용법(설정 맨 위·각 화면 오른쪽 위 ?)과 처음 한 번 보여 주는 둘러보기
 import { DEMO } from './demo-boot.js';
 import { $, el } from './dom.js';
+import { openFeedback } from './feedback-ui.js';
 import { HELP, TOPICS, TOUR } from './help-text.js';
 import { icon } from './icons.js';
-import { state } from './store.js';
+import { state, t } from './store.js';
 import { view } from './views.js';
 
 // 처음 여는 기기인지는 앱이 무엇이든 저장하기 전(불러올 때)에 봅니다. 이미 쓰던 분께는 저절로 띄우지 않습니다.
@@ -33,6 +34,7 @@ function paintHelp(topic) {
   const { ui, topics } = words(), i = TOPICS.indexOf(topic);
   $('helpTitle').textContent = topic ? topics[topic][0] : ui.help;
   const big = (label, onclick, cls = '') => el('button', { type: 'button', class: `help-btn ${cls}`, onclick }, label);
+  const feedback = () => big(t('fbTitle'), () => { $('helpDlg').close(); openFeedback(); }, 'wide help-feedback');
   $('helpBody').replaceChildren(...(topic ? [
     el('ol', { class: 'help-steps' }, topics[topic][1].map(s => el('li', {}, s))),
     shot(topic, topics[topic][0]),
@@ -40,10 +42,12 @@ function paintHelp(topic) {
       i > 0 ? big(`‹ ${ui.prev}`, () => paintHelp(TOPICS[i - 1])) : el('span', {}),
       i < TOPICS.length - 1 ? big(`${ui.next} ›`, () => paintHelp(TOPICS[i + 1]), 'main') : el('span', {})),
     big(ui.all, () => paintHelp(''), 'wide'),
+    feedback(),
   ] : [
     el('p', {}, ui.pick),
     el('div', { class: 'help-list' }, TOPICS.map(k => el('button', { type: 'button', class: 'help-item', 'data-topic': k, onclick: () => paintHelp(k) }, el('span', {}, topics[k][0]), icon('right', 22)))),
     big(ui.tourAgain, () => { $('helpDlg').close(); openTour(); }, 'wide'),
+    feedback(),
   ]));
   $('helpDlg').scrollTop = 0;
 }

@@ -34,6 +34,13 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 의견 보내기
+- 설정의 「사용법」 바로 아래, 사용법 화면 끝. 로그인해야 보낼 수 있음. 「내 의견」에서 상태(받음/검토 중/반영됨)와 답변 확인
+- 앱 주인 계정(`OWNER_UID`)으로 로그인하면 같은 창에 「받은 의견」(목록·상태 변경·답변, 최근 200건)
+- 저장: `feedback/{id}`, 화면 캡처는 `feedback/{id}/files/shot` (줄인 JPEG, Storage 안 씀)
+- `firestore.rules` 의 `feedback` 부분을 콘솔에 게시해야 켜짐
+- 코드: `js/feedback.js`, `js/feedback-ui.js` (버전 표시 `APP_VERSION` 은 `sw.js` 의 `CACHE` 번호와 함께 올림)
+
 ## 개발
 - 앱 이름·로고·색·테마·글꼴: `js/brand.js` 수정 후 `node scripts/build.mjs`
 - 시험: `node --test tests/app.test.mjs`

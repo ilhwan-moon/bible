@@ -5,6 +5,31 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // 의견 보내기. 쓴 사람은 새로 쓰고 자기 글만 봅니다. 관리자만 모두 읽고 상태·답변을 고칩니다. 지우기는 막습니다.
+    match /feedback/{id} {
+      // 앱 주인 계정 (js/config.js 의 OWNER_UID 와 같은 값)
+      function admin() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || admin());
+      allow create: if request.auth != null && request.resource.data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['uid', 'name', 'type', 'text', 'status', 'createdAt', 'version', 'device', 'screen', 'hasShot'])
+        && request.resource.data.keys().hasAll(['uid', 'type', 'text', 'status', 'createdAt', 'hasShot'])
+        && request.resource.data.type in ['inconvenient', 'improve', 'feature', 'bug']
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+        && request.resource.data.status == 'received'
+        && request.resource.data.createdAt is int
+        && request.resource.data.hasShot is bool;
+      allow update: if admin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'reply', 'repliedAt'])
+        && request.resource.data.status in ['received', 'reviewing', 'done'];
+      // 화면 캡처: 의견을 처음 보낼 때 함께 한 번만
+      match /files/shot {
+        allow read: if request.auth != null && (admin() || get(/databases/$(database)/documents/feedback/$(id)).data.uid == request.auth.uid);
+        allow create: if request.auth != null && !exists(/databases/$(database)/documents/feedback/$(id))
+          && getAfter(/databases/$(database)/documents/feedback/$(id)).data.uid == request.auth.uid
+          && request.resource.data.keys().hasOnly(['data'])
+          && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
+      }
+    }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {
       function marker() { return /databases/$(database)/documents/churches/$(church)/days/$(day)/readers/$(request.auth.uid); }

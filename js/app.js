@@ -21,6 +21,7 @@ import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
+import { initFeedback, refreshFeedback } from './feedback-ui.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
@@ -374,7 +375,7 @@ $('readMark').onclick = () => {
   }
   readChapter();
 };
-for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#fbDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
 initGuide(go);
@@ -384,6 +385,7 @@ initStudy(go);
 initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
+initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
 // 다른 기기에서 그 사이 고쳤으면(계정 쪽 updatedAt 이 마지막으로 본 것보다 새것) 먼저 합친 뒤 올립니다.
@@ -420,6 +422,7 @@ onSave(() => {
 });
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
+  refreshFeedback();
   if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);

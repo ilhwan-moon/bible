@@ -1186,3 +1186,18 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .q-dlg .ne-quote figcaption b{color:var(--accent)}
 /* 내 기록 탭이 7개라 좁은 화면에서는 두 줄 */
 @media (max-width:640px){#notesTabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}}
+
+/* 의견 보내기 */
+.fb textarea,.fb select{width:100%}
+.fb .chips{margin:12px 0;flex-wrap:wrap}
+.fb .chips [aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.fb label{grid-template-columns:minmax(0,1fr)}
+.fb input[type=file]{box-sizing:border-box;width:100%;min-width:0}
+.fb-shot{display:block;max-width:100%;max-height:50dvh;margin:8px auto;border-radius:12px;box-shadow:0 0 0 1px var(--line-2)}
+.fb-item{margin:12px 0;padding:14px}
+.fb-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.fb-body{white-space:pre-wrap;overflow-wrap:anywhere;margin:8px 0}
+.fb-item>.small{overflow-wrap:anywhere;margin:4px 0}
+.fb-badge{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--surface-2)}
+.fb-done{background:var(--accent);color:var(--on-accent)}
+.fb-reply{border-left:3px solid var(--accent);padding-left:10px;margin-top:8px}

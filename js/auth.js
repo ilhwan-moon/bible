@@ -50,6 +50,19 @@ export async function initAuth(onChange) {
       get: async key => (await f.getDoc(f.doc(db, 'users', uid, 'ink', key))).data() || null,
       put: (key, data) => f.setDoc(f.doc(db, 'users', uid, 'ink', key), data),
     }),
+    // 의견 보내기: feedback/{id}, 화면 캡처는 feedback/{id}/files/shot (목록을 가볍게). 쓴 사람과 관리자만 읽음 (firestore.rules)
+    feedbackApi: {
+      send: (item, shot) => {
+        const doc = f.doc(f.collection(db, 'feedback')), batch = f.writeBatch(db);
+        batch.set(doc, item);
+        if (shot) batch.set(f.doc(doc, 'files', 'shot'), { data: shot });
+        return batch.commit();
+      },
+      mine: async uid => (await f.getDocsFromServer(f.query(f.collection(db, 'feedback'), f.where('uid', '==', uid)))).docs.map(d => ({ ...d.data(), id: d.id })),
+      all: async () => (await f.getDocsFromServer(f.query(f.collection(db, 'feedback'), f.orderBy('createdAt', 'desc'), f.limit(200)))).docs.map(d => ({ ...d.data(), id: d.id })),
+      shot: async id => (await f.getDoc(f.doc(db, 'feedback', id, 'files', 'shot'))).data()?.data,
+      answer: (id, patch) => f.updateDoc(f.doc(db, 'feedback', id), patch),
+    },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;
