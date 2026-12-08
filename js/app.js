@@ -19,6 +19,7 @@ import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
+import { initHelp, renderHelp } from './help.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
@@ -99,6 +100,7 @@ function renderUI() {
   paintViews();
   if (isView('today')) renderToday();
   renderSettings();
+  renderHelp();
   paintMarks();
   renderStudy();
   renderAuth();
@@ -371,7 +373,7 @@ $('readMark').onclick = () => {
   }
   readChapter();
 };
-for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
 initGuide(go);
@@ -477,6 +479,7 @@ if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
 showView(new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
+initHelp();
 if (DEMO) renderAuth();
 else initAuth(signedIn).then(a => {
   if (!a) return;

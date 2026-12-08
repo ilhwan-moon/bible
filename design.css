@@ -1106,3 +1106,36 @@ html[data-theme=dark] .mv-eyebrow,html[data-theme=dark] .mv-when.other,html[data
 .memo-quote{margin:0 0 10px;padding:10px 14px;border-radius:12px;border-left:4px solid var(--accent);background:var(--card);font-family:var(--font-ko,serif);font-size:15px;line-height:1.65;max-height:6.8em;overflow:auto}
 .memo-quote[hidden]{display:none}
 .memo-dlg .ne-status{margin-top:6px}
+
+/* ───── 사용법 · 둘러보기 · ? 버튼 (어르신도 읽기 쉽게 큰 글씨) ───── */
+.help-q{flex:none;width:34px;height:34px;min-width:34px;min-height:34px;padding:0;margin-left:6px;border-radius:50%;display:grid;place-items:center;font-size:20px;font-weight:700;line-height:1;color:var(--accent);background:var(--card);box-shadow:inset 0 0 0 2px var(--accent)}
+.bar-top .help-q{margin-bottom:3px}
+.where-row{grid-template-columns:40px minmax(0,1fr) 40px 40px}
+.where-row .help-q{margin:0;justify-self:end}
+.dialog-head .help-q{margin:0 10px 0 0}
+.ne-right{display:flex;align-items:center;justify-self:end}
+.help-open{display:flex;align-items:center;justify-content:center;gap:12px;width:100%;min-height:60px;margin:0 0 8px;font-size:22px;color:var(--fg)}
+.help-mark{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:var(--on-accent);font-weight:700}
+.help-again{width:100%;min-height:48px;margin:0 0 14px;font-size:18px}
+dialog.help{font-size:max(20px,var(--size));line-height:1.6;word-break:keep-all;overflow-wrap:anywhere}
+dialog.help h2{font-size:1.3em;line-height:1.35;margin:0}
+dialog.help .x-btn{width:48px;height:48px;min-height:48px;flex:none}
+#helpBody,#tourBody{max-width:560px;margin:0 auto}
+.help-list{display:grid;gap:10px}
+.help-item{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:62px;padding:10px 18px;text-align:left;font-size:1.1em;font-weight:600;color:var(--fg)}
+.help-steps{margin:6px 0 18px;padding-left:1.5em}
+.help-steps li{margin:0 0 12px}
+.help-steps li::marker{font-weight:700;color:var(--accent)}
+.help-shot{display:block;width:100%;max-width:390px;height:auto;margin:0 auto 18px;border-radius:16px;box-shadow:0 0 0 1px var(--line-2),var(--shadow)}
+.help-nav{display:grid;grid-template-columns:1fr 1fr;gap:10px;max-width:560px;margin:0 auto 10px}
+.help-btn{min-height:56px;padding:8px 16px;font-size:max(20px,1em);font-weight:650;color:var(--fg)}
+.help-btn.main{background:var(--accent);color:var(--on-accent)}
+.help-btn.wide{display:block;width:100%;max-width:560px;margin:12px auto 0}
+dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480px);height:min(94dvh,760px);max-height:94dvh;padding:14px 18px 18px;text-align:center;overflow:hidden}
+.tour-top{display:flex;justify-content:space-between;align-items:center;min-height:56px;color:var(--muted)}
+#tourBody{flex:1;min-height:0;overflow-y:auto;width:100%}
+#tourBody p{margin:8px 0 0}
+#tourBody .help-shot{width:auto;max-width:100%;max-height:44dvh;margin-bottom:14px}
+.tour .help-nav{width:100%;margin:0}
+.ne-bar .note-dlg-title h2{white-space:normal;line-height:1.2;text-align:center}
+@media (max-width:420px){.ne-bar{column-gap:6px}.ne-bar #noteDlgIcon{display:none}.ne-bar .note-dlg-title h2{font-size:14px}.ne-bar .help-q{margin-left:4px}}

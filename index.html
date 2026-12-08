@@ -36,12 +36,14 @@
     <div class="title-wrap"><span id="eyebrow" class="eyebrow"></span><h1 id="viewName" class="view-name"></h1></div>
     <span id="appName" class="app-name" hidden></span>
     <button id="openSettings" type="button" class="ibtn solid" data-label="settings" data-icon="gear"></button>
+    <button type="button" class="help-q" data-help="">?</button>
   </div>
   <div id="readBar" class="read-bar">
     <div class="where-row">
       <button id="prevTop" type="button" class="ibtn" data-label="prev" data-icon="left"></button>
       <button id="where" type="button" class="where" aria-haspopup="dialog"></button>
       <button id="nextTop" type="button" class="ibtn" data-label="next" data-icon="right"></button>
+      <button type="button" class="help-q" data-help="">?</button>
     </div>
     <div class="read-tools">
       <form id="quickFind" class="quick-find field" role="search"><span data-icon="search" data-icon-size="18"></span><input id="quickInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search"></form>
@@ -139,7 +141,7 @@
 <dialog id="dictDlg" class="full">
   <div class="dialog-head">
     <h2 data-t="dict">단어 뜻</h2>
-    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
+    <span class="grow"></span><button type="button" class="help-q" data-help="dict">?</button><form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
   <div id="dictText" class="dc-text"></div>
   <div id="dictOut"></div>
@@ -216,7 +218,7 @@
       <div class="ne-bar">
         <button id="noteCancel" type="button" class="ne-cancel" data-t="noteCancel">취소</button>
         <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
-        <button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button>
+        <span class="ne-right"><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button><button type="button" class="help-q" data-help="notes">?</button></span>
       </div>
       <div class="ne-status"><span id="noteState" class="ne-state" role="status"></span><span id="noteCount" class="ne-count"></span></div>
     </div>
@@ -262,7 +264,7 @@
 <dialog id="finder" class="sheet" tabindex="-1">
   <div class="dialog-head">
     <h2 data-t="find">성경 찾기</h2>
-    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
+    <span class="grow"></span><button type="button" class="help-q" data-help="read">?</button><form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
   <form id="findForm"><input id="findInput" type="search" autocomplete="off" enterkeyhint="go" data-label="find"></form>
   <div id="suggest" class="chips"></div>
@@ -289,7 +291,7 @@
 <dialog id="searcher" class="full">
   <div class="dialog-head">
     <h2 data-t="search">검색</h2>
-    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
+    <span class="grow"></span><button type="button" class="help-q" data-help="search">?</button><form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
   <form id="searchForm">
     <input id="searchInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search">
@@ -338,6 +340,8 @@
     <h2 data-t="settings">설정</h2>
     <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
+  <button id="openHelp" type="button" class="help-open"><span class="help-mark" aria-hidden="true">?</span><b>사용법</b></button>
+  <button id="openTour" type="button" class="help-again">둘러보기 다시 보기</button>
   <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
   <label><span data-t="church">교회</span><select id="church"></select></label>
@@ -376,6 +380,20 @@
     <label class="file-btn"><span data-t="importMyHome">마이홈 기록 가져오기</span><input id="importFile" type="file" accept=".json,application/json"></label>
     <p id="importStatus" class="small" role="status" data-t="importHelp"></p>
   </section>
+</dialog>
+
+<dialog id="helpDlg" class="full help">
+  <div class="dialog-head">
+    <h2 id="helpTitle"></h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <div id="helpBody"></div>
+</dialog>
+
+<dialog id="tourDlg" class="help tour">
+  <div class="tour-top"><span id="tourDots"></span><button id="tourSkip" type="button" class="help-btn"></button></div>
+  <div id="tourBody"></div>
+  <div class="help-nav"><button id="tourPrev" type="button" class="help-btn"></button><button id="tourNext" type="button" class="help-btn main" autofocus></button></div>
 </dialog>
 
 <nav id="tabbar" class="tabbar">

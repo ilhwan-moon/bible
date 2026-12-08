@@ -118,7 +118,7 @@ function memoryBox(c, data, now, go, box) {
           save(); draw();
         } }, icon('check', 15, 2.4), t(done ? 'mvDone' : 'mvMark')),
         c.memoryApp ? el('a', { class: 'mv-app', href: `${c.memoryApp}?lang=${state.lang}#${w.week}`, target: '_blank', rel: 'noopener' }, t('mvApp'), icon('right', 14)) : null),
-      streak ? el('small', { class: 'mv-streak' }, icon('flame', 13), t('mvStreak').replace('{n}', streak)) : null);
+      ...(streak ? [el('small', { class: 'mv-streak' }, icon('flame', 13), t('mvStreak').replace('{n}', streak))] : []));
   };
   draw();
   box.hidden = false;
