@@ -1142,6 +1142,10 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 #tourBody p{margin:8px 0 0}
 #tourBody .help-shot{width:auto;max-width:100%;max-height:44dvh;margin-bottom:14px}
 .tour .help-nav{width:100%;margin:0}
+.help-btn.video-link.wide{margin:0 auto 14px}
+.tour.last #tourBody .help-shot{max-height:30dvh}
+@media (max-height:700px){.tour.last #tourBody .help-shot{display:none}}
+.video video{display:block;width:auto;height:auto;max-width:100%;max-height:calc(100dvh - 210px);margin:0 auto;border-radius:14px;background:#000}
 .ne-bar .note-dlg-title h2{white-space:normal;line-height:1.2;text-align:center}
 @media (max-width:420px){.ne-bar{column-gap:6px}.ne-bar #noteDlgIcon{display:none}.ne-bar .note-dlg-title h2{font-size:14px}.ne-bar .help-q{margin-left:4px}}
 

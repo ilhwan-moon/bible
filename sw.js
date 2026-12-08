@@ -1,5 +1,5 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v70';
+const CACHE = 'dailybible-v71';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'design.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
   ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form'].map(n => `js/${n}.js`),
@@ -43,7 +43,7 @@ self.addEventListener('fetch', e => {
   const base = new URL('./', location).pathname;
   // 글꼴과 로그인·동기화 프로그램(Firebase, 주소에 버전이 들어 있음)은 한 번 받으면 저장본을 씁니다 → 인터넷 없이도 로그인 상태 유지
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
-  const ours = url.origin === location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(base + 'data/');
+  const ours = url.origin === location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(base + 'data/') && !url.pathname.startsWith(base + 'video/');
   const plan = url.pathname.endsWith('/jungang-bulletin/data/reading-plan.json');
   if (font) e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => keep(e, res))));
   // 화면 파일은 브라우저 캐시(최대 10분)를 건너뛰고 확인해, 새 버전의 파일이 섞이지 않게 합니다

@@ -3,6 +3,7 @@ import { addDays, prepare, today } from './plans.js';
 import { day, markRead, remember } from './progress.js';
 import { save, state } from './store.js';
 import { putNote } from './notes-store.js';
+import { composeForm, isForm } from './form.js';
 import { putQuestion } from './questions-store.js';
 import { addFind } from './finds.js';
 import { DEMO_SEED } from './demo-boot.js';
@@ -63,12 +64,12 @@ export async function seedDemo() {
     { nb: 'prayer', title: '교회 겨울 수련회', body: '참석하는 모든 가정이 은혜 받도록', refs: [], status: 'praying', pray: { year, who: '교회', log: [{ d: D(12), x: '기도 시작' }], cnt: cnt([[0, 1], [2, 1], [4, 1], [7, 1], [11, 1]]) }, created: t0 - 12 * day1 },
     { nb: 'prayer', title: '하은이 친구 관계', body: '새 학교에서 좋은 친구를 만나도록', refs: [{ book: 19, chapter: 17, verse: 17 }], status: 'praying', pray: { year, who: '하은', log: [{ d: D(20), x: '기도 시작' }], cnt: cnt([[1, 1], [3, 1], [6, 1], [13, 1], [19, 1]]) }, created: t0 - 20 * day1 },
     { nb: 'prayer', title: '새 직장', body: '길을 열어 주시기를', refs: [{ book: 19, chapter: 3, verse: 5, to: 6 }], status: 'answered', pray: { year, who: '나', on: D(15), answer: '원하던 곳에서 연락이 와 첫 출근했습니다. 감사!', log: [{ d: D(60), x: '기도 시작' }, { d: D(25), x: '면접을 봄' }, { d: D(15), x: '상태: 응답됨' }], cnt: cnt([[16, 2], [18, 1], [22, 2], [25, 3], [27, 1]]) }, created: t0 - 60 * day1 },
-    { nb: 'meeting', title: '12월 임원회의', body: '■ 재정 보고\n- 11월 헌금 보고, 연말 결산 준비\n\n■ 부서별 보고\n- 청년부: 겨울 수련회 신청 32명\n- 교육부: 성탄 발표회 연습 중', refs: [{ book: 51, chapter: 3, verse: 23 }], f: { date: D(2), time: '19:30', mtype: '임원회의', place: '교육관 2층', leader: '김은혜 목사', scribe: '박서기', people: '김은혜 목사, 이장로, 박집사, 최권사, 정집사', absent: '한집사 (출장)', next: D(-12), agenda: '1. 개회 기도\n2. 지난 회의록 확인\n3. 재정 보고\n4. 부서별 보고\n5. 성탄 예배 준비\n6. 폐회 기도', decide: '성탄 예배는 12/24 저녁 7시에 드린다\n청년부 수련회 지원금 승인' }, acts: [{ x: '성탄 예배 순서지 만들기', who: '박집사', due: D(-5), done: '' }, { x: '음향·영상 장비 점검', who: '정집사', due: D(-3), done: '' }, { x: '수련회 지원금 집행', who: '최권사', due: '', done: D(1) }], created: t0 - 2 * day1 },
-    { nb: 'meeting', title: '11월 임원회의', body: '■ 논의\n- 성탄 행사 일정 정하기', refs: [], f: { date: D(30), time: '19:30', mtype: '임원회의', place: '교육관 2층', leader: '김은혜 목사', people: '김은혜 목사, 이장로, 박집사, 최권사', decide: '성탄 예배 준비 위원회를 만든다' }, acts: [{ x: '성탄 준비 위원 명단 받기', who: '이장로', due: D(20), done: D(18) }], created: t0 - 30 * day1 },
+    { nb: 'meeting', title: `${+D(2).slice(5, 7)}월 임원회의`, body: '■ 재정 보고\n- 11월 헌금 보고, 연말 결산 준비\n\n■ 부서별 보고\n- 청년부: 겨울 수련회 신청 32명\n- 교육부: 성탄 발표회 연습 중', refs: [{ book: 51, chapter: 3, verse: 23 }], f: { date: D(2), time: '19:30', mtype: '임원회의', place: '교육관 2층', leader: '김은혜 목사', scribe: '박서기', people: '김은혜 목사, 이장로, 박집사, 최권사, 정집사', absent: '한집사 (출장)', next: D(-12), agenda: '1. 개회 기도\n2. 지난 회의록 확인\n3. 재정 보고\n4. 부서별 보고\n5. 성탄 예배 준비\n6. 폐회 기도', decide: '성탄 예배는 12/24 저녁 7시에 드린다\n청년부 수련회 지원금 승인' }, acts: [{ x: '성탄 예배 순서지 만들기', who: '박집사', due: D(-5), done: '' }, { x: '음향·영상 장비 점검', who: '정집사', due: D(-3), done: '' }, { x: '수련회 지원금 집행', who: '최권사', due: '', done: D(1) }], created: t0 - 2 * day1 },
+    { nb: 'meeting', title: `${+D(30).slice(5, 7)}월 임원회의`, body: '■ 논의\n- 성탄 행사 일정 정하기', refs: [], f: { date: D(30), time: '19:30', mtype: '임원회의', place: '교육관 2층', leader: '김은혜 목사', people: '김은혜 목사, 이장로, 박집사, 최권사', decide: '성탄 예배 준비 위원회를 만든다' }, acts: [{ x: '성탄 준비 위원 명단 받기', who: '이장로', due: D(20), done: D(18) }], created: t0 - 30 * day1 },
     // 구절 메모 (읽기 화면 절 아래에 보임)
     { nb: 'memo', title: '', body: '사랑은 주시는 것. 오늘 내가 줄 수 있는 것은?', refs: [{ book: 42, chapter: 3, verse: 16 }], created: t0 - day1 },
     { nb: 'memo', title: '', body: '하나님 나라를 보려면 다시 나야 한다', refs: [{ book: 42, chapter: 3, verse: 3 }], created: t0 - 2 * day1 },
-  ]) putNote(n);
+  ]) putNote(isForm(n.nb) ? { ...n, ...composeForm(n, 'ko', n.f.date), one: 1 } : n); // 지금 작성 화면과 같은 「■ 항목」 본문
   // 궁금한 말씀 예시
   putQuestion({ q: '니고데모는 왜 밤에 찾아왔을까?', refs: [{ book: 42, chapter: 3, verse: 2 }], status: 'waiting', answers: [], hist: [], created: t0 - day1 });
   putQuestion({ q: '「물과 성령으로」에서 물은 무엇을 말할까?', refs: [{ book: 42, chapter: 3, verse: 5 }], status: 'answered', hist: [], created: t0 - 7 * day1,

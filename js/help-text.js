@@ -5,7 +5,7 @@ export const TOUR = ['read', 'highlight', 'plans', 'help'];
 
 export const HELP = {
   ko: {
-    ui: { help: '사용법', tourAgain: '둘러보기 다시 보기', all: '모든 사용법', prev: '이전', next: '다음', skip: '건너뛰기', start: '시작하기', pick: '알고 싶은 것을 누르세요.', here: '이 화면 사용법' },
+    ui: { help: '사용법', tourAgain: '둘러보기 다시 보기', all: '모든 사용법', prev: '이전', next: '다음', skip: '건너뛰기', start: '시작하기', pick: '알고 싶은 것을 누르세요.', here: '이 화면 사용법', video: '▶ 데모 영상 보기', videoTitle: '데모 영상', videoNote: '소리 없이 자막으로 안내합니다.', videoFail: '영상을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.' },
     topics: {
       today: ['오늘 화면', ['맨 아래 「오늘」을 누릅니다.', '오늘의 말씀이 보입니다. 「장 전체 읽기」를 누르면 그 장이 열립니다.', '「이어 읽기」에서 「읽기」를 누르면 읽던 곳으로 갑니다.', '아래로 내리면 이번 주 읽을 곳, 최근 기록, 교회 소식, 교회학교 공과가 차례로 있습니다.', '교회 소식의 설교 영상 그림을 누르면 바로 재생됩니다.']],
       read: ['성경 읽기', ['맨 아래 「읽기」를 누릅니다.', '위의 책·장 이름을 누르면 다른 성경으로 갑니다.', '‹ › 를 누르거나 화면을 옆으로 밀면 앞뒤 장으로 갑니다.', '글자가 작으면 「−  +」 의 + 를 누릅니다.', '끝까지 읽으면 「이 장 읽음」이 저절로 표시됩니다.']],
@@ -27,7 +27,7 @@ export const HELP = {
     },
   },
   en: {
-    ui: { help: 'How to use', tourAgain: 'Show the tour again', all: 'All topics', prev: 'Back', next: 'Next', skip: 'Skip', start: 'Get started', pick: 'Tap what you want to learn.', here: 'Help for this screen' },
+    ui: { help: 'How to use', tourAgain: 'Show the tour again', all: 'All topics', prev: 'Back', next: 'Next', skip: 'Skip', start: 'Get started', pick: 'Tap what you want to learn.', here: 'Help for this screen', video: '▶ Watch the demo video', videoTitle: 'Demo video', videoNote: 'No sound. Captions are in Korean.', videoFail: 'Could not load the video. Check your connection.' },
     topics: {
       today: ['Today screen', ['Tap “Today” at the bottom.', 'You see the verse of the day. Tap “Read the chapter” to open it.', 'Under “Continue reading”, tap “Read” to go back to your place.', 'Scroll down for this week’s reading, recent records, church news and the church school lesson.', 'In the church news, tap a sermon video picture to play it.']],
       read: ['Reading the Bible', ['Tap “Read” at the bottom.', 'Tap the book and chapter name at the top to go elsewhere.', 'Tap ‹ › or swipe sideways for the previous or next chapter.', 'If the letters are small, tap + in “−  +”.', 'When you read to the end, the chapter is marked as read.']],
@@ -49,7 +49,7 @@ export const HELP = {
     },
   },
   es: {
-    ui: { help: 'Cómo se usa', tourAgain: 'Ver el recorrido otra vez', all: 'Todos los temas', prev: 'Atrás', next: 'Siguiente', skip: 'Omitir', start: 'Empezar', pick: 'Toque lo que quiere aprender.', here: 'Ayuda de esta pantalla' },
+    ui: { help: 'Cómo se usa', tourAgain: 'Ver el recorrido otra vez', all: 'Todos los temas', prev: 'Atrás', next: 'Siguiente', skip: 'Omitir', start: 'Empezar', pick: 'Toque lo que quiere aprender.', here: 'Ayuda de esta pantalla', video: '▶ Ver el video de demostración', videoTitle: 'Video de demostración', videoNote: 'Sin sonido. Los subtítulos están en coreano.', videoFail: 'No se pudo cargar el video. Revise la conexión.' },
     topics: {
       today: ['Pantalla Hoy', ['Toque «Hoy» abajo.', 'Verá el versículo del día. Toque «Leer el capítulo» para abrirlo.', 'En «Seguir leyendo», toque «Leer» para volver donde estaba.', 'Más abajo están la lectura de la semana, sus apuntes recientes, las noticias de la iglesia y la lección dominical.', 'En las noticias de la iglesia, toque la imagen de un sermón para verlo.']],
       read: ['Leer la Biblia', ['Toque «Leer» abajo.', 'Toque el nombre del libro arriba para ir a otro pasaje.', 'Toque ‹ › o deslice hacia un lado para cambiar de capítulo.', 'Si la letra es pequeña, toque + en «−  +».', 'Al leer hasta el final, el capítulo queda marcado.']],

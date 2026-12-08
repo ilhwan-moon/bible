@@ -44,6 +44,7 @@ function paintHelp(topic) {
     big(ui.all, () => paintHelp(''), 'wide'),
     feedback(),
   ] : [
+    videoButton('wide'),
     el('p', {}, ui.pick),
     el('div', { class: 'help-list' }, TOPICS.map(k => el('button', { type: 'button', class: 'help-item', 'data-topic': k, onclick: () => paintHelp(k) }, el('span', {}, topics[k][0]), icon('right', 22)))),
     big(ui.tourAgain, () => { $('helpDlg').close(); openTour(); }, 'wide'),
@@ -52,12 +53,27 @@ function paintHelp(topic) {
   $('helpDlg').scrollTop = 0;
 }
 
+// 데모 영상: 열 때만 받아 옵니다 (sw.js 는 video/ 를 저장하지 않습니다)
+const VIDEO = 'video/demo.mp4', POSTER = 'video/demo-poster.jpg';
+function openVideo() {
+  const { ui } = words(), v = $('demoVideo');
+  $('videoTitle').textContent = ui.videoTitle;
+  $('videoNote').textContent = ui.videoNote;
+  v.onerror = () => { $('videoNote').textContent = ui.videoFail; };
+  v.poster = POSTER;
+  v.src = VIDEO;
+  $('videoDlg').showModal();
+  v.play().catch(() => {}); // 자동 재생이 막히면 재생 단추로
+}
+const videoButton = cls => el('button', { type: 'button', class: `help-btn video-link ${cls}`, onclick: openVideo }, words().ui.video);
+
 let page = 0;
 function paintTour() {
   const { ui, tour } = words(), name = TOUR[page], [title, body] = tour[name], last = page === TOUR.length - 1;
   $('tourSkip').textContent = ui.skip;
   $('tourSkip').hidden = last;
-  $('tourBody').replaceChildren(shot(name === 'help' ? 'today' : name, title), el('h2', {}, title), el('p', {}, body));
+  $('tourBody').replaceChildren(shot(name === 'help' ? 'today' : name, title), el('h2', {}, title), el('p', {}, body), ...(last ? [videoButton('wide')] : []));
+  $('tourDlg').classList.toggle('last', last);
   $('tourDots').textContent = `${page + 1} / ${TOUR.length}`;
   $('tourPrev').textContent = ui.prev;
   $('tourPrev').style.visibility = page ? '' : 'hidden';
@@ -73,6 +89,7 @@ export function openTour() {
 
 export function initHelp() {
   $('openHelp').onclick = () => openHelp();
+  $('videoDlg').addEventListener('close', () => { const v = $('demoVideo'); v.pause(); v.onerror = null; v.removeAttribute('src'); v.load(); });
   $('openTour').onclick = () => { $('settings').close(); openTour(); };
   for (const b of document.querySelectorAll('[data-help]')) b.onclick = () => openHelp(b.dataset.help || topicHere());
   $('tourSkip').onclick = () => $('tourDlg').close();
