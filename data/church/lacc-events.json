@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-07T22:51:43Z",
+"updated": "2026-12-08T10:55:12Z",
 "events": [
 {
 "start": "2026-11-25",
@@ -117,11 +117,6 @@
 "start": "2026-12-20",
 "end": "2026-12-20",
 "title": "SUN-E JONAS"
-},
-{
-"start": "2026-12-21",
-"end": "2026-12-21",
-"title": "<S. dongju jung>lunch"
 },
 {
 "start": "2026-12-23",
