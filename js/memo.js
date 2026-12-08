@@ -25,6 +25,7 @@ export function applyMemos() {
 
 export function openMemo(refs, note = null) {
   if (!refs?.length) return;
+  if (note?.html) { document.dispatchEvent(new CustomEvent('editnote', { detail: note })); return; }
   cur = { refs, note };
   $('memoRef').textContent = refs.map(r => rangeLabel(r)).join(' · ');
   $('memoText').value = note?.body || '';

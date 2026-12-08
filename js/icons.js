@@ -54,6 +54,8 @@ const P = {
   alignC: "<path d=\"M4 6h16M7 10h10M4 14h16M7 18h10\"/>",
   alignR: "<path d=\"M4 6h16M10 10h10M4 14h16M10 18h10\"/>",
   table: "<rect x=\"3.5\" y=\"4.5\" width=\"17\" height=\"15\" rx=\"2\"/><path d=\"M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15M15 4.5v15\"/>",
+  indent: "<path d=\"M4 5h16M11 10h9M11 14h9M4 19h16\"/><path d=\"M4 9l3 3-3 3\"/>",
+  outdent: "<path d=\"M4 5h16M11 10h9M11 14h9M4 19h16\"/><path d=\"M7 9l-3 3 3 3\"/>",
   hr: "<path d=\"M4 12h16\"/><path d=\"M8 7h8M8 17h8\" opacity=\".35\"/>",
   clearFmt: "<path d=\"M6 5h12M12 5l-3 14\"/><path d=\"M15 14l5 5M20 14l-5 5\"/>",
   clipboard: "<rect x=\"5\" y=\"4.5\" width=\"14\" height=\"16.5\" rx=\"2.5\"/><path d=\"M9 4.5V3.8c0-.7.6-1.3 1.3-1.3h3.4c.7 0 1.3.6 1.3 1.3v.7M8.5 10h7M8.5 13.5h7M8.5 17h4\"/>",

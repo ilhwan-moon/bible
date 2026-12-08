@@ -511,3 +511,11 @@ test('양식 노트: 예전 칸 내용은 모두 본문 하나로, 다시 읽어
   assert.ok(html.html.includes('<b>굵게</b>') && html.html.includes('&lt;적용&gt;'));
   assert.equal(composeForm({ nb: 'meeting', body: '칸 없이 쓴 글' }, 'ko', '2026-12-07').body, '칸 없이 쓴 글');
 });
+
+test('도구 막대 「말씀」: 절까지 적은 구절 읽기', async () => {
+  const { verseRef } = await import('../js/ref.js');
+  assert.deepEqual(verseRef('요 3:16'), { book: 42, chapter: 3, verse: 16 });
+  for (const s of ['요 3:16-18', '요 3 16-18', '요한복음 3장 16-18절']) assert.deepEqual(verseRef(s), { book: 42, chapter: 3, verse: 16, to: 18 }, s);
+  assert.equal(verseRef('요 3'), null);
+  assert.equal(verseRef('아무 말'), null);
+});

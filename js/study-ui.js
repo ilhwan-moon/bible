@@ -9,7 +9,7 @@ import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
 import { today } from './plans.js';
-import { findRefs, parseRef } from './ref.js';
+import { findRefs, verseRef, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { carryActs, cleanActs, meetingText, newId } from './study.js';
 import { actLine as actText, checkAct, composeForm, formTemplate, headKey, headName, isBlankLine, isForm, pruneForm, readForm, sectionText, summaryLine } from './form.js';
@@ -1044,6 +1044,19 @@ function pruneEditor(ed) {
     else for (const x of g.rest) if (x.textContent.trim() && empty(x)) x.remove();
   }
 }
+// 도구 막대 「말씀」: 적은 구절의 본문을 가져옵니다 (처음 값은 연결한 말씀)
+async function pickVerse() {
+  const linked = editing.refs.find(r => r.verse);
+  const raw = (prompt(t('rtVerseAsk'), linked ? rangeLabel(linked) : '') || '').trim();
+  if (!raw) return null;
+  const r = verseRef(raw);
+  const version = state.versions[0];
+  const chapter = r ? (await loadBook(version, r.book).catch(() => null))?.[r.chapter - 1] : null;
+  const to = r ? Math.min(r.to || r.verse, r.verse + 29, chapter?.length || 0) : 0;
+  if (!chapter || r.verse > to) { toast(t('rtVerseBad')); return null; }
+  const text = chapter.slice(r.verse - 1, to).map((x, i) => (to > r.verse ? `${r.verse + i} ` : '') + x).join(' ');
+  return { text, label: `${rangeLabel({ ...r, to: to > r.verse ? to : null })} (${VERSIONS[version].short})` };
+}
 // 서식이 있으면 html 도 저장 (없으면 글만)
 function richHtml() {
   const html = $('noteBody').html;
@@ -1204,7 +1217,9 @@ export function initStudy(goTo) {
   $('prayAnswer').oninput = e => { editing.pray.answer = e.target.value; };
   $('prayLogAdd').onclick = addPrayLog;
   $('prayLogText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPrayLog(); } };
-  rich = initRich($('noteBody'), $('noteBar'), { t, toast });
+  rich = initRich($('noteBody'), $('noteBar'), { t, toast, lang: () => state.lang, pickVerse });
+  rich.lang = state.lang;
+  document.addEventListener('editnote', e => editNote(e.detail)); // 서식 있는 구절 메모
   let brTimer = 0;
   $('noteForm').addEventListener('input', () => { clearTimeout(brTimer); brTimer = setTimeout(() => editing && renderBodyRefs(), 400); });
   $('noteRefAddBtn').onclick = addRefFromInput;

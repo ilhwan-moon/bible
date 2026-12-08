@@ -65,6 +65,17 @@ export function parseRef(input) {
   });
 }
 
+/** 절까지 적은 말씀 하나: 「요 3:16-18」「요 3 16」「John 3:16」 → { book, chapter, verse, to? } 또는 null */
+export function verseRef(input) {
+  const s = String(input).normalize('NFC').trim();
+  const found = findRefs(s)[0]?.ref;
+  if (found?.verse) return found;
+  const [r] = parseRef(s);
+  if (!r?.chapter || !r.verse) return null;
+  const to = Number(/[-~–]\s*(\d{1,3})\s*절?$/.exec(s)?.[1]);
+  return { ...r, ...(to > r.verse ? { to } : {}) };
+}
+
 /** 교회 묵상 일정표 한 칸: 「호세아 14장 / 요엘 1장」「시편 37장」「(복습/묵상)」 */
 export function parsePlanEntry(text) {
   if (/^\s*\(/.test(text)) return [];
