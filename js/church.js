@@ -1,6 +1,7 @@
-// 오늘 화면의 「교회 소식」 카드: 설교·암송·다음 일정 제목만 짧게, 자세한 것은 주보 앱·성구암송 앱에서 (이 앱의 중심은 성경 읽기)
+// 오늘 화면의 「교회 소식」 카드: 설교·암송·다음 일정 제목 세 줄 + 말씀 영상 2개, 자세한 것은 주보 앱·성구암송 앱에서 (이 앱의 중심은 성경 읽기)
 //  일정 = 교회 공개 구글 캘린더를 GitHub Actions 가 받아 둔 data/church/<id>-events.json
 //  설교 제목 = 주일 소식지 앱(jungang-bulletin), 암송 = 성구암송 앱 자료
+//  영상 = 교회 유튜브를 GitHub Actions 가 받아 둔 data/church/<id>-sermons.json
 import { CHURCHES } from './config.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
@@ -17,6 +18,7 @@ const json = url => fetch(url).then(r => (r.ok ? r.json() : Promise.reject(new E
 const hour = () => Math.floor(Date.now() / 36e5);
 
 export const loadEvents = c => once('ev:' + c.id + hour(), () => json(`${c.events}?h=${hour()}`));
+export const loadSermons = c => once('yt:' + c.id + hour(), () => json(`${c.sermons}?h=${hour()}`));
 export const loadMemory = c => once('mv:' + c.id + hour(), () => json(`${c.memoryVerses}?h=${hour()}`));
 export const loadBulletin = c => once('bl:' + c.id + hour(), () => json(`${c.bulletin.api}?t=${hour()}`));
 
@@ -61,6 +63,50 @@ export function nextEvent(events, now) {
   return [...on, ...next].find(e => !SUN_P.test(e.title.trim())) || null;
 }
 
+/** 보여 줄 말씀 영상 2개: 8일 안의 주일 설교 먼저(없으면 가장 최근), 그다음 최신 영상.
+ *  같은 설교가 이틀 안에 다시 올라오면 하나로: 나중에 올린 영상을 쓰고 날짜는 처음 올린 날 */
+export function pickSermons(videos, now) {
+  const key = v => v.title.replace(/\s*[-–—]\s*(pastor|p\.|목사|전도사)[^-–—]*$/i, '').trim().toLowerCase();
+  const list = [];
+  for (const v of videos) { // 새것부터
+    const same = list.find(x => key(x) === key(v) && addDays(v.date, 2) >= x.date);
+    if (same) { same.date = v.date; same.sun ||= v.sun; } else list.push({ ...v });
+  }
+  const main = list.find(v => v.sun && v.date >= addDays(now, -8)) || list[0];
+  return main ? [main, ...list.filter(v => v !== main).slice(0, 1)] : [];
+}
+
+const thumb = (id, q) => `https://i.ytimg.com/vi/${id}/${q}.jpg`;
+/** 큰 썸네일은 누르면 그 자리에서 재생, 작은 줄을 누르면 위로 올라가 바로 재생 */
+function sermonVideos(videos, box) {
+  const show = (v, playing) => {
+    const frame = el('div', { class: 'yt-frame' });
+    const play = () => {
+      frame.replaceChildren(el('iframe', { src: `https://www.youtube-nocookie.com/embed/${v.id}?autoplay=1&playsinline=1&rel=0`, title: v.title,
+        allow: 'autoplay; encrypted-media; picture-in-picture; fullscreen', allowfullscreen: '', referrerpolicy: 'strict-origin-when-cross-origin' }));
+      for (const a of ['role', 'tabindex', 'aria-label']) frame.removeAttribute(a);
+      frame.onclick = frame.onkeydown = null;
+    };
+    if (playing) play();
+    else {
+      frame.append(el('img', { src: thumb(v.id, 'hqdefault'), alt: '', loading: 'lazy', decoding: 'async' }), el('span', { class: 'yt-play' }, icon('play', 26)));
+      frame.setAttribute('role', 'button'); frame.tabIndex = 0; frame.setAttribute('aria-label', `${t('ytPlay')}: ${v.title}`);
+      frame.onclick = play;
+      frame.onkeydown = e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); play(); } };
+    }
+    box.replaceChildren(
+      el('div', { class: 'yt-eyebrow' }, el('span', {}, icon('play', 14), t('ytTitle')), el('time', {}, md(v.date))),
+      frame,
+      el('div', { class: 'yt-meta' }, el('div', { class: 'yt-titles' }, el('b', {}, v.title)),
+        el('a', { class: 'yt-open', href: `https://www.youtube.com/watch?v=${v.id}`, target: '_blank', rel: 'noopener' }, t('ytOpen'), icon('right', 14))),
+      ...videos.filter(x => x !== v).map(x => el('button', { type: 'button', class: 'yt-next', onclick: () => show(x, true) },
+        el('img', { src: thumb(x.id, 'mqdefault'), alt: '', loading: 'lazy', decoding: 'async' }),
+        el('span', {}, el('b', {}, x.title), el('small', {}, md(x.date))))));
+  };
+  show(videos[0]);
+  box.hidden = false;
+}
+
 export function churchCard() {
   const c = churchOf(state.church);
   if (!c || !state.churchEvents || !hasChurchFeed(c.id)) return null;
@@ -70,6 +116,12 @@ export function churchCard() {
   const fill = (row, text) => { if (text) { row.lastChild.textContent = text; row.hidden = false; } };
   const sermon = line('bulletinSermon'), memory = line('mvTitle'), event = line('evTitle');
   const link = (href, ic, label) => el('a', { class: 'cf-open', href, target: '_blank', rel: 'noopener' }, icon(ic, 15), t(label), icon('right', 14));
+
+  const videos = el('div', { class: 'yt-box', hidden: true });
+  if (c.sermons) loadSermons(c).then(d => {
+    const list = pickSermons(d.videos || [], now);
+    if (list.length) sermonVideos(list, videos);
+  }).catch(() => {});
 
   if (c.bulletin) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
   if (c.memoryVerses) loadMemory(c).then(d => {
@@ -86,6 +138,7 @@ export function churchCard() {
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub')))),
     el('ul', { class: 'cf-lines' }, sermon, memory, event),
+    videos,
     el('div', { class: 'cf-more' },
       c.bulletin ? link(`${c.bulletin.page}?lang=${state.lang}`, 'note', 'moreNews') : null,
       c.memoryApp ? link(`${c.memoryApp}?lang=${state.lang}`, 'bookmark', 'moreMemory') : null));

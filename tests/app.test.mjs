@@ -440,6 +440,17 @@ test('church: sermon topic line from the bulletin', async () => {
   assert.equal(nextEvent([], '2026-12-07'), null);
 });
 
+test('sermon videos: this Sunday first, re-upload of the same sermon shown once', async () => {
+  const { pickSermons } = await import('../js/church.js');
+  const vs = [{ id: 'full', title: 'Care - pastor Ezra Lee', date: '2026-12-07', sun: false },
+    { id: 'live', title: 'Care - P. Ezra Lee', date: '2026-12-06', sun: true },
+    { id: 'r4', title: 'Retreat Sermon 4 - P. Lee', date: '2026-11-30', sun: false },
+    { id: 'r3', title: 'Retreat Sermon 3 - P. Lee', date: '2026-11-29', sun: true }];
+  assert.deepEqual(pickSermons(vs, '2026-12-07').map(v => [v.id, v.date]), [['full', '2026-12-06'], ['r4', '2026-11-30']]);
+  assert.deepEqual(pickSermons([{ id: 'wed', title: 'Wed', date: '2026-12-09', sun: false }, ...vs], '2026-12-09').map(v => v.id), ['full', 'wed']);
+  assert.deepEqual(pickSermons([], '2026-12-07'), []);
+});
+
 test('verse of the day: one translation in the chosen language', async () => {
   const { verseVersion } = await import('../js/data.js');
   assert.equal(verseVersion(['krv', 'web'], 'ko'), 'krv');

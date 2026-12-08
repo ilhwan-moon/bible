@@ -947,14 +947,13 @@ mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;bor
 .yt-ref{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:650;color:var(--accent)}
 .yt-titles span.yt-vtitle{font-size:12.5px;color:var(--ink-3);line-height:1.4}
 .yt-open{flex:none;display:inline-flex;align-items:center;gap:2px;height:32px;padding:0 10px 0 12px;border-radius:999px;background:var(--surface-2);color:var(--fg);font-size:12.5px;font-weight:650;text-decoration:none}
-.yt-more{display:grid;gap:6px}
-.yt-more>small{font-size:12px;font-weight:650;color:var(--ink-3)}
-.yt-list{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding-bottom:2px}
-.yt-list::-webkit-scrollbar{display:none}
-.yt-item{flex:none;width:150px;display:grid;gap:3px;padding:0;background:none;box-shadow:none;text-align:left;min-height:0;align-content:start}
-.yt-item img{width:150px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface-2)}
-.yt-item span{font-size:12.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-.yt-item small{font-size:11px;color:var(--ink-3)}
+.yt-box[hidden]{display:none}
+.yt-titles b{overflow-wrap:anywhere}
+.yt-next{display:flex;align-items:center;gap:10px;width:100%;height:auto;min-height:0;padding:0;border:0;background:none;box-shadow:none;color:inherit;text-align:left}
+.yt-next img{flex:none;width:112px;aspect-ratio:16/9;object-fit:cover;border-radius:10px;background:var(--surface-2)}
+.yt-next span{display:grid;gap:2px;min-width:0}
+.yt-next b{font-size:13.5px;font-weight:600;line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.yt-next small{font-size:12px;color:var(--ink-3)}
 
 /* 이번 주 성구암송 (성구암송 앱과 연결) */
 .mv-box{display:grid;gap:10px;padding:14px 16px;border-radius:18px;background:linear-gradient(160deg,color-mix(in srgb,#7a55d6 9%,var(--card)),var(--card) 70%);box-shadow:0 0 0 1px color-mix(in srgb,#7a55d6 16%,var(--line))}
