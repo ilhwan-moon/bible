@@ -466,8 +466,9 @@ function renderNotes() {
     filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
     el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'nlNone' : 'noteEmpty')),
     narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')));
-  // 좁은 화면은 정렬·거르기·현황판을 모두 고르기 창에 넣고 목록만 보입니다
-  $('noteList').replaceChildren(...[compact ? null : summary, !compact && scope.length ? sortBar(key, view, list.length, scope) : null, empty,
+  // 좁은 화면은 정렬·거르기만 고르기 창에 넣고, 한눈에 현황·기도 현황표는 목록 위에 접어서 늘 보입니다
+  const board = compact && filter.nb === 'prayer' && nbParts.length ? nbParts[0] : null;
+  $('noteList').replaceChildren(...[summary, board, !compact && scope.length ? sortBar(key, view, list.length, scope) : null, empty,
     ...(list.length ? groupedList(filter.nb, list, view.group, view.sort, key) : [])].filter(Boolean));
   const set = patch => { Object.assign(filter, patch); renderNotes(); };
   setListBar({
@@ -484,10 +485,9 @@ function renderNotes() {
         pickGroup(t('nlPeriod'), filter.period, periods(), period => set({ period })),
         books.length ? pickGroup(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...books], v => set({ book: v === '' ? null : Number(v) })) : null,
         pickGroup(t('notebook'), filter.nb, [['', t('notesAll')], ...notebooksOf(notes).map(nb => [nb, nbName(nb)])], nb => { if (filter.nb !== nb) set({ nb, year: 0, status: '', tags: {} }); }),
-        nbParts.length ? el('div', { class: 'ls-nb pray-filter' }, ...nbParts) : null,
+        nbParts.length > (board ? 1 : 0) ? el('div', { class: 'ls-nb pray-filter' }, ...(board ? nbParts.slice(1) : nbParts)) : null,
         tags.length ? pickGroup(t('nlTags'), filter.tag, [['', t('nlAllTags')], ...tags.map(k => [k, '#' + k])], tag => set({ tag })) : null,
-        pickGroup(t('grpLabel'), view.group, noteGroups(key).map(g => [g, groupName(key, g)]), group => setView(key, { group })),
-        summary];
+        pickGroup(t('grpLabel'), view.group, noteGroups(key).map(g => [g, groupName(key, g)]), group => setView(key, { group }))];
     },
     add: { label: t('noteNew'), run: () => newNote(filter.ref ? [filter.ref] : []) },
   });
