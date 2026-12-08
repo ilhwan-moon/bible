@@ -62,6 +62,9 @@ export async function initAuth(onChange) {
       all: async () => (await f.getDocsFromServer(f.query(f.collection(db, 'feedback'), f.orderBy('createdAt', 'desc'), f.limit(200)))).docs.map(d => ({ ...d.data(), id: d.id })),
       shot: async id => (await f.getDoc(f.doc(db, 'feedback', id, 'files', 'shot'))).data()?.data,
       answer: (id, patch) => f.updateDoc(f.doc(db, 'feedback', id), patch),
+      // 어디까지 읽었는지: users/{uid}/seen/feedback (본인만 읽고 씀, 다른 기기와 함께)
+      seen: async uid => (await f.getDoc(f.doc(db, 'users', uid, 'seen', 'feedback'))).data() || {},
+      markSeen: (uid, patch) => f.setDoc(f.doc(db, 'users', uid, 'seen', 'feedback'), patch, { merge: true }),
     },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };

@@ -1,12 +1,49 @@
 // 의견 보내기 화면: 보내기 · 내 의견 · (관리자) 받은 의견
 import { DEMO } from './demo-boot.js';
 import { $, el, options } from './dom.js';
-import { APP_VERSION, FB_SHOT_MAX, FB_STATUSES, FB_TEXT_MAX, FB_TYPES, isAdmin, makeFeedback } from './feedback.js';
+import { APP_VERSION, FB_SHOT_MAX, FB_STATUSES, FB_TEXT_MAX, FB_TYPES, isAdmin, makeFeedback, unreadAll, unreadMine } from './feedback.js';
 import { state, t } from './store.js';
 import { view } from './views.js';
 
 let session = () => ({}); // { user, auth }
 let tab = 'send', type = 'inconvenient', shot = '', from = '', owner = '', message = '', busy = false, shrinking = false, request = 0, shotRequest = 0;
+let unread = { all: [], mine: [] }, checks = 0, checkedAt = 0;
+
+// 숫자 배지: 설정 아이콘, 설정의 「의견 관리」·「의견 보내기」, 창의 탭 (CSS 가 data-count 를 그립니다)
+function paintBadges() {
+  const { all, mine } = unread;
+  for (const [node, n] of [[$('openSettings'), all.length + mine.length], [$('openFbAdmin'), all.length], [$('openFeedback'), mine.length], [$('fbAdminTab'), all.length], [$('fbTabs').querySelector('[data-tab=mine]'), mine.length]]) {
+    if (n) { node.dataset.count = n > 99 ? '99+' : String(n); node.setAttribute('aria-description', t('fbUnread').replace('{n}', n)); }
+    else { delete node.dataset.count; node.removeAttribute('aria-description'); }
+  }
+}
+
+/** 새 의견·새 답변 세기. 실패하면(오프라인 등) 지금 배지를 그대로 둡니다 */
+export async function checkFeedback(force = false) {
+  const { user, auth } = session();
+  if (!user || !auth || DEMO || (!force && Date.now() - checkedAt < 60000)) return;
+  const turn = ++checks, api = auth.feedbackApi;
+  checkedAt = Date.now();
+  try {
+    const admin = isAdmin(user);
+    // 관리자는 자기 글에 자기가 답하므로 새 답변은 세지 않습니다
+    const [list, seen] = await within(Promise.all([admin ? api.all() : api.mine(user.uid), api.seen(user.uid)]));
+    if (turn !== checks) return;
+    unread = admin ? { all: unreadAll(list, seen, user.uid), mine: [] } : { all: [], mine: unreadMine(list, seen) };
+    paintBadges();
+  } catch { checkedAt = 0; }
+}
+
+/** 목록을 화면에 보였으면 읽은 것으로 */
+function markRead(kind, list, uid, api) {
+  const ids = unread[kind];
+  const shown = kind === 'all' ? list : list.filter(x => x.reply); // 세기가 끝나기 전에 열어도 빠짐없이
+  if (!shown.length) return;
+  checks++; // 먼저 시작한 세기가 배지를 되살리지 않게
+  unread = { ...unread, [kind]: ids.filter(id => !shown.some(x => x.id === id)) };
+  paintBadges();
+  api.markSeen(uid, { [kind]: Object.fromEntries(shown.map(x => [x.id, kind === 'all' ? true : x.repliedAt || 0])) }).catch(() => {});
+}
 
 const where = () => {
   const sub = view() === 'mine' ? document.querySelector('#notesTabs [aria-pressed=true]')?.dataset.tab : '';
@@ -46,6 +83,7 @@ function paintShot() {
 function paint() {
   const { user, auth } = session(), admin = isAdmin(user) && !DEMO;
   $('fbAdminTab').hidden = !admin;
+  paintBadges();
   if (tab === 'all' && !admin) tab = 'send';
   for (const b of $('fbTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
   const signed = Boolean(user && auth) && !DEMO;
@@ -95,7 +133,8 @@ function card(item) {
   const done = el('span', { class: 'small', role: 'status' });
   const save = el('button', { type: 'button', class: 'primary', onclick: async () => {
     save.disabled = true; done.textContent = '';
-    const patch = { status: status.value, reply: reply.value.trim(), repliedAt: Date.now() };
+    const text = reply.value.trim();
+    const patch = { status: status.value, reply: text, repliedAt: text === (item.reply || '') ? item.repliedAt || 0 : Date.now() };
     try {
       await within(session().auth.feedbackApi.answer(item.id, patch));
       Object.assign(item, patch);
@@ -108,7 +147,7 @@ function card(item) {
 }
 
 async function load() {
-  const mine = ++request, { user, auth } = session();
+  const mine = ++request, { user, auth } = session(), kind = tab;
   if (tab === 'send' || !user || !auth || DEMO) return;
   const note = text => $('fbList').replaceChildren(el('p', { class: 'small', role: 'status' }, text));
   note(t('loading'));
@@ -116,31 +155,45 @@ async function load() {
     const list = await within(tab === 'all' ? auth.feedbackApi.all() : auth.feedbackApi.mine(user.uid));
     if (mine !== request) return;
     list.sort((a, b) => b.createdAt - a.createdAt);
-    if (list.length) $('fbList').replaceChildren(...list.map(card)); else note(t('fbEmpty'));
+    const fresh = unread[kind];
+    if (list.length) $('fbList').replaceChildren(...list.map(item => {
+      const node = card(item);
+      if (fresh.includes(item.id)) node.classList.add('fb-new');
+      return node;
+    })); else note(t('fbEmpty'));
+    if ($('fbDlg').open) markRead(kind, list, user.uid, auth.feedbackApi);
   } catch (e) { if (mine === request) note(failText(e)); }
 }
 
 /** 로그인·로그아웃 때. 계정이 바뀌면 쓰던 글과 목록을 비웁니다 */
 export function refreshFeedback() {
   const uid = session().user?.uid || '';
+  $('openFbAdmin').hidden = !isAdmin(session().user) || DEMO;
   if (owner !== uid) {
+    unread = { all: [], mine: [] }; checks++; checkedAt = 0; paintBadges();
     if (owner) { $('fbText').value = ''; shot = ''; message = ''; paintShot(); }
     owner = uid; request++; $('fbList').replaceChildren();
   }
   if ($('fbDlg').open) { paint(); load(); }
+  checkFeedback(true);
 }
 
-export function openFeedback() {
+export function openFeedback(start) {
   from = where();
-  tab = 'send'; message = '';
+  // 새 답변이 있으면 바로 「내 의견」
+  tab = typeof start === 'string' ? start : unread.mine.length ? 'mine' : 'send'; message = '';
   paint();
   if (!$('fbDlg').open) $('fbDlg').showModal();
   $('fbDlg').scrollTop = 0;
+  load();
 }
 
 export function initFeedback(getSession, login) {
   session = getSession;
-  $('openFeedback').onclick = openFeedback;
+  $('openFeedback').onclick = () => openFeedback();
+  $('openFbAdmin').onclick = () => openFeedback('all');
+  $('openSettings').addEventListener('click', () => { paintBadges(); checkFeedback(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') checkFeedback(); });
   $('fbLogin').onclick = login;
   for (const b of $('fbTabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; message = ''; paint(); load(); };
   $('fbShot').onchange = async e => {

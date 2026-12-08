@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { APP_VERSION, FB_STATUSES, FB_TYPES, isAdmin, makeFeedback } from '../js/feedback.js';
+import { APP_VERSION, FB_STATUSES, FB_TYPES, isAdmin, makeFeedback, unreadAll, unreadMine } from '../js/feedback.js';
 import { OWNER_UID } from '../js/config.js';
 import { T } from '../js/i18n.js';
 
@@ -28,4 +28,13 @@ test('의견: 버전·관리자 값·글', () => {
   assert.equal(isAdmin({ uid: 'x' }), false);
   assert.equal(isAdmin(null), false);
   for (const lang of ['ko', 'en', 'es']) for (const k of [...FB_TYPES.map(x => 'fbType_' + x), ...FB_STATUSES.map(x => 'fbStatus_' + x)]) assert.ok(T[lang][k], `${lang} ${k}`);
+});
+
+test('의견: 안 읽은 수', () => {
+  const list = [{ id: 'a', uid: 'x' }, { id: 'b', uid: 'me' }, { id: 'c', uid: 'y', reply: '답', repliedAt: 5 }];
+  assert.deepEqual(unreadAll(list, {}, 'me'), ['a', 'c']);
+  assert.deepEqual(unreadAll(list, { all: { a: true } }, 'me'), ['c']);
+  assert.deepEqual(unreadMine(list, {}), ['c']);
+  assert.deepEqual(unreadMine(list, { mine: { c: 5 } }), []);
+  assert.deepEqual(unreadMine(list, { mine: { c: 4 } }), ['c']);
 });
