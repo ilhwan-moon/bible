@@ -13,7 +13,7 @@ import { findRefs, verseRef, parseRef } from './ref.js';
 import { glossOf } from './study.js';
 import { carryActs, cleanActs, meetingText, newId } from './study.js';
 import { actLine as actText, checkAct, composeForm, formTemplate, headKey, headName, isBlankLine, isForm, pruneForm, readForm, sectionText, summaryLine } from './form.js';
-import { BODY_MAX, cleanTags, NOTE_SORTS, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
+import { BODY_MAX, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
@@ -407,7 +407,7 @@ async function shareImage() {
 }
 
 // ── 노트 화면
-const noFilter = () => ({ nb: '', ref: null, q: '', year: 0, status: '', tags: {}, book: null, period: '', tag: '' });
+const noFilter = () => ({ nb: '', ref: null, q: '', year: 0, status: '', tags: {}, book: null, period: '', tag: '', archived: false });
 let filter = noFilter(), tab = 'marks', markFilter = { color: '', icon: '' };
 let wordFind = { q: '', book: null, period: '', sort: 'date' };
 export function openNotes(f = {}) {
@@ -439,7 +439,7 @@ function renderNotes() {
   if (tab === 'words') { renderWordPane(); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
   const count = {};
-  for (const n of Object.values(notes)) if (!n.deleted) count[n.nb] = (count[n.nb] || 0) + 1;
+  for (const n of Object.values(notes)) if (!n.deleted && !n.archived) count[n.nb] = (count[n.nb] || 0) + 1;
   const nbChip = (nb, label, on, onclick) => el('button', { type: 'button', class: `chip nb-chip${nb ? ' nb-' + nbStyle(nb)[1] : ''}`, 'aria-pressed': String(on), onclick },
     nb ? icon(nbStyle(nb)[0], 16) : icon('columns', 16), label, count[nb] || (!nb && Object.values(count).reduce((a, b) => a + b, 0)) ? el('span', { class: 'nb-n' }, String(nb ? count[nb] : Object.values(count).reduce((a, b) => a + b, 0))) : null);
   $('notebooks').replaceChildren(
@@ -448,7 +448,7 @@ function renderNotes() {
   // 고른 노트북 단추가 화면 밖이면 보이게 밀어 줍니다
   $('notebooks').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const compact = COMPACT.matches;
-  const nbParts = renderNbFilter(chip);
+  const nbParts = filter.archived ? [] : renderNbFilter(chip);
   $('prayFilter').hidden = compact || !nbParts.length;
   $('prayFilter').replaceChildren(...(compact ? [] : nbParts));
   $('notesQ').placeholder = t('notesSearch');
@@ -458,27 +458,28 @@ function renderNotes() {
   const key = filter.nb || '*';
   const view = viewOf(key);
   const list = sortNotes(listNotes(notes, { ...filter, since: sinceDay(filter.period) }), view.sort, state.lang);
-  const scope = listNotes(notes, { nb: filter.nb, ref: filter.ref });
+  const scope = listNotes(notes, { nb: filter.nb, ref: filter.ref, archived: filter.archived });
   const q = filter.q.trim();
-  const plain = !narrowed && !q && !filter.ref;
+  const plain = !narrowed && !q && !filter.ref && !filter.archived;
   // 현황판은 접어 두고, 바로 아래에 세로 목록
   const summary = plain && list.length && !filter.nb ? fold('hub', t('nlSummary'), noteHub(list))
     : plain && list.length && filter.nb === 'meeting' ? fold('meeting', t('mtBoard'), [actsBoard(listNotes(notes, { nb: 'meeting' }))]) : null;
   const empty = list.length ? null : el('div', { class: 'empty-state' },
     filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
-    el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'nlNone' : 'noteEmpty')),
-    narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')));
+    el('p', {}, q ? fill(t('srtNoHit'), { q }) : filter.archived ? t('archiveEmpty') : t(narrowed ? 'nlNone' : 'noteEmpty')),
+    narrowed || q || filter.archived ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')));
   // 좁은 화면은 정렬·거르기만 고르기 창에 넣고, 한눈에 현황·기도 현황표는 목록 위에 접어서 늘 보입니다
   const board = compact && filter.nb === 'prayer' && nbParts.length ? nbParts[0] : null;
-  $('noteList').replaceChildren(...[summary, board, !compact && scope.length ? sortBar(key, view, list.length, scope) : null, empty,
-    ...(list.length ? groupedList(filter.nb, list, view.group, view.sort, key) : [])].filter(Boolean));
+  const arcBar = archiveBar();
+  $('noteList').replaceChildren(...[filter.archived ? arcBar : null, summary, board, !compact && scope.length ? sortBar(key, view, list.length, scope) : null, empty,
+    ...(list.length ? groupedList(filter.nb, list, view.group, view.sort, key) : []), filter.archived ? null : arcBar].filter(Boolean));
   const set = patch => { Object.assign(filter, patch); renderNotes(); };
   setListBar({
     key: 'notes', q: filter.q, placeholder: t('notesSearch'), count: list.length,
     search: v => { $('notesQ').value = v; set({ q: v }); },
-    applied: [filter.nb && nbName(filter.nb), filter.ref && rangeLabel(filter.ref), filter.period && periodName(filter.period), filter.book !== null && bookName(filter.book),
+    applied: [filter.archived && t('archiveBox'), filter.nb && nbName(filter.nb), filter.ref && rangeLabel(filter.ref), filter.period && periodName(filter.period), filter.book !== null && bookName(filter.book),
       filter.tag && '#' + filter.tag, filter.year && fill(t('prayYearN'), { y: filter.year }), filter.status && t(filter.status), ...Object.values(filter.tags)].filter(Boolean),
-    clear: () => set({ nb: '', ref: null, period: '', book: null, tag: '', year: 0, status: '', tags: {} }),
+    clear: () => set({ nb: '', ref: null, period: '', book: null, tag: '', year: 0, status: '', tags: {}, archived: false }),
     sheet: () => {
       const { books, tags } = refsAndTags(scope), more = moreSorts(key);
       return [
@@ -493,6 +494,23 @@ function renderNotes() {
     },
     add: { label: t('noteNew'), run: () => newNote(filter.ref ? [filter.ref] : []) },
   });
+}
+// ── 보관함: 지우지 않고 치워 둔 노트 (목록·현황·개수에서 빠지고, 여기서 다시 꺼낼 수 있음)
+function archiveBar() {
+  const n = listNotes(notes, { nb: filter.nb, archived: true }).length;
+  if (!filter.archived) return n ? el('button', { type: 'button', class: 'arc-open', onclick: () => { filter.archived = true; renderNotes(); scrollTo({ top: 0 }); } },
+    icon('archive', 16), el('span', {}, filter.nb ? fill(t('archiveNbN'), { nb: nbName(filter.nb), n }) : fill(t('archiveN'), { n })), icon('right', 14)) : null;
+  return el('div', { class: 'arc-head' },
+    el('div', { class: 'arc-title' }, icon('archive', 18), el('b', {}, filter.nb ? fill(t('archiveNb'), { nb: nbName(filter.nb) }) : t('archiveBox')), el('span', { class: 'ng-n' }, String(n)),
+      el('button', { type: 'button', class: 'arc-back', onclick: () => { filter.archived = false; renderNotes(); } }, icon('left', 14), t('archiveBack'))),
+    el('p', {}, t('archiveHint')));
+}
+function toggleArchive(n) {
+  const back = Boolean(n.archived);
+  putNote(setArchived(n, back ? '' : today()));
+  opened.delete(n.id);
+  toast(t(back ? 'noteRestored' : 'noteArchived'));
+  refreshPeek();
 }
 function refsAndTags(scope) {
   const count = {}, tags = new Set();
@@ -752,7 +770,8 @@ function noteRow(n) {
         el('small', {}, thisYear ? d.toLocaleDateString(state.lang, { weekday: 'short' }) : day.slice(0, 4))),
       el('span', { class: 'nl-main' },
         el('span', { class: 'nl-top' }, where ? el('b', { class: 'nl-ref' }, where) : null, el('span', { class: 'nl-nb' }, nbName(n.nb)),
-          n.nb === 'prayer' ? el('span', { class: `badge ${n.status || 'praying'}` }, t(n.status || 'praying')) : null),
+          n.nb === 'prayer' ? el('span', { class: `badge ${n.status || 'praying'}` }, t(n.status || 'praying')) : null,
+          n.archived ? el('span', { class: 'arc-badge' }, icon('archive', 12), fill(t('archiveOn'), { d: new Date(n.archived + 'T12:00:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric' }) })) : null),
         n.title ? el('span', { class: 'nl-title' }, ...marked(n.title)) : null,
         hit ? el('span', { class: 'nl-first' }, ...hit) : preview ? el('span', { class: 'nl-first' }, preview) : n.title ? null : el('span', { class: 'nl-first' }, t('noteUntitled'))),
       icon('down', 16)),
@@ -769,12 +788,13 @@ function noteBodyView(n) {
       p.who ? el('div', {}, el('dt', {}, t('prayWho')), el('dd', {}, p.who)) : null,
       p.answer ? el('div', {}, el('dt', {}, t('prayAnswer')), el('dd', {}, ...linkRefs(p.answer))) : null,
       p.log.length ? el('div', {}, el('dt', {}, t('prayLog')), el('dd', {}, p.log.slice(-5).map(e => `${e.d} ${e.x}`).join('\n'))) : null) : null,
-    n.nb === 'prayer' && (n.status || 'praying') === 'praying' ? prayedRow(n) : null,
+    n.nb === 'prayer' && (n.status || 'praying') === 'praying' && !n.archived ? prayedRow(n) : null,
     n.nb === 'meeting' ? actsRow(n) : null,
     n.refs.length ? el('div', { class: 'nl-chips' }, ...n.refs.map(r => el('button', { type: 'button', class: 'nl-refbtn', onclick: openRef(r) }, icon('book', 13), rangeLabel(r)))) : null,
     n.tags?.length ? el('div', { class: 'nl-chips' }, ...n.tags.map(k => el('button', { type: 'button', class: 'nl-tag', onclick: () => { filter.tag = k; renderNotes(); } }, '#' + k))) : null,
     el('div', { class: 'nl-acts' },
       el('button', { type: 'button', class: 'ghost danger', onclick: () => { if (!confirm(t('noteDeleteAsk'))) return; deleteNote(n.id); opened.delete(n.id); renderNotes(); refreshPeek(); toast(t('noteDeleted')); } }, icon('trash', 16), t('noteDelete')),
+      el('button', { type: 'button', class: 'ghost', onclick: () => toggleArchive(n) }, icon(n.archived ? 'undo' : 'archive', 16), t(n.archived ? 'noteUnarchive' : 'noteArchive')),
       el('button', { type: 'button', class: 'primary', onclick: () => editNote(n) }, icon('pen', 16), t('editNote'))));
 }
 // 회의 노트 카드: 결정 사항 한 줄, 못 끝낸 할 일 (동그라미를 누르면 마침)
@@ -883,6 +903,8 @@ export function editNote(n) {
   $('noteMore').open = false;
   renderEditor();
   $('noteDelete').hidden = !n.id;
+  $('noteArchive').hidden = !n.id;
+  $('noteArchive').replaceChildren(icon(n.archived ? 'undo' : 'archive', 18), el('span', {}, t(n.archived ? 'noteUnarchive' : 'noteArchive')));
   $('noteTagInput').value = ''; $('noteRefInput').value = ''; $('noteRefErr').hidden = true; $('prayLogText').value = '';
   $('noteDlg').showModal();
   if (template !== null) template = $('noteBody').value; // 창이 보여야 줄바꿈까지 읽힙니다
@@ -1265,6 +1287,12 @@ export function initStudy(goTo) {
     if (isView('mine')) renderNotes(); else paintStudy(); // 읽던 화면에 그대로
     toast(t('noteSaved'));
     refreshPeek();
+  };
+  $('noteArchive').onclick = () => {
+    if (!editing.id || !notes[editing.id]) return;
+    toggleArchive(notes[editing.id]);
+    $('noteDlg').close();
+    if (isView('mine')) renderNotes();
   };
   $('noteDelete').onclick = () => {
     if (!editing.id || !confirm(t('noteDeleteAsk'))) return;

@@ -147,6 +147,7 @@ export function cleanNote(n) {
     status: PRAY_STATUS.includes(n.status) ? n.status : '',
     created: Number.isFinite(n.created) ? n.created : updated, updated,
     ...(n.pray ? { pray: cleanPray(n.pray) } : {}),
+    ...(isDay(n.archived) ? { archived: n.archived } : {}), // 보관한 날 (목록·현황에서 빠지고 보관함에서만)
     ...(cleanTags(n.tags).length ? { tags: cleanTags(n.tags) } : {}),
     ...(n.f && typeof n.f === 'object' ? { f: cleanFields(n.f) } : {}),
     ...(Array.isArray(n.acts) && n.acts.length ? { acts: cleanActs(n.acts) } : {}),
@@ -276,12 +277,12 @@ export function notesIn(notes, book, chapter) {
 /** 노트 목록: 노트북·구절·낱말로 거르고 고정·최근 순 */
 // 말씀 검색용 낱말: 책 이름(한·영·스), 줄임말, 「요 3:16」「요3:16」
 const refWords = r => { const b = BOOKS[r.book]; if (!b) return []; const cv = r.chapter + (r.verse ? ':' + r.verse : ''); return [b[0], b[1], b[2], b[4], b[5], `${b[4]} ${cv}`, `${b[4]}${cv}`, `${b[0]} ${r.chapter}장`, `${b[1]} ${cv}`]; };
-export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {}, book = null, since = '', tag = '' } = {}) {
+export function listNotes(notes, { nb = '', ref = null, q = '', year = 0, who = '', status = '', tags = {}, book = null, since = '', tag = '', archived = false } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   const want = Object.entries({ ...tags, ...(who ? { who } : {}) }).filter(([, v]) => v);
   const text = n => [n.title, n.body, ...Object.values(n.f || {}), ...(n.acts || []).flatMap(a => [a.x, a.who]), ...(n.pray ? [n.pray.who, n.pray.answer, ...n.pray.log.map(e => e.x)] : []), ...(n.refs || []).flatMap(refWords), ...(n.tags || []).map(x => '#' + x)].join('\n').toLowerCase();
   const dated = Boolean(fieldsOf(nb).length);
-  return Object.values(notes).filter(n => !n.deleted && (!nb || n.nb === nb)
+  return Object.values(notes).filter(n => !n.deleted && Boolean(n.archived) === Boolean(archived) && (!nb || n.nb === nb)
     && (!ref || n.refs.some(r => covers(r, ref.book, ref.chapter, ref.verse ?? undefined)))
     && (!year || (n.nb === 'prayer' ? prayYear(n) : Number(noteDay(n).slice(0, 4))) === year)
     && want.every(([k, v]) => tagOf(n, k) === v) && (!status || (n.status || 'praying') === status)
@@ -451,3 +452,6 @@ export function groupNotes(list, group, sort = 'date', lang = 'ko') {
         : order ? order.indexOf(a.key) - order.indexOf(b.key)
           : b.items.length - a.items.length || a.key.localeCompare(b.key, lang)));
 }
+
+/** 보관 / 꺼내기 (day = 보관한 날, '' 이면 꺼내기) */
+export const setArchived = (n, day) => { const c = { ...n }; if (day) c.archived = day; else delete c.archived; return c; };

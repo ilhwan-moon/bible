@@ -519,3 +519,15 @@ test('도구 막대 「말씀」: 절까지 적은 구절 읽기', async () => {
   assert.equal(verseRef('요 3'), null);
   assert.equal(verseRef('아무 말'), null);
 });
+
+test('notes: archive hides from lists, archive view shows them, restore brings back', async () => {
+  const { listNotes, cleanNote, setArchived } = await import('../js/study.js');
+  const a = cleanNote({ id: 'aaaa1', nb: 'prayer', title: 'A', updated: 1 }), b = cleanNote({ id: 'bbbb2', nb: 'prayer', title: 'B', updated: 2 });
+  const arc = cleanNote(setArchived(b, '2026-12-07'));
+  assert.equal(arc.archived, '2026-12-07');
+  assert.equal(cleanNote({ ...a, archived: 'x' }).archived, undefined);
+  const db = { [a.id]: a, [b.id]: arc };
+  assert.deepEqual(listNotes(db, { nb: 'prayer' }).map(n => n.id), ['aaaa1']);
+  assert.deepEqual(listNotes(db, { nb: 'prayer', archived: true }).map(n => n.id), ['bbbb2']);
+  assert.equal(cleanNote(setArchived(arc, '')).archived, undefined);
+});
