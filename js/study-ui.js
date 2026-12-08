@@ -445,6 +445,8 @@ function renderNotes() {
   $('notebooks').replaceChildren(
     nbChip('', t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
     ...notebooksOf(notes).map(nb => nbChip(nb, nbName(nb), filter.nb === nb, () => { if (filter.nb !== nb) Object.assign(filter, { nb, year: 0, status: '', tags: {} }); renderNotes(); })));
+  // 고른 노트북 단추가 화면 밖이면 보이게 밀어 줍니다
+  $('notebooks').querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   const compact = COMPACT.matches;
   const nbParts = renderNbFilter(chip);
   $('prayFilter').hidden = compact || !nbParts.length;

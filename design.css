@@ -1251,7 +1251,9 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
   /* 숨겨도 노치(상태 표시줄) 자리의 바탕은 남깁니다 */
   body.bar-away[data-view=mine] header{transform:translateY(calc(-100% + env(safe-area-inset-top)))}
 
-  #notesPane>.row,#notesPane>#notebooks,#notesPane>#prayFilter,#notesPane>#notesRef,#questionsPane>.row,#questionsPane>#qStatusChips,#questionsPane>#qBar,#wordsQ{display:none!important}
+  /* 노트북 바로가기는 좁은 화면에서도 한 줄로 늘 보이고 옆으로 밉니다 */
+  #notesPane>#notebooks{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:6px;margin:0 0 8px;padding:2px 0 4px}
+  #notesPane>.row,#notesPane>#prayFilter,#notesPane>#notesRef,#questionsPane>.row,#questionsPane>#qStatusChips,#questionsPane>#qBar,#wordsQ{display:none!important}
   #notesDlg{padding-top:0}
   #notesTabs{margin:0 0 8px}
   #notesTabs button{min-height:30px;height:30px}
