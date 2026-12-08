@@ -375,6 +375,17 @@ export function addWord(words, entry, now = Date.now()) {
   if (words.length > MAX_WORDS) words.length = MAX_WORDS;
 }
 export const hasWord = (words, entry) => words.some(w => sameWord(w, entry));
+/** 단어장 목록: 낱말·권·기간으로 거르고, 최신순 · 성경 순서 · 가나다순 */
+export function listWords(words, { q = '', book = null, since = 0, sort = 'date' } = {}, lang = 'ko') {
+  const find = q.trim().toLowerCase();
+  const place = w => (w.book === undefined ? Infinity : w.book * 1e6 + (w.chapter || 0) * 1e3 + (w.verse || 0));
+  const out = words.filter(w => (!find || `${w.w}\n${w.m}\n${w.memo || ''}\n${w.x || ''}`.toLowerCase().includes(find))
+    && (book === null || w.book === book) && (!since || (w.t || 0) >= since));
+  if (sort === 'bible') out.sort((a, b) => place(a) - place(b) || 0);
+  else if (sort === 'abc') out.sort((a, b) => a.w.localeCompare(b.w, lang));
+  else out.sort((a, b) => (b.t || 0) - (a.t || 0));
+  return out;
+}
 
 export function cleanWords(list) {
   const str = (v, n) => (typeof v === 'string' ? v.slice(0, n) : '');

@@ -34,6 +34,10 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 목록 도구 (노트 · 궁금한 말씀 · 단어장)
+- 좁은 화면: 제목 줄의 돋보기·걸러내기, 아래에서 올라오는 창, 적용 중일 때만 한 줄 표시, 내리면 제목 줄 숨김
+- 넓은 화면: 목록 위에 펼친 모양. 기준은 `js/listbar.js` 의 `COMPACT` 와 `design.css` 의 같은 조건
+
 ## 의견 보내기
 - 설정의 「사용법」 바로 아래, 사용법 화면 끝. 로그인해야 보낼 수 있음. 「내 의견」에서 상태(받음/검토 중/반영됨)와 답변 확인
 - 앱 주인 계정(`OWNER_UID`)으로 로그인하면 같은 창에 「받은 의견」(목록·상태 변경·답변, 최근 200건), 설정에 「의견 관리」

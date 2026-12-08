@@ -1,6 +1,6 @@
 // 낱말 뜻 창과 단어장. 뜻은 앱에 든 '성경 낱말 풀이'(마이홈과 같음)에서 찾고, 없으면 국어사전·영어사전을 새 창으로 엽니다.
 import { $, el } from './dom.js';
-import { addWord, candidates, glossOf, hasWord } from './study.js';
+import { addWord, candidates, glossOf, hasWord, listWords } from './study.js';
 import { refLabel, save, state, t } from './store.js';
 
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
@@ -57,14 +57,15 @@ function paint() {
 }
 
 /** 단어장 (노트 화면의 세 번째 칸) */
-export function renderWords(box, q = '') {
-  const words = q ? state.words.filter(w => (w.w + w.m + w.memo + w.x).includes(q)) : state.words;
+export function renderWords(box, find = {}) {
+  const words = listWords(state.words, find, state.lang);
   box.replaceChildren(...(words.length ? words.map(w => el('article', { class: 'note-card word-card' },
-    el('div', { class: 'note-top' }, el('h3', {}, w.w), el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { if (!confirm(t('wordDeleteAsk'))) return; state.words.splice(state.words.indexOf(w), 1); save(); renderWords(box, q); } }, '✕')),
+    el('div', { class: 'note-top' }, el('h3', {}, w.w), el('button', { type: 'button', class: 'link', 'aria-label': t('noteDelete'), onclick: () => { if (!confirm(t('wordDeleteAsk'))) return; state.words.splice(state.words.indexOf(w), 1); save(); renderWords(box, find); box.dispatchEvent(new Event('words', { bubbles: true })); } }, '✕')),
     el('p', {}, w.m),
     w.book !== undefined ? el('button', { type: 'button', class: 'chip', onclick: () => { go({ book: w.book, chapter: w.chapter, verse: w.verse }); } }, refLabel(w)) : null,
     w.x ? el('p', { class: 'note-snippet' }, w.x) : null,
-    el('p', { class: 'small' }, w.s))) : [el('p', { class: 'small' }, t('wordsEmpty'))]));
+    el('p', { class: 'small' }, w.s))) : [el('p', { class: 'small' }, t(state.words.length ? 'nlNone' : 'wordsEmpty'))]));
+  return words.length;
 }
 
 export function initDict(goTo) { go = goTo; }

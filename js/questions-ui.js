@@ -7,9 +7,11 @@ import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, listQuest
 import { deleteQuestion, onQuestions, putQuestion, questions } from './questions-store.js';
 import { bookName, refLabel, state, t } from './store.js';
 import { today } from './plans.js';
+import { pickGroup, setListBar } from './listbar.js';
+import { periodName, periods, sinceMs } from './period.js';
 
 let go = () => {}, toast = () => {}, rangeLabel = r => refLabel(r), repaint = () => {};
-const filter = { q: '', book: null, status: '', sort: 'date' };
+const filter = { q: '', book: null, status: '', sort: 'date', period: '' };
 const opened = new Set(), histOpen = new Set();
 const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
 const when = ms => new Date(ms).toLocaleString(state.lang, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
@@ -72,8 +74,22 @@ export function renderQuestions() {
   const books = {};
   for (const n of all) for (const b of new Set(n.refs.map(r => r.book))) books[b] = (books[b] || 0) + 1;
   if (filter.book !== null && !books[filter.book]) filter.book = null;
-  const list = listQuestions(questions, filter);
-  const narrowed = Boolean(filter.q.trim() || filter.status || filter.book !== null);
+  const list = listQuestions(questions, { ...filter, since: sinceMs(filter.period) });
+  const narrowed = Boolean(filter.q.trim() || filter.status || filter.period || filter.book !== null);
+  const set = patch => { Object.assign(filter, patch); renderQuestions(); };
+  const bookIds = Object.keys(books).map(Number).sort((a, b) => a - b);
+  setListBar({
+    key: 'questions', q: filter.q, placeholder: t('qSearch'), count: list.length,
+    search: q => { $('qSearch').value = q; set({ q }); },
+    applied: [filter.status && t('qs_' + filter.status), filter.period && periodName(filter.period), filter.book !== null && bookName(filter.book)].filter(Boolean),
+    clear: () => set({ status: '', period: '', book: null }),
+    sheet: () => [
+      pickGroup(t('srtLabel'), filter.sort, [['date', t('nlLatest')], ['bible', t('nlByBook')]], sort => set({ sort })),
+      pickGroup(t('qStatus'), filter.status, [['', t('notesAll')], ...Q_STATUS.map(s => [s, t('qs_' + s)])], status => set({ status })),
+      pickGroup(t('nlPeriod'), filter.period, periods(), period => set({ period })),
+      bookIds.length ? pickGroup(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...bookIds.map(b => [b, `${bookName(b)} (${books[b]})`])], v => set({ book: v === '' ? null : Number(v) })) : null],
+    add: { label: t('qNew'), run: () => newQuestion() },
+  });
   $('qSearch').placeholder = t('qSearch');
   const chip = (s, label) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(filter.status === s), onclick: () => { filter.status = s; renderQuestions(); } },
     label, el('span', { class: 'nb-n' }, String(s ? all.filter(n => n.status === s).length : all.length)));
@@ -84,7 +100,9 @@ export function renderQuestions() {
     el('div', { class: 'nl-seg', role: 'group', 'aria-label': t('srtLabel') }, seg('date', t('nlLatest')), seg('bible', t('nlByBook'))),
     el('select', { class: 'nl-pick' + (filter.book === null ? '' : ' on'), 'aria-label': t('grpBook'), onchange: e => { filter.book = e.target.value === '' ? null : Number(e.target.value); renderQuestions(); } },
       el('option', { value: '' }, t('allBooks')),
-      ...Object.keys(books).map(Number).sort((a, b) => a - b).map(b => el('option', { value: b, selected: filter.book === b }, `${bookName(b)} (${books[b]})`))));
+      ...bookIds.map(b => el('option', { value: b, selected: filter.book === b }, `${bookName(b)} (${books[b]})`))),
+    el('select', { class: 'nl-pick' + (filter.period ? ' on' : ''), 'aria-label': t('nlPeriod'), onchange: e => set({ period: e.target.value }) },
+      ...periods().map(([v, text]) => el('option', { value: v, selected: filter.period === v }, text))));
   // 권별이면 책 이름 머리를 붙입니다
   const rows = [];
   let last;

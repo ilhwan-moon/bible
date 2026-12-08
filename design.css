@@ -887,7 +887,7 @@ label.ns-sort{display:inline-flex;flex-direction:row;align-items:center;gap:4px;
 .ng-head>svg{flex:none;color:var(--ink-3);transition:transform .15s}
 .ng.shut .ng-head>svg{transform:rotate(-90deg)}
 .ng.shut .ng-head b{color:var(--muted)}
-mark.hit{background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;border-radius:3px;padding:0 1px}
+mark.hit{display:inline;width:auto;margin:0;border-top:0;line-height:inherit;background:color-mix(in srgb,#f5c542 55%,transparent);color:inherit;border-radius:3px;padding:0 1px}
 .hit-line{color:var(--muted)}
 
 /* 노트 카드: 노트북마다 다른 모양 */
@@ -1211,3 +1211,48 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 #openFbAdmin[data-count]::after,#openFeedback[data-count]::after,#fbTabs [data-count]::after{margin-left:8px;vertical-align:middle}
 #openSettings[data-count]::after{position:absolute;top:-3px;right:-3px}
 .fb-item.fb-new{box-shadow:0 0 0 2px #d93025}
+
+/* ───────── 목록 도구: 좁은 화면은 제목 줄의 돋보기·걸러내기 (조건은 js/listbar.js 의 COMPACT 와 같게) ───────── */
+.list-btn,.hdr-search,.ls-fab{display:none}
+.list-btn[hidden],.hdr-search[hidden],.ls-fab[hidden],.ls-applied[hidden]{display:none!important}
+.ls-applied{display:none;margin:8px 0 0;min-width:0}
+.ls-applied.wide-too{display:flex}
+.ls-applied .ls-chip{display:inline-flex;align-items:center;gap:6px;width:auto;max-width:100%;min-height:30px;height:30px;margin:0;padding:0 10px 0 12px;border:0;border-radius:999px;box-shadow:none;font-size:13px;font-weight:650;color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--card))}
+.ls-chip span{min-width:0;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.ls-chip svg{flex:none}
+.list-sheet{width:min(520px,100%)}
+.ls-group{margin:0 0 14px}
+.ls-group h3,.list-sheet .ls-group h3{margin:0 0 6px;font-size:13px;font-weight:650;color:var(--ink-3)}
+.ls-opts,.ls-nb .chips{display:flex;flex-wrap:wrap;gap:6px;overflow:visible}
+.ls-opts button,.ls-nb .chips button{width:auto;margin:0;min-height:36px;height:36px;padding:0 13px;border:0;border-radius:999px;box-shadow:none;background:var(--surface-2);font-size:13.5px;font-weight:600}
+.ls-opts button[aria-pressed=true],.ls-nb .chips button[aria-pressed=true]{background:var(--accent);color:var(--on-accent,#fff)}
+.ls-nb{display:grid;gap:8px;margin:0 0 14px}
+.ls-foot{position:sticky;bottom:calc(-24px - env(safe-area-inset-bottom));display:flex;gap:8px;margin:0 -20px calc(-24px - env(safe-area-inset-bottom));padding:10px 20px calc(14px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line)}
+.ls-foot button{flex:1;margin:0;min-height:46px}
+.ls-foot button[hidden]{display:none}
+
+@media (max-width:759px), (max-height:500px) and (pointer:coarse){
+  .list-btn:not([hidden]){display:grid}
+  .hdr-search:not([hidden]){display:flex;flex:1;min-width:0;height:40px;margin:0}
+  .hdr-search input{min-width:0}
+  .hdr-search .x-btn{flex:none}
+  .ls-fab:not([hidden]){display:grid;place-items:center;position:fixed;z-index:20;right:max(16px,env(safe-area-inset-right));bottom:calc(84px + env(safe-area-inset-bottom));width:54px;height:54px;min-height:54px;margin:0;padding:0;border-radius:50%;box-shadow:0 8px 22px -6px rgba(0,0,0,.35)}
+  .ls-applied{display:flex}
+
+  body[data-view=mine] header{padding-top:calc(4px + env(safe-area-inset-top));padding-bottom:4px;transition:transform .22s}
+  body[data-view=mine] .bar-top{align-items:center;gap:6px;padding:2px 0;min-height:44px}
+  body[data-view=mine] .view-name{font-size:21px}
+  body[data-view=mine] .bar-top .help-q{margin:0}
+  body.list-searching[data-view=mine] .bar-top>:not(.hdr-search){display:none}
+  /* 숨겨도 노치(상태 표시줄) 자리의 바탕은 남깁니다 */
+  body.bar-away[data-view=mine] header{transform:translateY(calc(-100% + env(safe-area-inset-top)))}
+
+  #notesPane>.row,#notesPane>#notebooks,#notesPane>#prayFilter,#notesPane>#notesRef,#questionsPane>.row,#questionsPane>#qStatusChips,#questionsPane>#qBar,#wordsQ{display:none!important}
+  #notesDlg{padding-top:0}
+  #notesTabs{margin:0 0 8px}
+  #notesTabs button{min-height:30px;height:30px}
+  .ls-applied{margin:0 0 8px}
+  body.has-listbar #notesDlg{padding-bottom:88px}
+}
+@media (prefers-reduced-motion:reduce){body[data-view=mine] header{transition:none}}
+

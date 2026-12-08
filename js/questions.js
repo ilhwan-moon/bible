@@ -105,9 +105,9 @@ export const questionText = n => [n.q, ...answersOf(n).flatMap(a => [a.x, a.by, 
 const place = n => Math.min(...n.refs.map(r => r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0)), Infinity);
 
 /** 목록: 낱말·권·상태로 거르고, 최신순 또는 성경 순서 */
-export function listQuestions(items, { q = '', book = null, status = '', sort = 'date' } = {}) {
+export function listQuestions(items, { q = '', book = null, status = '', sort = 'date', since = 0 } = {}) {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
-  return Object.values(items).filter(n => !n.deleted && (!status || n.status === status) && (book === null || n.refs.some(r => r.book === book))
+  return Object.values(items).filter(n => !n.deleted && (!status || n.status === status) && n.created >= since && (book === null || n.refs.some(r => r.book === book))
     && words.every(w => questionText(n).includes(w)))
     .sort((a, b) => (sort === 'bible' ? place(a) - place(b) || 0 : 0) || b.created - a.created);
 }

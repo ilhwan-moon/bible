@@ -35,6 +35,9 @@
   <div class="bar-top">
     <div class="title-wrap"><span id="eyebrow" class="eyebrow"></span><h1 id="viewName" class="view-name"></h1></div>
     <span id="appName" class="app-name" hidden></span>
+    <div id="hdrSearch" class="hdr-search field" role="search" hidden><span data-icon="search" data-icon-size="18"></span><input id="hdrQ" type="search" autocomplete="off" enterkeyhint="search"><button id="hdrQClose" type="button" class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></div>
+    <button id="listSearchBtn" type="button" class="ibtn solid list-btn" data-label="search" data-icon="search" hidden></button>
+    <button id="listFilterBtn" type="button" class="ibtn solid list-btn" data-label="lsFilter" data-icon="filter" aria-haspopup="dialog" hidden></button>
     <button id="openSettings" type="button" class="ibtn solid" data-label="settings" data-icon="gear"></button>
     <button type="button" class="help-q" data-help="">?</button>
   </div>
@@ -165,6 +168,7 @@
 
 <section id="notesDlg" class="view page" hidden>
   <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="questions" data-t="qTab">궁금한 말씀</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
+  <div id="listApplied" class="ls-applied" hidden></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew" data-icon="plus" data-icon-size="18">새 노트</button></div>
     <div id="notebooks" class="chips"></div>
@@ -202,6 +206,14 @@
     <div id="inkPaneList"></div>
   </section>
 </section>
+
+<button id="listFab" type="button" class="ls-fab primary" data-icon="plus" data-icon-size="26" hidden></button>
+
+<dialog id="listSheet" class="peek list-sheet">
+  <div class="dialog-head"><h2 data-t="lsFilter">걸러내기</h2><span class="grow"></span><form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form></div>
+  <div id="listSheetBody"></div>
+  <div class="ls-foot"><button id="listReset" type="button" data-t="nlClear">필터 지우기</button><button id="listDone" type="button" class="primary"></button></div>
+</dialog>
 
 <dialog id="memoDlg" class="peek memo-dlg">
   <form id="memoForm" method="dialog">

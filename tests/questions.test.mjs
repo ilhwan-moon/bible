@@ -55,3 +55,18 @@ test('세 언어에 같은 글과 사용법 항목', () => {
   for (const l of ['en', 'es']) assert.deepEqual(keys(l), keys('ko'));
   for (const l of ['ko', 'en', 'es']) for (const k of TOPICS) assert.ok(HELP[l].topics[k], `${l} ${k}`);
 });
+
+test('단어장 거르기·정렬, 질문 기간 거르기', async () => {
+  const { listWords } = await import('../js/study.js');
+  const { listQuestions } = await import('../js/questions.js');
+  const words = [{ w: '은혜', m: 'Grace', book: 42, chapter: 1, verse: 14, t: 200 }, { w: '긍휼', m: '불쌍히', book: 39, chapter: 5, verse: 7, t: 300 }, { w: '궤', m: '상자', t: 100 }];
+  const names = o => listWords(words, o).map(w => w.w);
+  assert.deepEqual(names(), ['긍휼', '은혜', '궤']);
+  assert.deepEqual(names({ sort: 'bible' }), ['긍휼', '은혜', '궤']);
+  assert.deepEqual(names({ sort: 'abc' }), ['궤', '긍휼', '은혜']);
+  assert.deepEqual(names({ book: 42 }), ['은혜']);
+  assert.deepEqual(names({ since: 200 }), ['긍휼', '은혜']);
+  assert.deepEqual(names({ q: 'grace' }), ['은혜']);
+  const items = { a: { created: 10, refs: [], answers: [] }, b: { created: 20, refs: [], answers: [] } };
+  assert.equal(listQuestions(items, { since: 15 }).length, 1);
+});

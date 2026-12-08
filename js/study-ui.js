@@ -18,9 +18,11 @@ import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
-import { isView, showView } from './views.js';
+import { isView, showView, onView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
 import { chapterQuestions, initQuestions, newQuestion, peek as peekQuestions, questionTag, renderQuestions } from './questions-ui.js';
+import { initListBar, pickGroup, setListBar, COMPACT } from './listbar.js';
+import { periodName, periods, sinceDay, sinceMs } from './period.js';
 
 let go = () => {};
 let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }] }
@@ -407,6 +409,7 @@ async function shareImage() {
 // ── 노트 화면
 const noFilter = () => ({ nb: '', ref: null, q: '', year: 0, status: '', tags: {}, book: null, period: '', tag: '' });
 let filter = noFilter(), tab = 'marks', markFilter = { color: '', icon: '' };
+let wordFind = { q: '', book: null, period: '', sort: 'date' };
 export function openNotes(f = {}) {
   const { tab: want, ...rest } = f;
   filter = { ...noFilter(), ...rest };
@@ -427,12 +430,13 @@ function renderNotes() {
   $('reviewPane').hidden = tab !== 'review';
   $('inkPane').hidden = tab !== 'ink';
   $('bookmarksPane').hidden = tab !== 'bookmarks';
+  if (!['notes', 'questions', 'words'].includes(tab)) setListBar(null);
   if (tab === 'bookmarks') { renderBookmarks(); return; }
   if (tab === 'marks') { renderMarks(); return; }
   if (tab === 'questions') { renderQuestions(); return; }
   if (tab === 'review') { renderReview(go); return; }
   if (tab === 'ink') { renderInkPane(); return; }
-  if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
+  if (tab === 'words') { renderWordPane(); return; }
   const chip = (label, on, onclick) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(on), onclick }, label);
   const count = {};
   for (const n of Object.values(notes)) if (!n.deleted) count[n.nb] = (count[n.nb] || 0) + 1;
@@ -441,14 +445,17 @@ function renderNotes() {
   $('notebooks').replaceChildren(
     nbChip('', t('notesAll'), !filter.nb, () => { filter.nb = ''; renderNotes(); }),
     ...notebooksOf(notes).map(nb => nbChip(nb, nbName(nb), filter.nb === nb, () => { if (filter.nb !== nb) Object.assign(filter, { nb, year: 0, status: '', tags: {} }); renderNotes(); })));
-  renderNbFilter(chip);
+  const compact = COMPACT.matches;
+  const nbParts = renderNbFilter(chip);
+  $('prayFilter').hidden = compact || !nbParts.length;
+  $('prayFilter').replaceChildren(...(compact ? [] : nbParts));
   $('notesQ').placeholder = t('notesSearch');
   $('notesRef').hidden = !filter.ref;
   if (filter.ref) $('notesRef').replaceChildren(el('span', {}, fill(t('notesFor'), { ref: rangeLabel(filter.ref) })), el('button', { type: 'button', class: 'chip', onclick: () => { filter.ref = null; renderNotes(); } }, t('showAll')));
   const narrowed = Boolean(filter.year || filter.status || Object.values(filter.tags).some(Boolean) || filter.book !== null || filter.period || filter.tag);
   const key = filter.nb || '*';
   const view = viewOf(key);
-  const list = sortNotes(listNotes(notes, { ...filter, since: sinceOf(filter.period) }), view.sort, state.lang);
+  const list = sortNotes(listNotes(notes, { ...filter, since: sinceDay(filter.period) }), view.sort, state.lang);
   const scope = listNotes(notes, { nb: filter.nb, ref: filter.ref });
   const q = filter.q.trim();
   const plain = !narrowed && !q && !filter.ref;
@@ -459,16 +466,62 @@ function renderNotes() {
     filter.nb ? nbIcon(filter.nb, 26) : el('span', { class: 'nb-ico nb-gray' }, icon(q ? 'search' : 'note', 26)),
     el('p', {}, q ? fill(t('srtNoHit'), { q }) : t(narrowed ? 'nlNone' : 'noteEmpty')),
     narrowed || q ? null : el('button', { type: 'button', class: 'primary', onclick: () => newNote(filter.ref ? [filter.ref] : []) }, icon('plus', 18, 2), t('noteNew')));
-  $('noteList').replaceChildren(...[summary, scope.length ? sortBar(key, view, list.length, scope) : null, empty,
+  // 좁은 화면은 정렬·거르기·현황판을 모두 고르기 창에 넣고 목록만 보입니다
+  $('noteList').replaceChildren(...[compact ? null : summary, !compact && scope.length ? sortBar(key, view, list.length, scope) : null, empty,
     ...(list.length ? groupedList(filter.nb, list, view.group, view.sort, key) : [])].filter(Boolean));
+  const set = patch => { Object.assign(filter, patch); renderNotes(); };
+  setListBar({
+    key: 'notes', q: filter.q, placeholder: t('notesSearch'), count: list.length,
+    search: v => { $('notesQ').value = v; set({ q: v }); },
+    applied: [filter.nb && nbName(filter.nb), filter.ref && rangeLabel(filter.ref), filter.period && periodName(filter.period), filter.book !== null && bookName(filter.book),
+      filter.tag && '#' + filter.tag, filter.year && fill(t('prayYearN'), { y: filter.year }), filter.status && t(filter.status), ...Object.values(filter.tags)].filter(Boolean),
+    clear: () => set({ nb: '', ref: null, period: '', book: null, tag: '', year: 0, status: '', tags: {} }),
+    sheet: () => {
+      const { books, tags } = refsAndTags(scope), more = moreSorts(key);
+      return [
+        pickGroup(t('srtLabel'), view.sort, [['date', t('nlLatest')], ['bible', t('nlByBook')], ...more.map(k => [k, t('srt_' + k)])],
+          v => setView(key, v === 'date' ? { sort: v, group: defaultView(key).group } : v === 'bible' ? { sort: v, group: 'book' } : { sort: v, group: '' })),
+        pickGroup(t('nlPeriod'), filter.period, periods(), period => set({ period })),
+        books.length ? pickGroup(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...books], v => set({ book: v === '' ? null : Number(v) })) : null,
+        pickGroup(t('notebook'), filter.nb, [['', t('notesAll')], ...notebooksOf(notes).map(nb => [nb, nbName(nb)])], nb => { if (filter.nb !== nb) set({ nb, year: 0, status: '', tags: {} }); }),
+        nbParts.length ? el('div', { class: 'ls-nb pray-filter' }, ...nbParts) : null,
+        tags.length ? pickGroup(t('nlTags'), filter.tag, [['', t('nlAllTags')], ...tags.map(k => [k, '#' + k])], tag => set({ tag })) : null,
+        pickGroup(t('grpLabel'), view.group, noteGroups(key).map(g => [g, groupName(key, g)]), group => setView(key, { group })),
+        summary];
+    },
+    add: { label: t('noteNew'), run: () => newNote(filter.ref ? [filter.ref] : []) },
+  });
+}
+function refsAndTags(scope) {
+  const count = {}, tags = new Set();
+  for (const x of scope) { for (const b of new Set(x.refs.map(r => r.book))) count[b] = (count[b] || 0) + 1; for (const k of x.tags || []) tags.add(k); }
+  return { books: Object.keys(count).map(Number).sort((a, b) => a - b).map(b => [b, `${bookName(b)} (${count[b]})`]), tags: [...tags].sort() };
+}
+const moreSorts = nb => [...(nb === 'prayer' ? ['status'] : []), ...NOTE_SORTS.filter(k => k !== 'date' && k !== 'bible')];
+// 내 성경 사전(단어장): 넓은 화면은 찾기 칸, 좁은 화면은 제목 줄의 돋보기·걸러내기
+function renderWordPane() {
+  $('wordsQ').placeholder = t('wordsSearch');
+  if ($('wordsQ').value !== wordFind.q) $('wordsQ').value = wordFind.q;
+  const count = renderWords($('wordList'), { ...wordFind, since: sinceMs(wordFind.period) });
+  const set = patch => { wordFind = { ...wordFind, ...patch }; renderWordPane(); };
+  const books = {};
+  for (const w of state.words) if (w.book !== undefined) books[w.book] = (books[w.book] || 0) + 1;
+  if (wordFind.book !== null && !books[wordFind.book]) { set({ book: null }); return; }
+  const ids = Object.keys(books).map(Number).sort((a, b) => a - b);
+  setListBar({
+    key: 'words', q: wordFind.q, placeholder: t('wordsSearch'), count, wide: true,
+    search: q => set({ q }),
+    applied: [wordFind.period && periodName(wordFind.period), wordFind.book !== null && bookName(wordFind.book)].filter(Boolean),
+    clear: () => set({ period: '', book: null }),
+    sheet: () => [
+      pickGroup(t('srtLabel'), wordFind.sort, [['date', t('nlLatest')], ['bible', t('nlByBook')], ['abc', t('lsAbc')]], sort => set({ sort })),
+      pickGroup(t('nlPeriod'), wordFind.period, periods(), period => set({ period })),
+      ids.length ? pickGroup(t('grpBook'), wordFind.book ?? '', [['', t('allBooks')], ...ids.map(b => [b, `${bookName(b)} (${books[b]})`])], v => set({ book: v === '' ? null : Number(v) })) : null],
+  });
 }
 const folds = new Set();
 const fold = (id, label, nodes) => el('details', { class: 'nl-sum', open: folds.has(id), ontoggle: e => { if (e.target.open) folds.add(id); else folds.delete(id); } },
   el('summary', {}, icon('chart', 16), el('span', {}, label), icon('down', 16)), el('div', { class: 'nl-sum-body' }, ...nodes));
-function sinceOf(period) {
-  if (!period) return '';
-  return period === 'year' ? today().slice(0, 4) + '-01-01' : addDaysISO(today(), 1 - Number(period));
-}
 
 // ── 노트북 안 정렬·묶음 (노트북마다 고른 것을 기억합니다)
 const VIEW_KEY = 'dailybible.noteView', folded = new Set();
@@ -498,13 +551,12 @@ function groupLabel(nb, g, key) {
 }
 // 정렬(최신순·권별·그 밖) + 거르기(권·기간·태그·묶음). 옆으로 밀지 않고 줄을 바꿔 모두 보입니다
 function sortBar(nb, view, n, scope) {
-  const more = [...(nb === 'prayer' ? ['status'] : []), ...NOTE_SORTS.filter(k => k !== 'date' && k !== 'bible')];
+  const more = moreSorts(nb);
   const byBook = view.sort === 'bible', latest = view.sort === 'date';
   const seg = (label, on, v) => el('button', { type: 'button', 'aria-pressed': String(on), onclick: () => setView(nb, v) }, label);
   const pick = (label, value, opts, onchange) => el('select', { class: 'nl-pick' + (value === '' ? '' : ' on'), 'aria-label': label, onchange: e => onchange(e.target.value) },
     ...opts.map(([v, text]) => el('option', { value: v, selected: String(v) === String(value) }, text)));
-  const books = {}, tags = new Set();
-  for (const x of scope) { for (const b of new Set(x.refs.map(r => r.book))) books[b] = (books[b] || 0) + 1; for (const k of x.tags || []) tags.add(k); }
+  const { books, tags } = refsAndTags(scope);
   const set = patch => { Object.assign(filter, patch); renderNotes(); };
   const active = filter.book !== null || filter.period || filter.tag;
   return el('div', { class: 'ns-bar' },
@@ -515,9 +567,9 @@ function sortBar(nb, view, n, scope) {
         seg(t('nlByBook'), byBook, { sort: 'bible', group: 'book' }),
         pick(t('srtLabel'), latest || byBook ? '' : view.sort, [['', t('nlMoreSort')], ...more.map(k => [k, t('srt_' + k)])], v => v && setView(nb, { sort: v, group: '' })))),
     el('div', { class: 'nl-filters' },
-      pick(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...Object.keys(books).map(Number).sort((a, b) => a - b).map(b => [b, `${bookName(b)} (${books[b]})`])], v => set({ book: v === '' ? null : Number(v) })),
-      pick(t('nlPeriod'), filter.period, [['', t('nlAllTime')], ['7', t('nl7')], ['30', t('nl30')], ['year', t('nlThisYear')]], v => set({ period: v })),
-      tags.size ? pick(t('nlTags'), filter.tag, [['', t('nlAllTags')], ...[...tags].sort().map(k => [k, '#' + k])], v => set({ tag: v })) : null,
+      pick(t('grpBook'), filter.book ?? '', [['', t('allBooks')], ...books], v => set({ book: v === '' ? null : Number(v) })),
+      pick(t('nlPeriod'), filter.period, periods(), v => set({ period: v })),
+      tags.length ? pick(t('nlTags'), filter.tag, [['', t('nlAllTags')], ...tags.map(k => [k, '#' + k])], v => set({ tag: v })) : null,
       pick(t('grpLabel'), view.group, noteGroups(nb).map(g => [g, g ? `${t('grpLabel')}: ${groupName(nb, g)}` : t('grpNone')]), v => setView(nb, { group: v })),
       active ? el('button', { type: 'button', class: 'link nl-clear', onclick: () => set({ book: null, period: '', tag: '' }) }, icon('close', 13), t('nlClear')) : null));
 }
@@ -746,9 +798,8 @@ function prayedOnce(n) {
 // 노트북을 고르면: 연도와 그 노트북의 고르는 칸(설교자·기도 대상…)으로 거르기, 기도제목은 상태와 개수도
 const tk = (k, alt) => t(k) ?? t(alt) ?? '';
 function renderNbFilter(chip) {
-  const nb = filter.nb, box = $('prayFilter');
-  box.hidden = !nb || (nb !== 'prayer' && !fieldsOf(nb).length);
-  if (box.hidden) return;
+  const nb = filter.nb;
+  if (!nb || (nb !== 'prayer' && !fieldsOf(nb).length)) return [];
   const all = listNotes(notes, { nb });
   const { years, tags } = nbStats(all, nb);
   const row = (...xs) => el('div', { class: 'chips' }, ...xs);
@@ -769,7 +820,7 @@ function renderNbFilter(chip) {
     parts.push(row(el('span', { class: 'small chip-label' }, name), chip(fill(t('allOf'), { k: name }), !filter.tags[k], () => { filter.tags = { ...filter.tags, [k]: '' }; renderNotes(); }),
       ...vals.map(v => chip(v, filter.tags[k] === v, setTag(k, v)))));
   }
-  box.replaceChildren(...parts);
+  return parts;
 }
 // 책갈피 전체: 최근 단 순서 또는 성경 순서, 누르면 그곳으로, ✕로 빼기
 let bmOrder = 'recent';
@@ -1086,7 +1137,10 @@ export function initStudy(goTo) {
   };
   $('selDict').onclick = () => openDict({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
     verses: [...sel].sort((a, b) => a - b).map(n => ({ n, text: verseText(n) })) });
-  $('wordsQ').oninput = () => renderWords($('wordList'), $('wordsQ').value.trim());
+  $('wordsQ').oninput = e => { wordFind.q = e.target.value; renderWordPane(); };
+  $('wordList').addEventListener('words', renderWordPane); // 낱말을 지운 뒤 개수·고를 권 다시
+  initListBar(() => { if (isView('mine')) renderNotes(); });
+  onView(v => { if (v !== 'mine') setListBar(null); });
   initDict(goTo);
   $('imageSave').onclick = saveImage;
   $('imageShare').onclick = shareImage;
