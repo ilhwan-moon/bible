@@ -381,7 +381,7 @@ test('기도 횟수: 날마다 더하고 주·달·전체로', async () => {
 });
 
 test('회의 노트: 할 일 정리·지난 회의 할 일 이어 가기·회의록 글', async () => {
-  const { cleanNote, carryActs, filledText, meetingText, actsDone } = await import('../js/study.js');
+  const { cleanNote, carryActs, meetingText, actsDone } = await import('../js/study.js');
   const a = cleanNote({ id: 'mta1', nb: 'meeting', title: '임원회의', f: { date: '2026-12-06', mtype: '임원회의', time: '7pm', decide: '성탄 예배' }, acts: [{ x: '순서지', who: '김' }, { x: '음향', done: '2026-12-06' }, { x: ' ' }], updated: 1 });
   assert.equal(a.acts.length, 2); assert.ok(a.acts[0].id); assert.equal(a.f.time, undefined);
   assert.deepEqual(actsDone(a), { done: 1, total: 2 });
@@ -390,9 +390,9 @@ test('회의 노트: 할 일 정리·지난 회의 할 일 이어 가기·회의
   assert.equal(c.length, 1); assert.equal(c[0].x, '순서지'); assert.equal(c[0].from, a.acts[0].id);
   assert.equal(carryActs({ mta1: a }, { ...b, acts: c }).length, 0); // 이미 가져온 것은 다시 안 나옴
   assert.equal(carryActs({ mta1: a }, { ...b, f: { ...b.f, mtype: '교사 회의' } }).length, 0);
-  assert.equal(filledText('■ 보고\n- \n\n■ 논의\n- 예산\n  의견:'), '■ 논의\n- 예산');
-  const txt = meetingText(a, k => k, () => '');
-  assert.match(txt, /\[f_decide\]\n성탄 예배/); assert.match(txt, /☐ 순서지 — 김/); assert.match(txt, /☑ 음향/);
+  const { composeForm } = await import('../js/form.js');
+  const txt = meetingText({ ...a, ...composeForm(a, 'ko', '2026-12-06') }, k => k, () => '');
+  assert.match(txt, /■ 결정\n성탄 예배/); assert.match(txt, /☐ 순서지 — 김/); assert.match(txt, /☑ 음향/);
 });
 
 test('글 속 말씀 찾기: 요 3:16 · 요한복음 3장 16-18절 · 시 23편 · John 3:16 (날짜·시간은 아님)', async () => {
@@ -417,7 +417,7 @@ test('notes: sort, group and search by verse', async () => {
   assert.deepEqual(groupNotes(ns, 'speaker').map(g => g.key), ['이', '김']);
   assert.deepEqual(groupNotes(ns, 'book').map(g => g.key), ['0', '42', '']); // 말씀 없는 노트는 끝
   assert.deepEqual(groupNotes(ns, '')[0].items.length, 3);
-  assert.ok(noteGroups('meeting').includes('mtype') && noteViewDefault('meeting').group === 'mtype');
+  assert.ok(noteGroups('meeting').includes('mtype') && noteViewDefault('meeting').group === 'month');
   const db = Object.fromEntries(ns.map(n => [n.id, n]));
   assert.deepEqual(listNotes(db, { q: '요한복음' }).map(n => n.id), ['b']);
   assert.deepEqual(listNotes(db, { q: '요 3:16' }).map(n => n.id), ['b']);
@@ -475,4 +475,39 @@ test('memory verse: same week as the memory app, streak, sync keeps the newer si
   assert.equal(memoryStreak({ '2026-11-29': '2026-11-30' }, '2026-12-08'), 1); // 이번 주는 아직
   const merged = mergeRemote({ memorized: { '2026-12-06': '2026-12-07' }, updatedAt: 2 }, { memorized: { '2026-11-29': '2026-11-30' }, updatedAt: 1 });
   assert.deepEqual(merged.memorized, { '2026-12-06': '2026-12-07' });
+});
+
+test('양식 노트: 오늘 날짜가 든 본문, 저장 때 빈 항목 지우기, 본문에서 날짜·장소·할 일 읽기', async () => {
+  const { formTemplate, pruneForm, readForm } = await import('../js/form.js');
+  const tpl = formTemplate('meeting', 'ko', '2026-12-07');
+  assert.equal(tpl, '■ 날짜·장소\n2026-12-07 (월)\n장소: \n\n■ 참석\n\n\n■ 말씀·안건\n\n\n■ 결정\n\n\n■ 할 일\n☐ ');
+  assert.equal(pruneForm(tpl), '■ 날짜·장소\n2026-12-07 (월)');
+  assert.equal(pruneForm('■ 내 제목\n\n■ 결정\n- \n\n■ 할 일\n☐ 순서지'), '■ 내 제목\n\n■ 할 일\n☐ 순서지');
+  assert.equal(pruneForm('그냥 쓴 글'), '그냥 쓴 글');
+  const r = readForm('■ 날짜·장소\n2026.12.9 19:30\n장소: 교육관\n회의: 임원회의\n\n■ 할 일\n☐ 순서지 — 김 (~12/20)\n☑ 음향\n간식', 'meeting',
+    { f: { date: '2026-12-01', decide: '옛 값', speaker: '다른 노트북' }, acts: [{ id: 'abc1', x: '음향', done: '2026-12-02' }] }, '2026-12-07');
+  assert.deepEqual(r.f, { date: '2026-12-09', time: '19:30', place: '교육관', mtype: '임원회의', speaker: '다른 노트북' });
+  assert.deepEqual(r.acts.map(a => [a.id, a.x, a.who, a.due, a.done]), [[undefined, '순서지', '김', '2026-12-20', ''], ['abc1', '음향', '', '', '2026-12-02'], [undefined, '간식', '', '', '']]);
+});
+
+test('양식 노트: 예전 칸 내용은 모두 본문 하나로, 다시 읽어도 값이 같음', async () => {
+  const { cleanNote, NOTE_FIELDS } = await import('../js/study.js');
+  const { composeForm, readForm, checkAct } = await import('../js/form.js');
+  for (const [nb, fields] of Object.entries(NOTE_FIELDS)) for (const lang of ['ko', 'en', 'es']) {
+    const f = Object.fromEntries(fields.map(([k, kind]) => [k, kind === 'date' ? '2026-12-06' : kind === 'time' ? '19:30' : `값-${k}`]));
+    if (f.next) f.next = '2026-12-20';
+    const n = cleanNote({ id: 'form1', nb, body: '원래 본문', f, acts: nb === 'meeting' ? [{ x: '순서지', who: '김', due: '2026-12-10' }] : [], updated: 1 });
+    const { body } = composeForm(n, lang, '2026-12-01');
+    for (const v of ['원래 본문', ...Object.values(n.f).filter(v => v !== '2026-12-06'), '2026-12-06']) assert.ok(body.includes(v), `${nb} ${lang} ${v}`);
+    const r = readForm(body, nb, n, '2026-12-07');
+    for (const k of ['date', 'time', 'next', 'speaker', 'place', 'mtype', 'leader', 'group', 'series', 'lesson']) assert.equal(r.f[k], n.f[k], `${nb} ${lang} ${k}`);
+    if (nb === 'meeting') assert.deepEqual(r.acts.map(a => [a.id, a.x, a.who, a.due]), [[n.acts[0].id, '순서지', '김', '2026-12-10']]);
+    const saved = cleanNote({ ...n, body, one: 1, old: { body: n.body, f: n.f, acts: n.acts } });
+    assert.equal(composeForm(saved, lang, '').body, body, '두 번 합치지 않음');
+    assert.equal(saved.old.body, '원래 본문');
+    if (nb === 'meeting') { checkAct(saved, saved.acts[0].id, '2026-12-07'); assert.match(saved.body, /☑ 순서지 — 김/); }
+  }
+  const html = composeForm({ nb: 'sermon', body: '굵게', html: '<b>굵게</b>', f: { date: '2026-12-06', apply: '<적용>' } }, 'ko', '');
+  assert.ok(html.html.includes('<b>굵게</b>') && html.html.includes('&lt;적용&gt;'));
+  assert.equal(composeForm({ nb: 'meeting', body: '칸 없이 쓴 글' }, 'ko', '2026-12-07').body, '칸 없이 쓴 글');
 });

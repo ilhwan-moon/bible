@@ -1256,3 +1256,12 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 }
 @media (prefers-reduced-motion:reduce){body[data-view=mine] header{transition:none}}
 
+
+/* 양식 노트: 제목 + 본문 하나, 말씀 연결·태그는 접어 둠 */
+.ne-more>summary{cursor:pointer;min-height:40px;display:flex;align-items:center;gap:6px;font-size:13.5px;font-weight:650;color:var(--muted)}
+.ne-more>summary::before{content:'▸';font-size:11px}
+.ne-more[open]>summary::before{content:'▾'}
+.ne-more>*+*{margin-top:10px}
+#meetBox.mt-box{display:flex;flex-wrap:wrap;gap:8px;padding:0;background:none}
+#meetBox .mt-share{margin:0}
+#noteBodyLbl[hidden]{display:none}

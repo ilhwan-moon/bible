@@ -4,6 +4,7 @@
 //  노트     = { id, nb: 노트북, title, body, refs: [{ book, chapter, verse, to }], status, pray?, created, updated, deleted }
 //             노트마다 users/{uid}/notes/{id} 문서 하나 (길어질 수 있어 계정 문서와 따로 둡니다)
 import { BOOKS } from './books.js';
+import { summaryLine } from './form.js';
 
 export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'sky', 'lime', 'red'];
 export const MAX_MARKS = 3000;
@@ -30,7 +31,7 @@ export const iconName = (icon, lang) => ICONS.find(x => x[0] === icon)?.[{ ko: 1
 // 마이홈의 노트북 (직접 만든 이름도 됩니다)
 export const NOTEBOOKS = ['memo', 'sermon', 'qt', 'prayer', 'family', 'study', 'meeting'];
 /** 노트 이름: 제목, 없으면(메모) 내용 첫 줄 */
-export const noteLabel = (n, untitled = '') => n.title || (n.body || '').trim().split('\n')[0].slice(0, 40) || untitled;
+export const noteLabel = (n, untitled = '') => n.title || summaryLine(n.body).slice(0, 40) || untitled;
 /** 이 절에서 시작하는 메모(구절 메모) */
 export const memosAt = (notes, book, chapter, verse) => Object.values(notes).filter(n => !n.deleted && n.nb === 'memo' && n.refs.some(r => r.book === book && r.chapter === chapter && r.verse === verse));
 
@@ -149,6 +150,9 @@ export function cleanNote(n) {
     ...(cleanTags(n.tags).length ? { tags: cleanTags(n.tags) } : {}),
     ...(n.f && typeof n.f === 'object' ? { f: cleanFields(n.f) } : {}),
     ...(Array.isArray(n.acts) && n.acts.length ? { acts: cleanActs(n.acts) } : {}),
+    // one: 칸을 본문 하나로 합친 양식 노트 (form.js). old: 합치기 전 원래 내용
+    ...(n.one ? { one: 1 } : {}),
+    ...(n.old && typeof n.old === 'object' ? { old: { body: str(n.old.body, BODY_MAX), f: cleanFields(n.old.f || {}), acts: cleanActs(Array.isArray(n.old.acts) ? n.old.acts : []) } } : {}),
     // 서식 있는 내용 (화면에 넣을 때 rich.js 의 sanitizeHtml 로 다시 거릅니다)
     ...(typeof n.html === 'string' && n.html.trim() && n.html.length <= 900000 ? { html: n.html.replace(/<(script|iframe|object|embed)\b[\s\S]*?(<\/\1>|$)/gi, '') } : {}),
   };
@@ -304,25 +308,9 @@ export function carryActs(notes, me) {
     .sort((a, b) => noteDay(b).localeCompare(noteDay(a)) || b.updated - a.updated)[0];
   return prev ? (prev.acts || []).filter(a => !a.done && !have.has(a.from || a.id)).map(a => ({ ...a, from: a.from || a.id, id: newId() })) : [];
 }
-/** 양식 뼈대만 남은 줄(「- 」「의견:」, 내용 없는 「■ 제목」)을 뺀 글 */
-export function filledText(text = '') {
-  const lines = text.split('\n').filter(l => !/^\s*[-•·]?\s*([^\s:：][^:：]{0,14}[:：])?\s*$/.test(l));
-  return lines.filter((l, i) => !(/^\s*■/.test(l) && (i === lines.length - 1 || /^\s*■/.test(lines[i + 1])))).join('\n').trim();
-}
-/** 회의록을 글로 (공유·복사용) */
+/** 회의록을 글로 (공유·복사용). n.body 는 본문 하나로 합친 글 */
 export function meetingText(n, t, refLabel) {
-  const f = n.f || {}, L = [];
-  const line = (...xs) => xs.filter(Boolean).join(' · ');
-  L.push('📋 ' + (n.title || t('nb_meeting')));
-  L.push(line(f.date && '📅 ' + f.date + (f.time ? ' ' + f.time : ''), f.place && '📍 ' + f.place, f.mtype));
-  L.push(line(f.leader && `${t('f_meeting_leader')}: ${f.leader}`, f.scribe && `${t('f_scribe')}: ${f.scribe}`));
-  if (f.people) L.push(`${t('f_meeting_people')}: ${f.people}${f.absent ? ` (${t('f_absent')}: ${f.absent})` : ''}`);
-  if (n.refs?.length) L.push(`${t('refs_meeting')}: ${n.refs.map(refLabel).join(', ')}`);
-  const sec = (h, v) => { if (v && v.trim()) L.push('', `[${h}]`, v.trim()); };
-  sec(t('f_agenda'), f.agenda); sec(t('body_meeting'), filledText(n.body)); sec(t('f_decide'), f.decide);
-  if (n.acts?.length) L.push('', `[${t('mtActs')}]`, ...n.acts.map(a => `${a.done ? '☑' : '☐'} ${a.x}${a.who ? ' — ' + a.who : ''}${a.due ? ` (~${a.due.slice(5).replace('-', '/')})` : ''}`));
-  if (f.next) L.push('', `${t('f_next')}: ${f.next}`);
-  return L.filter((x, i) => x || L[i - 1]).join('\n').trim();
+  return ['📋 ' + (n.title || t('nb_meeting')), n.refs?.length ? `${t('refs_meeting')}: ${n.refs.map(refLabel).join(', ')}` : '', '', n.body || ''].filter((x, i) => x || i === 2).join('\n').trim();
 }
 
 /** 쓰고 있는 노트북 (기본 다섯 + 직접 만든 것) */
@@ -419,13 +407,13 @@ export const mergeMyVerses = (a = [], b = []) => cleanMyVerses([...a, ...b.filte
 export const NOTE_SORTS = ['date', 'old', 'updated', 'title', 'bible'];
 const GROUPS = {
   sermon: ['month', 'speaker', 'series', 'book'], qt: ['month', 'book'], prayer: ['status', 'who', 'year'],
-  meeting: ['mtype', 'month'], family: ['month', 'leader'], study: ['group', 'lesson', 'month'],
+  meeting: ['month', 'mtype'], family: ['month', 'leader'], study: ['group', 'lesson', 'month'],
 };
 /** 그 노트북에서 고를 수 있는 묶음 ('' = 묶지 않음) */
 export const noteGroups = nb => ['', ...(GROUPS[nb] || ['month', 'book'])];
 /** 처음 보는 노트북의 기본 정렬·묶음 */
 export const noteViewDefault = nb => ({ sort: nb === 'prayer' ? 'status' : nb === 'memo' || !GROUPS[nb] ? 'updated' : 'date',
-  group: { sermon: 'month', qt: 'month', meeting: 'mtype', family: 'month', study: 'group' }[nb] || '' });
+  group: { sermon: 'month', qt: 'month', meeting: 'month', family: 'month', study: 'group' }[nb] || '' });
 const firstBook = n => (n.refs?.length ? Math.min(...n.refs.map(r => r.book)) : 999);
 const firstRef = n => (n.refs?.length ? n.refs.reduce((a, r) => (r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) < a ? r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) : a), Infinity) : Infinity);
 const live = n => (n.status || 'praying') === 'praying' ? 0 : 1;

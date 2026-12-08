@@ -273,7 +273,6 @@
       </div>
       <div class="ne-status"><span id="noteState" class="ne-state" role="status"></span><span id="noteCount" class="ne-count"></span></div>
     </div>
-    <div id="meetTpl" class="mt-tpl" hidden></div>
     <label class="ne-title"><span id="noteTitleLbl" data-t="noteTitle">제목</span><input id="noteTitle" maxlength="200" autocomplete="off"></label>
     <div class="row ne-meta">
       <label><span data-t="notebook">노트북</span><select id="noteNb"></select></label>
@@ -295,16 +294,15 @@
         <div class="row pray-log-add"><input id="prayLogDay" type="date"><input id="prayLogText" class="grow" maxlength="500" autocomplete="off" enterkeyhint="done"><button id="prayLogAdd" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button></div>
       </div>
     </div>
-    <div id="noteFields" class="note-fields" hidden></div>
-    <div class="note-refs"><span id="noteRefsLbl" class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="ne-quotes"></div>
+    <div id="noteRefsBox" class="note-refs"><span id="noteRefsLbl" class="small" data-t="noteRefs">연결한 말씀</span><div id="noteRefs" class="ne-quotes"></div>
       <div class="row note-ref-add"><input id="noteRefInput" autocomplete="off" enterkeyhint="done" data-label="noteRefAdd"><button id="noteRefAddBtn" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button>
       <button id="noteAddRef" type="button" class="chip" data-t="noteAddRef" data-icon="link" data-icon-size="16">지금 보는 장 연결</button></div>
       <p id="noteRefErr" class="small danger" hidden></p></div>
     <div class="rich-box"><span id="noteBodyLbl" class="rich-lbl" data-t="noteBody">내용</span><div id="noteBar"></div><div id="noteBody"></div></div>
     <div id="noteBodyRefs" class="body-refs chips" hidden></div>
-    <div id="noteFieldsAfter" class="note-fields after" hidden></div>
     <div id="meetBox" class="mt-box" hidden></div>
-    <div class="ne-tags"><span class="small" data-t="nlTags">태그</span>
+    <details id="noteMore" class="ne-more" hidden><summary data-t="neMore">말씀 연결 · 태그</summary><div id="meetTpl" class="mt-tpl" hidden></div></details>
+    <div id="noteTagsBox" class="ne-tags"><span class="small" data-t="nlTags">태그</span>
       <div id="noteTags" class="nl-chips"></div>
       <div class="row ne-tag-add"><input id="noteTagInput" maxlength="60" autocomplete="off" enterkeyhint="done" data-label="nlTags"><button id="noteTagAdd" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button></div>
       <div id="noteTagHints" class="nl-chips"></div></div>
