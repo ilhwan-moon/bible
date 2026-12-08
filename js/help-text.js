@@ -1,6 +1,6 @@
 // 사용법·둘러보기 글 (3개 언어). 어르신도 읽기 쉽게 짧은 문장으로.
 // 버튼 이름은 js/i18n.js 의 화면 글과 같게 씁니다. 그림은 img/help/<언어>/<항목>.webp
-export const TOPICS = ['today', 'read', 'search', 'highlight', 'notes', 'dict', 'plans', 'memory', 'login', 'home'];
+export const TOPICS = ['today', 'read', 'search', 'highlight', 'notes', 'ask', 'dict', 'plans', 'memory', 'login', 'home'];
 export const TOUR = ['read', 'highlight', 'plans', 'help'];
 
 export const HELP = {
@@ -12,6 +12,7 @@ export const HELP = {
       search: ['검색', ['맨 아래 「검색」을 누릅니다.', '찾고 싶은 낱말을 씁니다. 예: 사랑', '「찾기」를 누릅니다.', '나온 구절을 누르면 그 말씀이 열립니다.', '읽기 화면의 찾기 칸에 「요 3:16」처럼 쓰면 바로 갑니다.']],
       highlight: ['형광펜', ['읽기 화면에서 칠하고 싶은 절을 누릅니다.', '아래에 나오는 색 동그라미를 누릅니다.', '지우려면 절을 다시 누르고 ✕ 를 누릅니다.', '칠한 곳은 「내 기록」→「형광펜」에 모입니다.']],
       notes: ['노트', ['절을 누른 뒤 「메모」(짧게) 또는 「노트」(길게)를 누릅니다.', '글을 쓰고 「저장」을 누릅니다.', '맨 아래 「내 기록」→「노트」에서 다시 볼 수 있습니다.', '「새 노트」로 설교·기도제목도 적을 수 있습니다.']],
+      ask: ['궁금한 말씀', ['읽다가 궁금한 절을 누르고 「질문」을 누릅니다.', '궁금한 것을 쓰고 「저장」을 누릅니다. 그 절에 작은 ? 가 생깁니다.', '답을 들으면 ? 를 누르고 「답 달기」를 누릅니다. 답한 사람·출처·날짜도 적을 수 있습니다.', '더 알게 되면 「답 덧붙이기」를 누릅니다. 고치기 전 내용은 「수정 이력」에 남습니다.', '모두 보려면 「내 기록」→「궁금한 말씀」. 낱말·권·「답 기다림/답함」으로 찾습니다.']],
       dict: ['내 성경 사전', ['읽기 화면에서 어려운 낱말이 있는 절을 누릅니다.', '「단어 뜻」을 누릅니다.', '알고 싶은 낱말을 누릅니다.', '「⭐ 단어장」을 누르면 내 성경 사전에 담깁니다.', '담은 낱말은 「내 기록」→「단어장」에서 봅니다.']],
       plans: ['읽기표', ['맨 아래 「현황」을 누릅니다.', '「읽기표 고르기」를 누릅니다.', '원하는 표를 고르고 「읽기표 추가」를 누릅니다.', '오늘 읽을 곳은 「오늘」 화면에도 나옵니다.', '장을 끝까지 읽으면 저절로 표시됩니다.']],
       memory: ['성구암송', ['맨 아래 「오늘」을 누릅니다.', '교회 소식 안의 「성구암송」을 찾습니다.', '「가리고 외우기」를 누르면 첫 글자만 보입니다. 낱말을 누르면 다시 보입니다.', '다 외웠으면 「외웠어요」를 누릅니다.', '안 보이면 설정(⚙)에서 교회를 「LA 중앙교회」로 고르고 「교회 일정·주일 소식지 보기」를 켭니다.']],
@@ -33,6 +34,7 @@ export const HELP = {
       search: ['Search', ['Tap “Search” at the bottom.', 'Type a word. Example: love', 'Tap the “Search” button.', 'Tap a verse in the list to open it.', 'On the reading screen, type “John 3:16” to go straight there.']],
       highlight: ['Highlighting', ['On the reading screen, tap a verse.', 'Tap one of the color circles at the bottom.', 'To remove it, tap the verse again and tap ✕.', 'Find them all in “My notes” → “Highlights”.']],
       notes: ['Notes', ['Tap a verse, then “Memo” (short) or “Notes” (long).', 'Write, then tap “Save”.', 'Read them again in “My notes” → “Notes”.', 'Use “New note” for sermons and prayer requests.']],
+      ask: ['Questions on verses', ['While reading, tap the verse and then “Ask”.', 'Write your question and tap “Save”. A small ? appears by the verse.', 'When you learn the answer, tap ? and then “Add answer”. You can note who answered, the source and the date.', 'Tap “Add another answer” to add more. Earlier wording is kept under “Edit history”.', 'See them all in “My notes” → “Questions”. Search, or filter by book and “Waiting / Answered”.']],
       dict: ['My Bible dictionary', ['Tap the verse that has a hard word.', 'Tap “Word meaning”.', 'Tap the word you want to know.', 'Tap “⭐ Save word” to keep it.', 'Saved words are in “My notes” → “Words”.']],
       plans: ['Reading plans', ['Tap “Progress” at the bottom.', 'Tap “Choose a plan”.', 'Pick a plan and tap “Add plan”.', 'Today’s reading also shows on the “Today” screen.', 'A chapter is checked when you read to the end.']],
       memory: ['Memory verse', ['Tap “Today” at the bottom.', 'Find “Memory verse” in the church news.', '“Hide to practice” shows only first letters. Tap a word to see it.', 'When you know it, tap “Memorized”.', 'Not there? In Settings (⚙), choose the LA church and turn on church events.']],
@@ -54,6 +56,7 @@ export const HELP = {
       search: ['Buscar', ['Toque «Buscar» abajo.', 'Escriba una palabra. Ejemplo: amor', 'Toque el botón «Buscar».', 'Toque un versículo de la lista para abrirlo.', 'En la pantalla de lectura puede escribir «Juan 3:16» para ir directo.']],
       highlight: ['Resaltar', ['En la lectura, toque un versículo.', 'Toque uno de los círculos de color de abajo.', 'Para quitarlo, toque otra vez el versículo y luego ✕.', 'Todos están en «Mis notas» → «Resaltados».']],
       notes: ['Notas', ['Toque un versículo y luego «Nota» (corta) o «Notas» (larga).', 'Escriba y toque «Guardar».', 'Vuelva a verlas en «Mis notas» → «Notas».', 'Con «Nueva nota» puede anotar sermones y peticiones de oración.']],
+      ask: ['Preguntas sobre la Biblia', ['Al leer, toque el versículo y luego «Preguntar».', 'Escriba su pregunta y toque «Guardar». Aparece un ? pequeño junto al versículo.', 'Cuando sepa la respuesta, toque ? y «Responder». Puede anotar quién respondió, la fuente y la fecha.', 'Con «Añadir otra respuesta» puede agregar más. El texto anterior queda en «Historial».', 'Véalas en «Mis notas» → «Preguntas». Busque o filtre por libro y «Pendiente / Respondida».']],
       dict: ['Mi diccionario bíblico', ['Toque el versículo que tiene una palabra difícil.', 'Toque «Significado».', 'Toque la palabra que quiere conocer.', 'Toque «⭐ Guardar» para conservarla.', 'Las guardadas están en «Mis notas» → «Palabras».']],
       plans: ['Planes de lectura', ['Toque «Progreso» abajo.', 'Toque «Elegir un plan».', 'Elija un plan y toque «Añadir plan».', 'La lectura de hoy también aparece en «Hoy».', 'El capítulo se marca al leerlo hasta el final.']],
       memory: ['Versículo para memorizar', ['Toque «Hoy» abajo.', 'Busque «Versículo para memorizar» en las noticias de la iglesia.', '«Ocultar para practicar» deja solo la primera letra. Toque una palabra para verla.', 'Cuando lo sepa, toque «Memorizado».', '¿No aparece? En Ajustes (⚙) elija la iglesia de LA y active los eventos de la iglesia.']],

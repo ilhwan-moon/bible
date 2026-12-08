@@ -66,6 +66,7 @@
 <main id="reader" class="view">
   <p id="status" role="status"></p>
   <button id="chapterNotes" type="button" class="chip chapter-notes" hidden></button>
+  <button id="chapterAsk" type="button" class="chip chapter-notes" hidden></button>
   <div id="chapTitle" class="chapter-title"></div>
   <div id="guideTop" class="guide-top" hidden></div>
   <section id="inkPeek" class="card ink-peek" hidden></section>
@@ -94,6 +95,7 @@
     <button id="selIcon" type="button" class="act"><i data-icon="sparkle"></i><span data-t="icon">아이콘</span></button>
     <button id="selMemo" type="button" class="act"><i data-icon="pen"></i><span data-t="memo">메모</span></button>
     <button id="selNote" type="button" class="act"><i data-icon="note"></i><span data-t="notes">노트</span></button>
+    <button id="selAsk" type="button" class="act"><i data-icon="ask"></i><span data-t="qAsk">질문</span></button>
     <button id="selBookmark" type="button" class="act"><i data-icon="bookmark"></i><span data-t="verseBookmark">책갈피</span></button>
     <button id="selCopy" type="button" class="act"><i data-icon="copy"></i><span data-t="copy">복사</span></button>
     <button id="selShare" type="button" class="act"><i data-icon="share"></i><span data-t="share">공유</span></button>
@@ -162,7 +164,7 @@
 </dialog>
 
 <section id="notesDlg" class="view page" hidden>
-  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
+  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="questions" data-t="qTab">궁금한 말씀</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew" data-icon="plus" data-icon-size="18">새 노트</button></div>
     <div id="notebooks" class="chips"></div>
@@ -170,6 +172,13 @@
     <p id="notesRef" class="notes-ref" hidden></p>
     <div id="noteList"></div>
     <p id="notesLocal" class="small" data-t="noteLocal"></p>
+  </section>
+  <section id="questionsPane" hidden>
+    <div class="row"><input id="qSearch" type="search" autocomplete="off" data-label="qSearch"><button id="qNewBtn" type="button" class="primary" data-t="qNew" data-icon="plus" data-icon-size="18">새 질문</button></div>
+    <div id="qStatusChips" class="chips"></div>
+    <div id="qBar" class="q-bar"></div>
+    <div id="qList"></div>
+    <p class="small" data-t="qLocal"></p>
   </section>
   <section id="wordsPane" hidden>
     <input id="wordsQ" type="search" autocomplete="off" data-label="wordsSearch">
@@ -210,6 +219,36 @@
   </div>
   <div id="peekList"></div>
   <button id="peekNew" type="button" class="wide" data-t="noteNew" data-icon="plus" data-icon-size="18">새 노트</button>
+</dialog>
+
+<dialog id="qPeek" class="peek">
+  <div class="dialog-head">
+    <h2 id="qPeekTitle"></h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
+  </div>
+  <div id="qPeekList"></div>
+</dialog>
+<dialog id="qDlg" class="peek q-dlg">
+  <form id="qForm">
+    <div class="dialog-head ne-bar">
+      <button id="qCancel" type="button" class="ne-cancel" data-t="noteCancel">취소</button>
+      <div class="note-dlg-title"><h2 id="qDlgTitle"></h2></div>
+      <span class="ne-right"><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button><button type="button" class="help-q" data-help="ask">?</button></span>
+    </div>
+    <div id="qQuotes" class="ne-quotes"></div>
+    <p id="qAsked" class="q-asked" hidden></p>
+    <label><span id="qInputLbl"></span><textarea id="qInput" rows="5"></textarea></label>
+    <div id="qAnswerBox">
+      <label><span data-t="qBy">답한 사람</span><input id="qBy" list="qByList" maxlength="60" autocomplete="off"></label>
+      <label><span data-t="qSrc">출처</span><input id="qSrc" list="qSrcList" maxlength="120" autocomplete="off"></label>
+      <label><span data-t="qDay">날짜</span><input id="qDay" type="date"></label>
+      <datalist id="qByList"></datalist><datalist id="qSrcList"></datalist>
+    </div>
+    <div id="qRefBox">
+      <div class="row"><input id="qRefInput" autocomplete="off" enterkeyhint="done" data-label="noteRefAdd"><button id="qRefAdd" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button></div>
+      <p id="qRefErr" class="small danger" hidden></p>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="noteDlg" class="full">

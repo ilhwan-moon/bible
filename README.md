@@ -28,6 +28,12 @@
   - 저장소 비밀값 `FIREBASE_SERVICE_ACCOUNT` 가 있어야 보냄 (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키의 JSON 전체). 키 파일은 저장소에 넣지 않음
 - 아직: 로버트 로버츠 읽기표, 「우리 교회가 사랑한 구절」(형광펜이 생기는 3단계 뒤)
 
+## 궁금한 말씀 (질문 노트)
+- 절을 골라 「질문」, 읽는 화면에 작은 ? (답 기다림은 노랑), 내 기록 → 「궁금한 말씀」 탭에서 찾기·권별·상태
+- 답은 여러 개(답한 사람·출처·날짜). 고치거나 지우기 전 내용은 수정 이력에 보관
+- 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
+- 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
+
 ## 개발
 - 앱 이름·로고·색·테마·글꼴: `js/brand.js` 수정 후 `node scripts/build.mjs`
 - 시험: `node --test tests/app.test.mjs`

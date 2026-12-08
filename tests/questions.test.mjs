@@ -1,0 +1,57 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { answersOf, cleanQuestion, editQuestion, listQuestions, mergeQuestion, putAnswer, questionsIn, removeAnswer } from '../js/questions.js';
+import { HELP, TOPICS } from '../js/help-text.js';
+import { T } from '../js/i18n.js';
+
+const make = (id, extra = {}) => cleanQuestion({ id, q: '왜 그럴까', refs: [{ book: 42, chapter: 3, verse: 16 }], created: 1, updated: 1, ...extra });
+const ans = x => ({ x, by: '목사님', src: '설교', d: '2026-12-06' });
+
+test('답 달기·덧붙이기·고치기·지우기와 이력', () => {
+  let n = putAnswer(make('aaaa'), null, ans('첫 답'), 10);
+  assert.equal(n.status, 'answered');
+  n = putAnswer(n, null, ans('둘째 답'), 20);
+  assert.equal(answersOf(n).length, 2);
+  const first = answersOf(n)[0].id;
+  n = putAnswer(n, first, ans('고친 답'), 30);
+  assert.equal(n.hist.at(-1).prev.x, '첫 답');
+  n = editQuestion(n, '다시 쓴 질문', 40);
+  assert.equal(n.hist.at(-1).prev, '왜 그럴까');
+  for (const a of answersOf(n)) n = removeAnswer(n, a.id, 50);
+  assert.equal(n.status, 'waiting');
+  assert.ok(n.hist.some(h => h.k === 'del' && h.prev.x === '고친 답'));
+  assert.deepEqual(cleanQuestion(JSON.parse(JSON.stringify(n))), n);
+});
+
+test('두 기기에서 고친 질문 합치기: 답과 밀려난 글이 남음', () => {
+  const base = make('bbbb');
+  const a = { ...putAnswer(editQuestion(base, '기기 A 글', 5), null, ans('A 답'), 6), updated: 6 };
+  const b = { ...putAnswer(editQuestion(base, '기기 B 글', 7), null, ans('B 답'), 8), updated: 8 };
+  const m = mergeQuestion(a, b);
+  assert.equal(m.q, '기기 B 글');
+  assert.equal(answersOf(m).length, 2);
+  assert.ok(m.hist.some(h => h.prev === '기기 A 글'));
+  assert.deepEqual(mergeQuestion(m, a), m);
+  const gone = removeAnswer(m, answersOf(m)[0].id, 9);
+  assert.equal(answersOf(mergeQuestion({ ...gone, updated: 9 }, m)).length, 1);
+  assert.equal(mergeQuestion(m, { id: 'bbbb', deleted: true, updated: 99 }).deleted, true);
+});
+
+test('목록 거르기·성경 순서, 절 표시는 첫 절', () => {
+  const items = {
+    cccc: make('cccc', { created: 2 }),
+    dddd: make('dddd', { q: '창조', refs: [{ book: 0, chapter: 1, verse: 1, to: 3 }], status: 'answered', created: 1 }),
+  };
+  assert.deepEqual(listQuestions(items).map(n => n.id), ['cccc', 'dddd']);
+  assert.deepEqual(listQuestions(items, { sort: 'bible' }).map(n => n.id), ['dddd', 'cccc']);
+  assert.deepEqual(listQuestions(items, { status: 'answered' }).map(n => n.id), ['dddd']);
+  assert.deepEqual(listQuestions(items, { book: 42 }).map(n => n.id), ['cccc']);
+  assert.deepEqual(listQuestions(items, { q: '창세기' }).map(n => n.id), ['dddd']);
+  assert.deepEqual(Object.keys(questionsIn(items, 0, 1)), ['1']);
+});
+
+test('세 언어에 같은 글과 사용법 항목', () => {
+  const keys = l => Object.keys(T[l]).filter(k => /^q(s_|h_|[A-Z])/.test(k)).sort();
+  for (const l of ['en', 'es']) assert.deepEqual(keys(l), keys('ko'));
+  for (const l of ['ko', 'en', 'es']) for (const k of TOPICS) assert.ok(HELP[l].topics[k], `${l} ${k}`);
+});

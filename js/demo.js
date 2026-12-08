@@ -3,6 +3,7 @@ import { addDays, prepare, today } from './plans.js';
 import { day, markRead, remember } from './progress.js';
 import { save, state } from './store.js';
 import { putNote } from './notes-store.js';
+import { putQuestion } from './questions-store.js';
 import { addFind } from './finds.js';
 import { DEMO_SEED } from './demo-boot.js';
 
@@ -68,6 +69,10 @@ export async function seedDemo() {
     { nb: 'memo', title: '', body: '사랑은 주시는 것. 오늘 내가 줄 수 있는 것은?', refs: [{ book: 42, chapter: 3, verse: 16 }], created: t0 - day1 },
     { nb: 'memo', title: '', body: '하나님 나라를 보려면 다시 나야 한다', refs: [{ book: 42, chapter: 3, verse: 3 }], created: t0 - 2 * day1 },
   ]) putNote(n);
+  // 궁금한 말씀 예시
+  putQuestion({ q: '니고데모는 왜 밤에 찾아왔을까?', refs: [{ book: 42, chapter: 3, verse: 2 }], status: 'waiting', answers: [], hist: [], created: t0 - day1 });
+  putQuestion({ q: '「물과 성령으로」에서 물은 무엇을 말할까?', refs: [{ book: 42, chapter: 3, verse: 5 }], status: 'answered', hist: [], created: t0 - 7 * day1,
+    answers: [{ id: 'demoans1', by: '김은혜 목사', src: '주일 설교', d: D(6), x: '말씀으로 씻어 새롭게 하심으로 들었다.', at: t0 - 6 * day1 }, { id: 'demoans2', by: '이믿음 집사', src: '성경공부', d: D(3), x: '에스겔 36장 25-27절과 함께 읽어 보면 좋다고 함.', at: t0 - 3 * day1 }] });
   for (const f of [{ q: '사랑' }, { q: '로마서 8장 28절', r: V(44, 8, 28) }, { q: '평안' }]) addFind(f);
   localStorage.setItem('dailybible.demoSeeded', DEMO_SEED);
 }

@@ -1,0 +1,214 @@
+// 궁금한 말씀 화면: 내 기록의 목록, 읽는 화면의 ? 에서 여는 창, 질문·답 쓰기 창
+import { loadBook, VERSIONS } from './data.js';
+import { $, el } from './dom.js';
+import { icon } from './icons.js';
+import { parseRef } from './ref.js';
+import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, listQuestions, putAnswer, questionsIn, removeAnswer } from './questions.js';
+import { deleteQuestion, onQuestions, putQuestion, questions } from './questions-store.js';
+import { bookName, refLabel, state, t } from './store.js';
+import { today } from './plans.js';
+
+let go = () => {}, toast = () => {}, rangeLabel = r => refLabel(r), repaint = () => {};
+const filter = { q: '', book: null, status: '', sort: 'date' };
+const opened = new Set(), histOpen = new Set();
+const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAll(`{${k}}`, v), s);
+const when = ms => new Date(ms).toLocaleString(state.lang, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+const dayText = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
+const badge = n => el('span', { class: `badge q-${n.status}` }, t('qs_' + n.status));
+const whoOf = a => [a.by, a.src, dayText(a.d)].filter(Boolean).join(' · ');
+const goRef = r => () => { if ($('qPeek').open) $('qPeek').close(); go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
+
+// ── 질문 하나의 전체 내용 (목록에서 펼칠 때, 읽는 화면의 ? 창에서)
+function body(n) {
+  const answers = answersOf(n);
+  const setStatus = s => () => { if (n.status !== s) putQuestion({ ...n, status: s }); };
+  return el('div', { class: 'nl-body' },
+    el('p', { class: 'q-text' }, n.q),
+    n.refs.length ? el('div', { class: 'nl-chips' }, ...n.refs.map(r => el('button', { type: 'button', class: 'nl-refbtn', onclick: goRef(r) }, icon('book', 13), rangeLabel(r)))) : null,
+    el('div', { class: 'q-status', role: 'group', 'aria-label': t('qStatus') }, ...Q_STATUS.map(s => el('button', { type: 'button', 'aria-pressed': String(n.status === s), onclick: setStatus(s) }, t('qs_' + s)))),
+    answers.length ? el('ol', { class: 'q-answers' }, ...answers.map(a => el('li', {},
+      whoOf(a) ? el('div', { class: 'q-who' }, whoOf(a)) : null,
+      el('p', {}, a.x),
+      el('div', { class: 'q-a-acts' },
+        el('button', { type: 'button', class: 'link', onclick: () => openEditor('answer', n, a) }, t('qFix')),
+        el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(t('qAnswerDeleteAsk'))) { putQuestion(removeAnswer(n, a.id)); toast(t('qDeleted')); } } }, t('noteDelete')))))) : null,
+    answers.length < ANSWERS_MAX ? el('button', { type: 'button', class: 'primary q-add', onclick: () => openEditor('answer', n) }, icon('plus', 16, 2), t(answers.length ? 'qAnswerMore' : 'qAnswerAdd')) : null,
+    n.hist.length ? history(n) : null,
+    el('div', { class: 'nl-acts' },
+      el('button', { type: 'button', class: 'ghost danger', onclick: () => { if (!confirm(t('qDeleteAsk'))) return; deleteQuestion(n.id); toast(t('qDeleted')); } }, icon('trash', 16), t('noteDelete')),
+      el('button', { type: 'button', onclick: () => openEditor('question', n) }, icon('pen', 16), t('qEdit'))));
+}
+// 수정 이력: 고치거나 지우기 전의 내용 (최근 것부터)
+function history(n) {
+  return el('details', { class: 'q-hist', open: histOpen.has(n.id), ontoggle: e => { if (e.target.open) histOpen.add(n.id); else histOpen.delete(n.id); } },
+    el('summary', {}, fill(t('qHist'), { n: n.hist.length })),
+    el('ol', {}, ...[...n.hist].reverse().map(h => el('li', {},
+      el('small', {}, `${when(h.at)} · ${t('qh_' + h.k)}`),
+      h.k === 'q' ? el('p', {}, h.prev) : [whoOf(h.prev) ? el('small', {}, whoOf(h.prev)) : null, el('p', {}, h.prev.x)]))));
+}
+
+// ── 목록 (노트와 같은 세로 목록)
+function row(n) {
+  const open = opened.has(n.id), d = new Date(n.created), thisYear = d.getFullYear() === new Date().getFullYear(), count = answersOf(n).length;
+  const where = n.refs.length ? rangeLabel(n.refs[0]) + (n.refs.length > 1 ? ` +${n.refs.length - 1}` : '') : '';
+  return el('article', { class: `nl-item nb-amber${open ? ' open' : ''}`, 'data-id': n.id },
+    el('button', { type: 'button', class: 'nl-head', 'aria-expanded': String(open), onclick: () => {
+      if (open) opened.delete(n.id); else opened.add(n.id);
+      renderQuestions();
+      document.querySelector(`#qList [data-id="${n.id}"] .nl-head`)?.focus({ preventScroll: true });
+    } },
+      el('span', { class: 'nl-date' }, el('b', {}, d.toLocaleDateString(state.lang, { month: 'short', day: 'numeric' })),
+        el('small', {}, thisYear ? d.toLocaleDateString(state.lang, { weekday: 'short' }) : String(d.getFullYear()))),
+      el('span', { class: 'nl-main' },
+        el('span', { class: 'nl-top' }, where ? el('b', { class: 'nl-ref' }, where) : null, badge(n), count ? el('span', { class: 'nl-nb' }, fill(t('qCount'), { n: count })) : null),
+        el('span', { class: 'nl-title' }, n.q.split('\n')[0]),
+        count ? el('span', { class: 'nl-first' }, answersOf(n).at(-1).x.split('\n')[0]) : null),
+      icon('down', 16)),
+    open ? body(n) : null);
+}
+
+export function renderQuestions() {
+  const all = listQuestions(questions);
+  const books = {};
+  for (const n of all) for (const b of new Set(n.refs.map(r => r.book))) books[b] = (books[b] || 0) + 1;
+  if (filter.book !== null && !books[filter.book]) filter.book = null;
+  const list = listQuestions(questions, filter);
+  const narrowed = Boolean(filter.q.trim() || filter.status || filter.book !== null);
+  $('qSearch').placeholder = t('qSearch');
+  const chip = (s, label) => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(filter.status === s), onclick: () => { filter.status = s; renderQuestions(); } },
+    label, el('span', { class: 'nb-n' }, String(s ? all.filter(n => n.status === s).length : all.length)));
+  $('qStatusChips').replaceChildren(chip('', t('notesAll')), ...Q_STATUS.map(s => chip(s, t('qs_' + s))));
+  const seg = (k, label) => el('button', { type: 'button', 'aria-pressed': String(filter.sort === k), onclick: () => { filter.sort = k; renderQuestions(); } }, label);
+  $('qBar').hidden = !all.length;
+  $('qBar').replaceChildren(
+    el('div', { class: 'nl-seg', role: 'group', 'aria-label': t('srtLabel') }, seg('date', t('nlLatest')), seg('bible', t('nlByBook'))),
+    el('select', { class: 'nl-pick' + (filter.book === null ? '' : ' on'), 'aria-label': t('grpBook'), onchange: e => { filter.book = e.target.value === '' ? null : Number(e.target.value); renderQuestions(); } },
+      el('option', { value: '' }, t('allBooks')),
+      ...Object.keys(books).map(Number).sort((a, b) => a - b).map(b => el('option', { value: b, selected: filter.book === b }, `${bookName(b)} (${books[b]})`))));
+  // 권별이면 책 이름 머리를 붙입니다
+  const rows = [];
+  let last;
+  for (const n of list) {
+    if (filter.sort === 'bible') {
+      const b = n.refs.length ? Math.min(...n.refs.map(r => r.book)) : -1;
+      if (b !== last) rows.push(el('h3', { class: 'q-book' }, b < 0 ? t('grpNoRef') : bookName(b)));
+      last = b;
+    }
+    rows.push(row(n));
+  }
+  $('qList').replaceChildren(...(rows.length ? rows : [el('div', { class: 'empty-state' }, el('p', {}, t(narrowed ? 'qNone' : 'qEmpty')))]));
+}
+
+// ── 읽는 화면의 ? 표시
+export function questionTag(book, chapter, verse, list) {
+  if (!list?.length) return null;
+  const waiting = list.some(n => n.status === 'waiting');
+  const label = `${t('qTab')} ${list.length} · ${t('qs_' + (waiting ? 'waiting' : 'answered'))}`;
+  return el('button', { type: 'button', class: 'tag-q' + (waiting ? '' : ' done'), title: label, 'aria-label': label, onclick: e => { e.stopPropagation(); peek({ book, chapter, verse }); } }, '?');
+}
+export const chapterQuestions = (book, chapter) => questionsIn(questions, book, chapter);
+
+let peekRef = null;
+export function peek(ref) {
+  peekRef = ref;
+  const list = questionsIn(questions, ref.book, ref.chapter)[ref.verse || 0] || [];
+  if (!list.length) { if ($('qPeek').open) $('qPeek').close(); return; }
+  $('qPeekTitle').textContent = `${t('qTab')} · ${refLabel(ref)}`;
+  $('qPeekList').replaceChildren(...list.sort((a, b) => b.created - a.created).map(n => el('article', { class: 'q-card' }, el('div', { class: 'nl-top' }, badge(n), el('span', { class: 'small' }, dayText(localDay(n.created)))), body(n))));
+  if (!$('qPeek').open) $('qPeek').showModal();
+}
+const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+
+// ── 쓰기 창: 질문 쓰기·고치기, 답 달기·고치기
+let editing = null, opening = '';
+const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, ...(editing.mode === 'answer' ? ['qBy', 'qSrc', 'qDay'].map(id => $(id).value.trim()) : [$('qRefInput').value.trim()])]);
+const dirty = () => Boolean(editing && $('qDlg').open && signature() !== opening);
+
+export function openEditor(mode, item = null, answer = null, refs = []) {
+  editing = { mode, id: item?.id || null, aid: answer?.id || null, refs: structuredClone(item?.refs || refs) };
+  const isAnswer = mode === 'answer';
+  $('qDlgTitle').textContent = t(isAnswer ? (answer ? 'qAnswerEdit' : 'qAnswerAdd') : item ? 'qEdit' : 'qNew');
+  $('qAsked').hidden = !isAnswer;
+  $('qAsked').textContent = isAnswer ? item.q : '';
+  $('qAnswerBox').hidden = !isAnswer;
+  $('qRefBox').hidden = isAnswer;
+  $('qInputLbl').textContent = t(isAnswer ? 'qAnswerText' : 'qText');
+  $('qInput').maxLength = isAnswer ? A_MAX : Q_MAX;
+  $('qInput').placeholder = t(isAnswer ? 'qAnswerPh' : 'qPh');
+  $('qInput').value = isAnswer ? answer?.x || '' : item?.q || '';
+  $('qBy').value = answer?.by || ''; $('qBy').placeholder = t('qByPh');
+  $('qSrc').value = answer?.src || ''; $('qSrc').placeholder = t('qSrcPh');
+  $('qDay').value = answer ? answer.d : today();
+  $('qRefInput').value = ''; $('qRefInput').placeholder = t('noteRefPh'); $('qRefErr').hidden = true;
+  // 전에 적은 답한 사람·출처를 골라 쓸 수 있게
+  const past = k => [...new Set(Object.values(questions).flatMap(n => (n.answers || []).map(a => a[k])).filter(Boolean))];
+  $('qByList').replaceChildren(...past('by').map(v => el('option', { value: v })));
+  $('qSrcList').replaceChildren(...[...new Set([t('qSrcSermon'), t('qSrcStudy'), t('qSrcSelf'), ...past('src')])].map(v => el('option', { value: v })));
+  renderRefs();
+  if (!$('qDlg').open) $('qDlg').showModal();
+  $('qDlg').scrollTop = 0;
+  opening = signature();
+  setTimeout(() => $('qInput').focus(), 50);
+}
+export const newQuestion = (refs = []) => openEditor('question', null, null, refs);
+
+function renderRefs() {
+  const version = state.versions[0];
+  $('qQuotes').replaceChildren(...editing.refs.map((r, i) => {
+    const text = el('blockquote', {}, '…');
+    loadBook(version, r.book).then(bk => {
+      const ch = bk[r.chapter - 1] || [], from = r.verse || 1, to = r.verse ? r.to || r.verse : Math.min(3, ch.length);
+      text.textContent = ch.slice(from - 1, to).join(' ') + (!r.verse && ch.length > to ? ' …' : '');
+    }).catch(() => { text.textContent = ''; });
+    return el('figure', { class: 'ne-quote' }, text, el('figcaption', {}, el('b', {}, rangeLabel(r)), el('small', {}, VERSIONS[version].short)),
+      editing.mode === 'question' ? el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); renderRefs(); } }, icon('close', 13)) : null);
+  }));
+}
+function addRef() {
+  const raw = $('qRefInput').value.trim();
+  if (!raw) return true;
+  const [r] = parseRef(raw.replace(/\s*[-~–]\s*\d+\s*[절장편]?\s*$/, ''));
+  const to = Number(/[-~–]\s*(\d+)\s*절?\s*$/.exec(raw)?.[1]);
+  $('qRefErr').hidden = Boolean(r?.chapter);
+  if (!r?.chapter) { $('qRefErr').textContent = t('noteRefBad'); return false; }
+  editing.refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, ...(r.verse && to > r.verse ? { to } : {}) });
+  $('qRefInput').value = '';
+  renderRefs();
+  return true;
+}
+function cancel() { if (!dirty() || confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) { $('qDlg').close(); editing = null; } }
+function submit(e) {
+  e.preventDefault();
+  const text = $('qInput').value.trim();
+  if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return; }
+  const old = editing.id ? questions[editing.id] : null;
+  if (editing.id && (!old || old.deleted)) { toast(t('qGone')); return; } // 다른 기기에서 지운 질문. 글은 창에 그대로
+  if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value }));
+  else {
+    if (!addRef()) return;
+    putQuestion(old ? { ...editQuestion(old, text), refs: editing.refs } : { q: text, refs: editing.refs, status: 'waiting', answers: [], hist: [] });
+  }
+  $('qDlg').close();
+  editing = null;
+  toast(t('qSaved'));
+}
+
+export function initQuestions(api) {
+  ({ go, toast, rangeLabel, repaint } = api);
+  $('qSearch').oninput = e => { filter.q = e.target.value; renderQuestions(); };
+  $('qNewBtn').onclick = () => newQuestion();
+  $('qForm').onsubmit = submit;
+  $('qCancel').onclick = cancel;
+  $('qRefAdd').onclick = addRef;
+  $('qRefInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addRef(); } };
+  for (const id of ['qBy', 'qSrc', 'qDay']) $(id).onkeydown = e => { if (e.key === 'Enter') e.preventDefault(); };
+  $('qDlg').addEventListener('click', e => { if (e.target === $('qDlg')) cancel(); });
+  $('qDlg').addEventListener('keydown', e => { if (e.key === 'Escape' && !e.isComposing) { e.preventDefault(); cancel(); } });
+  $('qDlg').addEventListener('cancel', e => { e.preventDefault(); cancel(); });
+  addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
+  onQuestions(() => {
+    repaint();
+    if (!$('questionsPane').hidden) renderQuestions();
+    if ($('qPeek').open && peekRef) peek(peekRef);
+  });
+}

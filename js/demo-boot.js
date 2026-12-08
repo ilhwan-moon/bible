@@ -22,7 +22,7 @@ if (DEMO) {
   };
   Object.defineProperty(window, 'localStorage', { value: shim, configurable: true });
 }
-export const DEMO_SEED = '4'; // 예시 데이터를 바꾸면 올립니다 (열려 있던 체험 탭도 새 예시로)
+export const DEMO_SEED = '5'; // 예시 데이터를 바꾸면 올립니다 (열려 있던 체험 탭도 새 예시로)
 export const demoSeeded = () => localStorage.getItem('dailybible.demoSeeded') === DEMO_SEED;
 export function leaveDemo() {
   sessionStorage.removeItem(FLAG); sessionStorage.removeItem(STORE);

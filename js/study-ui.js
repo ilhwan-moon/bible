@@ -20,6 +20,7 @@ import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
+import { chapterQuestions, initQuestions, newQuestion, peek as peekQuestions, questionTag, renderQuestions } from './questions-ui.js';
 
 let go = () => {};
 let passage = null; // 지금 그린 장 { book, chapter, shown: [{ v, verses }] }
@@ -71,6 +72,7 @@ export function paintStudy() {
   if (!passage) return;
   const marks = marksIn(state.hl, passage.book, passage.chapter);
   const noted = notesIn(notes, passage.book, passage.chapter);
+  const asked = chapterQuestions(passage.book, passage.chapter);
   const ko = VERSIONS[passage.shown[0].v].lang === 'ko', gloss = ko ? glossMode() : 'off', seen = new Set();
   // 낱말 표시를 바꿨으면 장 전체를 다시 (같은 낱말은 장에서 처음 한 번만 뜻을 위에)
   if ($('text').dataset.gloss !== gloss) { for (const t of $('text').querySelectorAll('.t[data-sig]')) delete t.dataset.sig; $('text').dataset.gloss = gloss; }
@@ -92,6 +94,7 @@ export function paintStudy() {
     const memos = memosAt(notes, passage.book, passage.chapter, v);
     row.classList.toggle('noted', list.length > 0);
     tags.replaceChildren(...[
+      questionTag(passage.book, passage.chapter, v, asked[v]),
       m.i ? el('span', { class: 'tag-icon', title: iconName(m.i, state.lang) }, m.i) : null,
       starts.length ? el('button', { type: 'button', class: 'tag-note', title: fill(t('fewerNotes'), { n: starts.length }), onclick: e => { e.stopPropagation(); peekNotes(starts, { book: passage.book, chapter: passage.chapter, verse: v }); } },
         el('span', {}, '📝'), el('span', { class: 'tag-note-title' }, noteLabel(starts[0], t('noteUntitled'))), starts.length > 1 ? el('b', {}, `+${starts.length - 1}`) : null) : null,
@@ -100,6 +103,8 @@ export function paintStudy() {
         el('span', { class: 'memo-ref' }, icon('note', 14), ' ', n.refs.map(r => rangeLabel(r)).join(' · ')), el('span', { class: 'memo-text' }, ...linkRefs(n.body))))].filter(Boolean));
     tags.hidden = !tags.childElementCount;
   }
+  $('chapterAsk').hidden = !asked[0];
+  $('chapterAsk').textContent = `? ${t('qTab')} · ${asked[0]?.length || 0}`;
   const chapterNotes = noted[0] || [];
   $('chapterNotes').hidden = !chapterNotes.length;
   $('chapterNotes').textContent = `📝 ${fill(t('notesFor'), { ref: refLabel(passage) })} · ${chapterNotes.length}`;
@@ -418,11 +423,13 @@ function renderNotes() {
   $('notesPane').hidden = tab !== 'notes';
   $('marksPane').hidden = tab !== 'marks';
   $('wordsPane').hidden = tab !== 'words';
+  $('questionsPane').hidden = tab !== 'questions';
   $('reviewPane').hidden = tab !== 'review';
   $('inkPane').hidden = tab !== 'ink';
   $('bookmarksPane').hidden = tab !== 'bookmarks';
   if (tab === 'bookmarks') { renderBookmarks(); return; }
   if (tab === 'marks') { renderMarks(); return; }
+  if (tab === 'questions') { renderQuestions(); return; }
   if (tab === 'review') { renderReview(go); return; }
   if (tab === 'ink') { renderInkPane(); return; }
   if (tab === 'words') { $('wordsQ').placeholder = t('wordsSearch'); renderWords($('wordList'), $('wordsQ').value.trim()); return; }
@@ -1052,6 +1059,9 @@ export function initStudy(goTo) {
   $('importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   go = goTo;
   initMemo();
+  initQuestions({ go: goTo, toast, rangeLabel, repaint: paintStudy });
+  $('selAsk').onclick = () => { const refs = rangesOf(passage, sel); clearSel(); newQuestion(refs); };
+  $('chapterAsk').onclick = () => peekQuestions({ book: passage.book, chapter: passage.chapter, verse: null });
   $('selColors').replaceChildren(...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'data-c': c, 'aria-label': t('color_' + c), onclick: e => mark({ c: e.currentTarget.getAttribute('aria-pressed') === 'true' ? null : c }) })),
     el('button', { type: 'button', class: 'swatch clear', 'aria-label': t('hlClear'), onclick: () => mark({ c: null }) }, '✕'));
   $('selClose').onclick = clearSel;

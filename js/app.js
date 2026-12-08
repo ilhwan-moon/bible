@@ -14,6 +14,7 @@ import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
+import { stopQuestionSync, syncQuestions } from './questions-store.js';
 import { editNote, initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
@@ -373,7 +374,7 @@ $('readMark').onclick = () => {
   }
   readChapter();
 };
-for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
 initGuide(go);
@@ -409,7 +410,7 @@ const push = async () => {
 };
 // 앱으로 돌아왔을 때 다른 기기의 기록을 받아 합칩니다
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible' && synced && user && auth) pullMerge().catch(() => {});
+  if (document.visibilityState === 'visible' && synced && user && auth) { pullMerge().catch(() => {}); syncQuestions(user.uid, auth.questionsApi(user.uid)).catch(() => {}); }
   if (document.visibilityState === 'hidden' && synced && pushTimer) { clearTimeout(pushTimer); pushTimer = 0; push(); }
 });
 onSave(() => {
@@ -419,7 +420,7 @@ onSave(() => {
 });
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
-  if (!u) { setChurchCounter(null); stopSync(); flushInk(); setInkRemote(null); return; }
+  if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
@@ -430,6 +431,7 @@ async function signedIn(u) {
     await push();
     synced = true;
     syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
+    syncQuestions(u.uid, auth.questionsApi(u.uid)).catch(() => renderAuth('syncFail'));
     setInkRemote(auth.inkApi(u.uid));
     if (inkOn()) renderText();
     setChurchCounter(auth.count);
@@ -450,6 +452,7 @@ addEventListener('online', () => {
   renderAuth();
   push();
   syncNotes(user.uid, auth.notesApi(user.uid)).catch(() => {});
+  syncQuestions(user.uid, auth.questionsApi(user.uid)).catch(() => {});
   pushPending();
   saveBibleForOffline();
 });

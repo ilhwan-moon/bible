@@ -1139,3 +1139,50 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .tour .help-nav{width:100%;margin:0}
 .ne-bar .note-dlg-title h2{white-space:normal;line-height:1.2;text-align:center}
 @media (max-width:420px){.ne-bar{column-gap:6px}.ne-bar #noteDlgIcon{display:none}.ne-bar .note-dlg-title h2{font-size:14px}.ne-bar .help-q{margin-left:4px}}
+
+/* 궁금한 말씀 */
+.tag-q{flex:none;display:inline-grid;place-items:center;width:24px;height:24px;min-width:24px;min-height:24px;padding:0;border:0;border-radius:50%;font:800 14px/1 system-ui,sans-serif;background:#f3b63f;color:#3a2800;box-shadow:none;position:relative}
+.tag-q::after{content:"";position:absolute;inset:-8px}
+.tag-q.done{background:color-mix(in srgb,var(--accent) 14%,var(--card));color:var(--accent)}
+#questionsPane .row{margin-bottom:8px}
+.q-bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0}
+.q-bar[hidden]{display:none}
+#questionsPane .nl-seg button{width:auto;margin:0;min-height:34px;height:34px;padding:0 14px;border-radius:9px;background:none;box-shadow:none;font-size:13.5px;font-weight:650;color:var(--muted)}
+#questionsPane .nl-seg button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow)}
+#qList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+#qList .nl-item{margin:0}
+#qList button.nl-head{display:flex;align-items:center;gap:12px;width:100%;margin:0;padding:11px 12px;min-height:64px;border:0;border-radius:0;background:none;box-shadow:none;text-align:left;color:var(--fg)}
+#qList .nl-title{font-size:15px;font-weight:650}
+.q-book{margin:8px 2px 0;font-size:13px;color:var(--muted)}
+.badge.q-waiting{background:color-mix(in srgb,#f3b63f 30%,transparent)}
+.badge.q-answered{background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.q-text,.q-asked{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;font-weight:650;line-height:1.6}
+.q-asked{margin:10px 0;font-size:15px}
+.q-asked[hidden]{display:none}
+.q-status{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--surface-2);justify-self:start}
+.q-status button{width:auto;margin:0;min-height:34px;height:34px;padding:0 14px;border-radius:9px;background:none;box-shadow:none;font-size:13.5px;font-weight:650;color:var(--muted)}
+.q-status button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:var(--shadow)}
+.q-answers,.q-hist ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.q-answers li{padding:10px 12px;border-radius:12px;background:var(--surface-2);border-left:4px solid var(--accent)}
+.q-answers p,.q-hist p{margin:4px 0;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}
+.q-who{font-size:12.5px;font-weight:700;color:var(--accent)}
+.q-a-acts{display:flex;justify-content:flex-end;gap:14px}
+.q-a-acts button{width:auto;margin:0;min-height:32px;font-size:13px}
+.q-add{display:flex;align-items:center;justify-content:center;gap:6px;margin:0}
+.q-hist summary{min-height:32px;font-size:13px;font-weight:650;color:var(--muted);cursor:pointer}
+.q-hist li{padding:8px 12px;border-radius:10px;border:1px dashed var(--line)}
+.q-hist small{display:block;color:var(--ink-3);font-size:12px}
+.q-hist p{font-size:14px;color:var(--muted)}
+.q-card{margin:0 0 10px;border-radius:14px;background:var(--card);box-shadow:var(--shadow)}
+.q-card>.nl-top{padding:10px 14px 0}
+.q-card .nl-body{border-top:0}
+.q-card .nl-acts button,#qList .nl-acts button{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;min-height:38px}
+.q-dlg label{display:grid;gap:4px;margin:12px 0;font-size:13px;font-weight:650}
+.q-dlg textarea,.q-dlg input{width:100%;font-size:16px;font-family:inherit}
+.q-dlg textarea{line-height:1.6;padding:10px 12px;resize:vertical}
+.q-dlg #qRefBox .row{margin:10px 0 0;gap:8px;align-items:center}
+.q-dlg #qRefBox input{flex:1;min-width:0}
+.q-dlg #qRefBox[hidden],.q-dlg #qAnswerBox[hidden]{display:none}
+.q-dlg .ne-quote figcaption b{color:var(--accent)}
+/* 내 기록 탭이 7개라 좁은 화면에서는 두 줄 */
+@media (max-width:640px){#notesTabs{grid-auto-flow:row;grid-template-columns:repeat(4,minmax(0,1fr))}}
