@@ -1,6 +1,6 @@
-// 오늘: 오늘의 말씀 · 이어 읽기 · 오늘 읽을 곳 · 이번 주 · 최근 기록
+// 오늘: 오늘의 말씀 · 이어 읽기 · 이번 주 읽을 곳 · 최근 기록 · 교회 소식 · 교회학교 공과
 import { BOOKS } from './books.js';
-import { VERSIONS, loadBook } from './data.js';
+import { VERSIONS, loadBook, verseVersion } from './data.js';
 import { $, el } from './dom.js';
 import { churchLine, openPlanner } from './planner.js';
 import { addDays, planEnd, planName, prepare, today, weekday } from './plans.js';
@@ -56,10 +56,9 @@ function miniRing(v) {
 }
 
 export async function renderToday() {
-  const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), [v1, v2] = state.versions;
+  const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(state.versions, state.lang);
   const label = rangeLabel(r);
   const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
-  const second = el('p', { class: 'hero-2', lang: v2 ? VERSIONS[v2].lang : '' });
   const share = async () => {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;
     if (navigator.share) { try { await navigator.share({ title: label, text: body }); } catch {} } else { try { await navigator.clipboard.writeText(body); } catch {} }
@@ -70,14 +69,13 @@ export async function renderToday() {
     el('div', { class: 'hero-img', style: `background-image:url(img/bg/${photo}.jpg)` }),
     el('div', { class: 'hero-top' }, el('span', { class: 'pill-tag' }, t(picked ? 'votdMine' : 'votd')),
       el('button', { type: 'button', class: 'ibtn bg-next', title: t('bgNext'), 'aria-label': t('bgNext'), onclick: nextBg }, icon('refresh', 17))),
-    text, v2 ? second : null,
+    text,
     el('div', { class: 'hero-ref' }, `${label} · ${VERSIONS[v1].short}`),
     el('div', { class: 'hero-actions' },
       el('button', { type: 'button', class: 'btn white', onclick: () => go(r) }, icon('book', 18), t('readChapter')),
       el('button', { type: 'button', class: 'btn glass round', 'aria-label': t('image'), title: t('image'), onclick: () => openImageFor(text.textContent, `${label} · ${VERSIONS[v1].short}`, VERSIONS[v1].lang.slice(0, 2), 'verse.png', photo) }, icon('image', 19)),
       el('button', { type: 'button', class: 'btn glass round', 'aria-label': t('share'), title: t('share'), onclick: share }, icon('share', 19))));
   votdText(r, v1).then(s => { text.textContent = s; }, () => { text.textContent = t('error'); });
-  if (v2) votdText(r, v2).then(s => { second.textContent = s; }, () => {});
 
   // 이어 읽기 (읽기표 진행률 고리)
   const here = { book: state.book, chapter: state.chapter, verse: state.verse > 1 ? state.verse : null };
@@ -153,8 +151,8 @@ export async function renderToday() {
     : el('p', { class: 'small' }, t('myVersesEmpty')));
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
-  const feed = churchCard(go); // 교회 일정·주일 소식지 (설정에서 켜고 끔)
-  $('todayBox').replaceChildren(...[votd, resume, church, feed, week, school, mine, verses].filter(Boolean));
+  const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
+  $('todayBox').replaceChildren(...[votd, resume, church, week, mine, feed, school, verses].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }

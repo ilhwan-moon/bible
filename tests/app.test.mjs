@@ -425,7 +425,7 @@ test('notes: sort, group and search by verse', async () => {
 });
 
 test('church: sermon topic line from the bulletin', async () => {
-  const { sermonTopic, pickSermon } = await import('../js/church.js');
+  const { sermonTopic, sermonHeadline, nextEvent } = await import('../js/church.js');
   const bl = { date: '2026-12-06', ko: null,
     en: { hymns: ['※ Sermon Topic/Ending Praise : Ephesians 5 - Nourishes and Cherishes', 'Hymn 470'] },
     es: { hymns: ['※ 말씀 주제 / 찬양 : 에베소서 5장 - 양육하여 보호하기를', '찬송가 470장', '※Tema de Palabra /Alabanza : Efesios cap. 5 - La sustenta y la cuida'] } };
@@ -433,9 +433,18 @@ test('church: sermon topic line from the bulletin', async () => {
   assert.deepEqual(sermonTopic(bl, 'en'), { scripture: 'Ephesians 5', title: 'Nourishes and Cherishes' });
   assert.deepEqual(sermonTopic(bl, 'es'), { scripture: 'Efesios cap. 5', title: 'La sustenta y la cuida' });
   assert.equal(sermonTopic({ en: { hymns: ['Hymn 1'] } }, 'ko'), null);
-  const vs = [{ id: 'a', date: '2026-12-06', sun: true }, { id: 'b', date: '2026-12-06', sun: true }, { id: 'c', date: '2026-11-30', sun: false }];
-  const p = pickSermon(vs, '2026-12-07');
-  assert.equal(p.main.id, 'a'); assert.deepEqual(p.same.map(v => v.id), ['b']); assert.deepEqual(p.past.map(v => v.id), ['c']);
+  assert.equal(sermonHeadline(bl, 'en'), 'Nourishes and Cherishes');
+  assert.equal(sermonHeadline({ en: { sermonTitle: 'Preacher' } }, 'en'), '');
+  const ev = [{ title: 'SUN-P EZRA', start: '2026-12-13', end: '2026-12-13' }, { title: 'Meeting', start: '2026-12-13', end: '2026-12-13' }];
+  assert.equal(nextEvent(ev, '2026-12-07').title, 'Meeting');
+  assert.equal(nextEvent([], '2026-12-07'), null);
+});
+
+test('verse of the day: one translation in the chosen language', async () => {
+  const { verseVersion } = await import('../js/data.js');
+  assert.equal(verseVersion(['krv', 'web'], 'ko'), 'krv');
+  assert.equal(verseVersion(['krv', 'kjv'], 'en'), 'kjv');
+  assert.equal(verseVersion(['krv'], 'es'), 'rvr');
 });
 
 test('memory verse: same week as the memory app, streak, sync keeps the newer side', async () => {

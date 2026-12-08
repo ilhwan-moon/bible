@@ -21,6 +21,9 @@ async function request(url) {
   return res.json();
 }
 
+/** 오늘의 말씀에 쓸 번역 하나: 설정에서 고른 언어의 번역 (고른 번역 중에 있으면 그것, 없으면 그 언어의 기본 번역) */
+export const verseVersion = (versions, lang) => versions.find(v => VERSIONS[v]?.lang === lang) || DEFAULT_VERSION[lang];
+
 /** 언어를 바꿀 때: 본문이 이전 언어의 기본 번역이면 새 기본 번역으로. 나란히 보던 번역 수는 그대로 둡니다. */
 export function switchVersions(versions, from, to) {
   const [main, next] = [DEFAULT_VERSION[from], DEFAULT_VERSION[to]];
