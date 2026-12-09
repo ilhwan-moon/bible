@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-08T10:55:12Z",
+"updated": "2026-12-09T11:20:46Z",
 "events": [
 {
 "start": "2026-11-25",
@@ -139,9 +139,34 @@
 "title": "SUN-P EZRA"
 },
 {
+"start": "2027-01-02",
+"end": "2027-01-02",
+"title": "YA-JO"
+},
+{
+"start": "2027-01-02",
+"end": "2027-01-02",
+"title": "봉사회전체식사"
+},
+{
 "start": "2027-01-03",
 "end": "2027-01-03",
 "title": "Language-Specific Fathers/Mothers Fellowship (언어권별 회별모임)"
+},
+{
+"start": "2027-01-03",
+"end": "2027-01-03",
+"title": "SUN-P SHIN"
+},
+{
+"start": "2027-01-07",
+"end": "2027-01-07",
+"title": "BIBLE STUDY"
+},
+{
+"start": "2027-01-09",
+"end": "2027-01-09",
+"title": "YA-P SHIN"
 },
 {
 "start": "2027-01-10",
@@ -149,8 +174,13 @@
 "title": "Executive Meeting (임원모임)"
 },
 {
+"start": "2027-01-10",
+"end": "2027-01-10",
+"title": "SUN-P SHIN"
+},
+{
 "start": "2027-01-11",
-"end": "2027-01-17",
+"end": "2027-01-15",
 "title": "Grand bible seminar / k-Shin/spa-jon/eng-E shin jong Keun>"
 },
 {
@@ -159,14 +189,64 @@
 "title": "All Together Fellowship (모두회)"
 },
 {
+"start": "2027-01-17",
+"end": "2027-01-17",
+"title": "SUN-P SHIN"
+},
+{
+"start": "2027-01-21",
+"end": "2027-01-21",
+"title": "BIBLE STUDY"
+},
+{
+"start": "2027-01-23",
+"end": "2027-01-23",
+"title": "YA-JO"
+},
+{
 "start": "2027-01-24",
 "end": "2027-01-24",
 "title": "Cell Group Fellowship (구역모임)"
 },
 {
+"start": "2027-01-24",
+"end": "2027-01-24",
+"title": "LV-P SHIN"
+},
+{
+"start": "2027-01-24",
+"end": "2027-01-24",
+"title": "SUN-P JOEL"
+},
+{
+"start": "2027-01-28",
+"end": "2027-01-28",
+"title": "BIBLE STUDY"
+},
+{
+"start": "2027-01-30",
+"end": "2027-01-30",
+"title": "YA-P SHIN"
+},
+{
+"start": "2027-01-31",
+"end": "2027-01-31",
+"title": "SEA-P SHIN"
+},
+{
+"start": "2027-01-31",
+"end": "2027-01-31",
+"title": "SUN-E JONAS"
+},
+{
 "start": "2027-02-07",
 "end": "2027-02-07",
 "title": "Language-Specific Fathers/Mothers Fellowship (언어권별 회별모임)"
+},
+{
+"start": "2027-02-07",
+"end": "2027-02-07",
+"title": "SUN-P SHIN"
 },
 {
 "start": "2027-02-11",
@@ -177,6 +257,11 @@
 "start": "2027-02-14",
 "end": "2027-02-14",
 "title": "Executive Meeting (임원모임)"
+},
+{
+"start": "2027-02-14",
+"end": "2027-02-14",
+"title": "SUN-P SHIN"
 },
 {
 "start": "2027-02-14",
@@ -194,6 +279,16 @@
 "title": "All Together Fellowship (모두회)"
 },
 {
+"start": "2027-02-21",
+"end": "2027-02-21",
+"title": "LV-E JONAS"
+},
+{
+"start": "2027-02-21",
+"end": "2027-02-21",
+"title": "SUN-P SHIN"
+},
+{
 "start": "2027-02-22",
 "end": "2027-02-22",
 "title": "San frac ch building enter celemony"
@@ -209,6 +304,16 @@
 "title": "미주 전체 청년임원수련회"
 },
 {
+"start": "2027-02-28",
+"end": "2027-02-28",
+"title": "COR-P SHIN"
+},
+{
+"start": "2027-02-28",
+"end": "2027-02-28",
+"title": "SUN-E JONAS"
+},
+{
 "start": "2027-03-03",
 "end": "2027-03-03",
 "title": "수요 논의"
@@ -219,9 +324,19 @@
 "title": "Language-Specific Fathers/Mothers Fellowship (언어권별 회별모임)"
 },
 {
+"start": "2027-03-07",
+"end": "2027-03-07",
+"title": "SUN-P SHIN"
+},
+{
 "start": "2027-03-14",
 "end": "2027-03-14",
 "title": "Executive Meeting (임원모임)"
+},
+{
+"start": "2027-03-14",
+"end": "2027-03-14",
+"title": "SUN-P SHIN"
 },
 {
 "start": "2027-03-15",
@@ -239,6 +354,11 @@
 "title": "All Together Fellowship (모두회)"
 },
 {
+"start": "2027-03-21",
+"end": "2027-03-21",
+"title": "SUN-P SHIN"
+},
+{
 "start": "2027-03-26",
 "end": "2027-03-27",
 "title": "teacher retreat"
@@ -247,6 +367,11 @@
 "start": "2027-03-28",
 "end": "2027-03-28",
 "title": "Cell Group Fellowship (구역모임)"
+},
+{
+"start": "2027-03-28",
+"end": "2027-03-28",
+"title": "SUN-E JONAS"
 },
 {
 "start": "2027-03-28",
@@ -322,6 +447,11 @@
 "start": "2027-05-29",
 "end": "2027-05-31",
 "title": "Summer retreat west coast (santiago)"
+},
+{
+"start": "2027-06-06",
+"end": "2027-06-06",
+"title": "Language-Specific Fathers/Mothers Fellowship (언어권별 회별모임)"
 }
 ]
 }
