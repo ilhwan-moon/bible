@@ -1292,3 +1292,9 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .arc-head p{margin:0;font-size:12.5px;line-height:1.5;color:var(--muted)}
 #noteDlg .ne-archive{margin-top:6px;color:var(--muted)}
 .nl-top .badge{white-space:nowrap;flex:none}
+/* 홈 화면에 추가 안내 */
+#installHelp:not([hidden]){display:grid;gap:8px;margin:10px 0 0;padding:14px 16px;border-radius:14px;background:var(--surface-2);font-size:15px;line-height:1.5;color:var(--fg)}
+#installHelp .inst-title{font-size:15.5px}
+#installHelp .inst-steps{margin:0;padding-left:22px;display:grid;gap:4px}
+#installHelp .inst-open{justify-self:start;margin:4px 0 0}
+#installHelp .inst-copied{font-size:13px;color:var(--muted)}
