@@ -7,6 +7,9 @@ import { bookName, t } from './store.js';
 
 const cache = {};
 const load = b => cache[b] ||= fetch(`data/sermons/b${b}.json`).then(r => (r.ok ? r.json() : { s: [] })).then(j => j.s, () => (delete cache[b], []));
+// 구글 드라이브에 올린 MP3 말씀 (data/sermons/audio.json). 이 장에 맞는 것을 맨 위에 보여 준다.
+let audioAll;
+const loadAudio = () => audioAll ||= fetch('data/sermons/audio.json').then(r => (r.ok ? r.json() : { s: [] })).then(j => j.s, () => (audioAll = null, []));
 const SHOW = 3;
 let open = false, last = '';
 
@@ -26,15 +29,17 @@ export function pick(list, book, chapter) {
 const kindName = k => t('sermonKind_' + k) || '';
 const ytUrl = id => `https://www.youtube.com/watch?v=${id}`;
 const jbchUrl = s => `https://www.jbch.org/ko/sermon/view.php?psId=${s.id}&cId=${s.cat}`;
+const driveUrl = id => `https://drive.google.com/file/d/${id}/view`;
 
 function row(s) {
-  const href = s.yt ? ytUrl(s.yt) : jbchUrl(s);
-  return el('a', { class: 'sermon', href, target: '_blank', rel: 'noopener' },
-    el('span', { class: 'thumb', style: s.yt ? `background-image:url(https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg)` : '' }, el('i', {}, icon('right', 14, 2.2))),
+  const href = s.gd ? driveUrl(s.gd) : s.yt ? ytUrl(s.yt) : jbchUrl(s);
+  return el('a', { class: 'sermon' + (s.gd ? ' audio' : ''), href, target: '_blank', rel: 'noopener' },
+    el('span', { class: 'thumb', style: s.yt ? `background-image:url(https://i.ytimg.com/vi/${s.yt}/mqdefault.jpg)` : '' },
+      s.gd ? el('span', { class: 'audio-mark' }, icon('music', 26, 1.8)) : null, el('i', {}, icon(s.gd ? 'play' : 'right', 14, 2.2))),
     el('span', { class: 'info' },
       el('b', {}, s.t),
       el('small', {}, [s.r, s.by].filter(Boolean).join(' · ')),
-      el('small', { class: 'when' }, [kindName(s.k), s.d.replace(/-/g, '.')].filter(Boolean).join(' · '))));
+      el('small', { class: 'when' }, [kindName(s.k), (s.d || '').replace(/-/g, '.')].filter(Boolean).join(' · '))));
 }
 
 export async function renderSermons(book, chapter) {
@@ -43,9 +48,10 @@ export async function renderSermons(book, chapter) {
   const key = `${book}:${chapter}`;
   if (key !== last) open = false;
   last = key;
-  const list = await load(book);
+  const [list, audio] = await Promise.all([load(book), loadAudio()]);
   if (last !== key) return;
-  const { chapter: hits, book: overview } = pick(list, book, chapter);
+  const { chapter: found, book: overview } = pick(list, book, chapter);
+  const hits = [...pick(audio, book, chapter).chapter, ...found];
   if (!hits.length && !overview.length) { box.hidden = true; box.replaceChildren(); return; }
   const shown = open ? hits : hits.slice(0, SHOW);
   box.hidden = false;
