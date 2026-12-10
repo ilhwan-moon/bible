@@ -26,7 +26,8 @@ function plain(html) {
   return doc.body.textContent.replace(/\r/g, '').trim();
 }
 
-export async function importTov(file) {
+/** 토브성경 사전 다운로드 JSON → [{ id, word, english, description }] */
+export async function readTovFile(file) {
   const data = JSON.parse(await file.text());
   if (data.status !== 'ok' || !Array.isArray(data.entries)) throw new Error('토브성경 사전 다운로드 JSON이 아닙니다.');
   const rows = data.entries.filter(e => e.word && e.descript).map(e => ({
@@ -34,6 +35,11 @@ export async function importTov(file) {
     description: plain(e.descript),
   }));
   if (!rows.length) throw new Error('사전 항목이 없습니다.');
+  return rows;
+}
+
+export async function importTov(file) {
+  const rows = await readTovFile(file);
   const database = await db();
   await operation(database, 'readwrite', store => store.put(rows, 'entries'));
   entriesPromise = Promise.resolve(rows);
@@ -49,4 +55,17 @@ export async function findTov(words) {
   const rows = await entries();
   const names = new Set(words);
   return rows.filter(row => names.has(row.word));
+}
+
+// 교인 전용 토브 사전 (Firestore tov/{낱말}). 관리자가 승인한 계정만 한 낱말씩 읽습니다 (firestore.rules)
+let remote = () => null; // () => auth.tovApi | null
+export function setTovRemote(get) { remote = get; }
+
+export async function findTovAll(words) {
+  const local = await findTov(words).catch(() => []);
+  if (local.length) return local;
+  const api = remote();
+  if (!api) return [];
+  const found = await Promise.all([...new Set(words)].map(w => api.get(w).catch(() => null)));
+  return found.flat().filter(Boolean);
 }

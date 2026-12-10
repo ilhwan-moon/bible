@@ -30,6 +30,21 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
       }
     }
+    // 교인 전용 토브성경 사전. 앱 주인이 승인한 이메일 계정만 한 낱말씩 읽습니다 (목록 조회는 막아 통째로 받아 가지 못하게).
+    // 올리기와 승인 목록 관리는 앱 주인만 합니다.
+    function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
+    function tovMember() {
+      return owner() || (request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/tovMembers/$(request.auth.token.email.lower())));
+    }
+    match /tov/{word} {
+      allow get: if tovMember();
+      allow list: if false;
+      allow write: if owner();
+    }
+    match /tovMembers/{email} {
+      allow read, write: if owner();
+    }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {
       function marker() { return /databases/$(database)/documents/churches/$(church)/days/$(day)/readers/$(request.auth.uid); }

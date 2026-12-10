@@ -393,6 +393,7 @@
   <button id="openHelp" type="button" class="help-open"><span class="help-mark" aria-hidden="true">?</span><b>사용법</b></button>
   <button id="openFeedback" type="button" class="help-again" data-t="fbTitle">의견 보내기</button>
   <button id="openFbAdmin" type="button" class="help-again" data-t="fbAdmin" hidden>의견 관리</button>
+  <button id="openTovAdmin" type="button" class="help-again" hidden>토브 사전 교인 관리</button>
   <button id="openTour" type="button" class="help-again">둘러보기 다시 보기</button>
   <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
@@ -469,6 +470,18 @@
     <p id="fbStatus" role="status"></p>
   </form>
   <div id="fbList"></div>
+</dialog>
+
+<dialog id="tovDlg" class="full">
+  <div class="dialog-head">
+    <h2>토브 사전 교인 관리</h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <p class="small">여기서 승인한 구글 계정만 낱말을 누를 때 토브성경 사전 뜻을 봅니다. 사전은 한 낱말씩만 보이고 통째로 받아 갈 수 없습니다.</p>
+  <form id="tovAddForm" class="row"><input id="tovEmail" type="email" placeholder="교인 구글 이메일" autocomplete="off"><button class="primary">승인</button></form>
+  <ul id="tovMembers"></ul>
+  <label class="small">사전 올리기 (토브에서 받은 JSON, 새로 받았을 때만)<input id="tovFile" type="file" accept=".json,application/json"></label>
+  <p id="tovStatus" role="status"></p>
 </dialog>
 
 <dialog id="tourDlg" class="help tour">

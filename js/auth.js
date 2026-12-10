@@ -66,6 +66,22 @@ export async function initAuth(onChange) {
       seen: async uid => (await f.getDoc(f.doc(db, 'users', uid, 'seen', 'feedback'))).data() || {},
       markSeen: (uid, patch) => f.setDoc(f.doc(db, 'users', uid, 'seen', 'feedback'), patch, { merge: true }),
     },
+    // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
+    tovApi: {
+      get: async word => ((await f.getDoc(f.doc(db, 'tov', word))).data()?.items || []).map(x => ({ word: x.w, english: x.e, description: x.m })),
+      upload: async (groups, progress = () => {}) => {
+        const list = [...groups];
+        for (let i = 0; i < list.length; i += 400) {
+          const batch = f.writeBatch(db);
+          for (const [id, items] of list.slice(i, i + 400)) batch.set(f.doc(db, 'tov', id), { items });
+          await batch.commit();
+          progress(Math.min(i + 400, list.length), list.length);
+        }
+      },
+      members: async () => (await f.getDocsFromServer(f.collection(db, 'tovMembers'))).docs.map(d => d.id).sort(),
+      addMember: email => f.setDoc(f.doc(db, 'tovMembers', email), { at: Date.now() }),
+      removeMember: email => f.deleteDoc(f.doc(db, 'tovMembers', email)),
+    },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;

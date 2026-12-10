@@ -2,7 +2,7 @@
 import { $, el } from './dom.js';
 import { addWord, candidates, glossOf, hasWord, listWords } from './study.js';
 import { refLabel, save, state, t } from './store.js';
-import { findTov, importTov } from './tov-local.js';
+import { findTovAll, importTov } from './tov-local.js';
 
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
 let go = () => {};
@@ -39,7 +39,7 @@ function look(token, verse) {
   if (cur.lang === 'ko') {
     const selected = cur;
     const word = cur.word;
-    findTov(words).then(rows => {
+    findTovAll(words).then(rows => {
       if (cur !== selected || cur.word !== word) return;
       cur.rows.push(...rows.map(r => ({ w: r.word, m: r.description, s: '토브성경 사전' })));
       paint();
