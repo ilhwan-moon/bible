@@ -92,3 +92,11 @@ export async function requestTov(form) {
   await r.api.request(req);
   access = { uid: r.user.uid, status: 'pending' };
 }
+
+/** 로그인할 때 자동 신청: 아직 승인·신청 전이면 구글 이름과 설정의 교회로 신청서를 냅니다 */
+export async function autoRequestTov(churchName) {
+  const r = remote();
+  if (!r || (await tovAccess(true)) !== 'none') return;
+  const name = (r.user.displayName || String(r.user.email || '').split('@')[0] || '').trim();
+  await requestTov({ name, church: churchName || '교회 미선택' });
+}
