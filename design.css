@@ -385,8 +385,9 @@ label.inline span{color:var(--fg);font-size:14px}
   header,main{max-width:min(1400px,100%)}
   #text{max-width:calc(600px * var(--cols,1) + 300px)}
   .page,#viewToday{max-width:min(1400px,100%);padding-left:24px;padding-right:24px}
-  #todayBox{columns:2;column-gap:20px}
-  #todayBox>*{break-inside:avoid;margin-top:0;margin-bottom:14px}
+  #todayBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;align-items:start}
+  #todayBox>*{min-width:0;margin:0}
+  #todayBox>*:first-child{grid-column:1/-1}
   #todayBox>[hidden]{display:none}
   .selbar{max-width:900px}
 }

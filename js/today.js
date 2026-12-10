@@ -153,7 +153,7 @@ export async function renderToday() {
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
   const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
-  $('todayBox').replaceChildren(...[votd, resume, church, week, mine, feed, school, topicsCard(go), verses].filter(Boolean));
+  $('todayBox').replaceChildren(...[votd, ...(chosen.length ? [verses] : []), resume, church, week, mine, feed, school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }
