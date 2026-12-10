@@ -6,12 +6,14 @@ import { refLabel, save, state, t } from './store.js';
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
 let go = () => {};
 const GLOSS_SOURCE = { ko: '성경 낱말 풀이', en: 'Bible glossary', es: 'Glosario bíblico' };
+const TOV_DICTIONARY = 'https://bible.jbch.org/dic.php';
 
 function links(word, lang) {
   const q = encodeURIComponent(word);
   if (lang === 'ko') return [
     ['우리말샘', `https://opendict.korean.go.kr/search/searchResult?query=${q}`],
     ['표준국어대사전', `https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=${q}`],
+    ['토브성경 사전 열기', TOV_DICTIONARY],
   ];
   if (lang === 'es') return [['RAE', `https://dle.rae.es/${q}`], ['WordReference', `https://www.wordreference.com/es/en/translation.asp?spen=${q}`]];
   return [['Merriam-Webster', `https://www.merriam-webster.com/dictionary/${q}`], ['네이버 영어사전', `https://en.dict.naver.com/#/search?query=${q}`]];
