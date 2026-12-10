@@ -56,6 +56,7 @@ fieldset{border:1px solid var(--line);border-radius:12px;min-width:0}
 .crumbs{display:flex;gap:6px;align-items:center;margin:8px 0}
 .tabs{display:flex;gap:6px}
 .tabs button{flex:1}
+#finder #tabs{position:sticky;top:0;z-index:3}
 .grid{display:grid;gap:6px;margin:8px 0}
 .books{grid-template-columns:repeat(auto-fill,minmax(104px,1fr))}
 .books button{padding:6px 4px;font-size:15px;border-left:6px solid var(--g)}
