@@ -1,5 +1,5 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v95';
+const CACHE = 'dailybible-v96';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'design.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
   ...['app', 'auth', 'books', 'bookmarks', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'tov-local', 'tov-share', 'tov-admin', 'tov-join', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'meditations', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form', 'topics'].map(n => `js/${n}.js`),
