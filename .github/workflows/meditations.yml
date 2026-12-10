@@ -1,0 +1,36 @@
+name: 단상 목록 갱신
+on:
+  schedule:
+    - cron: '20 17 * * *'
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: 최신 단상 제목·링크 수집
+        run: node scripts/meditations/collect.mjs
+      - name: 공개 메타데이터 브랜치 갱신
+        run: |
+          cp data/meditations.json "$RUNNER_TEMP/meditations.json"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          if git ls-remote --exit-code --heads origin meditations-feed; then
+            git fetch origin meditations-feed
+            git switch -C meditations-feed origin/meditations-feed
+          else
+            git switch -c meditations-feed
+          fi
+          mkdir -p data
+          cp "$RUNNER_TEMP/meditations.json" data/meditations.json
+          git add data/meditations.json
+          git diff --cached --quiet && exit 0
+          git commit -m '단상 목록 최신 제목과 링크 갱신'
+          git push origin meditations-feed
