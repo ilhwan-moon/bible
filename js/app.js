@@ -53,7 +53,12 @@ function paintMarks() {
   const shortcuts = $('bookmarkShortcuts');
   shortcuts.hidden = !state.marks.length;
   shortcuts.replaceChildren(el('span', { class: 'bookmark-label' }, icon('bookmark', 14), ` ${t('bookmark')}`),
-    ...state.marks.slice(0, MAX_BOOKMARKS).map(m => el('button', { type: 'button', class: 'chip', onclick: () => go(m) }, refLabel(m))));
+    ...state.marks.slice(0, MAX_BOOKMARKS).map((m, i) => el('button', { type: 'button', class: `bookmark-tab bookmark-tab-${i + 1}`, onclick: () => go(m) }, refLabel(m))));
+  const recent = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 3);
+  const recentRow = $('recentShortcuts');
+  recentRow.hidden = !recent.length;
+  recentRow.replaceChildren(el('span', { class: 'recent-label' }, t('histReads')),
+    ...recent.map(r => el('button', { type: 'button', class: 'recent-link', onclick: () => go(r) }, refLabel(r))));
   $('mark').replaceChildren(icon('bookmark', 16), on ? t('bookmarkOn') : t('bookmarkAdd'));
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
