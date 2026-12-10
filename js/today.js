@@ -147,9 +147,8 @@ export async function renderToday() {
 
   // 내가 고른 오늘의 말씀들
   const chosen = state.myVerses.slice(0, 10);
-  const verses = card('', el('h3', {}, t('myVerses')), chosen.length
-    ? el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))
-    : el('p', { class: 'small' }, t('myVersesEmpty')));
+  const verses = chosen.length ? card('today-chosen', el('h3', {}, t('myVerses')),
+    el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))) : null;
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
   const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
