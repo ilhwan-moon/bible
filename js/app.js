@@ -51,9 +51,10 @@ function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 �
 function paintMarks() {
   const on = findMark(state.book, state.chapter, null) >= 0;
   const shortcuts = $('bookmarkShortcuts');
-  shortcuts.hidden = !state.marks.length;
+  shortcuts.hidden = false;
   shortcuts.replaceChildren(el('span', { class: 'bookmark-label' }, icon('bookmark', 14), ` ${t('bookmark')}`),
-    ...state.marks.slice(0, MAX_BOOKMARKS).map((m, i) => el('button', { type: 'button', class: `bookmark-tab bookmark-tab-${i + 1}`, onclick: () => go(m) }, refLabel(m))));
+    ...state.marks.slice(0, MAX_BOOKMARKS).map((m, i) => el('button', { type: 'button', class: `bookmark-tab bookmark-tab-${i + 1}`, onclick: () => go(m) }, refLabel(m))),
+    !on && state.marks.length < MAX_BOOKMARKS ? el('button', { type: 'button', class: 'bookmark-add', onclick: () => toggleMark(null) }, `＋ ${t('bookmarkAdd')}`) : null);
   const recent = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 3);
   const recentRow = $('recentShortcuts');
   recentRow.hidden = !recent.length;
