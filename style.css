@@ -376,7 +376,6 @@ body.selecting .tabbar{display:none}
 .card-head select{min-height:38px;padding:2px 8px}
 /* 어려운 낱말: 밑줄, 뜻 위에 (글자 고르기 길이에는 안 들어가게 ::before) */
 #text .hw{text-decoration:underline dotted color-mix(in srgb,var(--accent) 70%,transparent);text-underline-offset:.22em;cursor:help;position:relative}
-#text .hw.tov{text-decoration-style:dashed;text-decoration-color:color-mix(in srgb,#2e8b57 75%,transparent)}
 #text .hw[data-g]::before{content:attr(data-g);position:absolute;left:0;bottom:calc(100% - .35em);font-size:.5em;line-height:1;white-space:nowrap;color:var(--accent);font-family:system-ui,sans-serif;pointer-events:none;opacity:.9}
 #text[data-gloss=above] .verse p:not(.parallel){line-height:calc(var(--leading) + .25)}
 @media (max-width:560px){

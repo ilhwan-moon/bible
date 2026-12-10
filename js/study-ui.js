@@ -70,13 +70,31 @@ const verseText = v => passage?.shown[0]?.verses[v - 1] || '';
 const selText = () => [...sel].sort((a, b) => a - b).map(v => (sel.size > 1 ? `${v} ` : '') + verseText(v)).join('\n');
 const versionShort = () => VERSIONS[passage.shown[0].v].short;
 
+// ── 토브성경 사전 낱말: 본문에 밑줄 대신 절 아래에 낱말 칩. 같은 낱말은 장에서 처음 나온 절에만
+function tovRow(row, v, on, seenWords) {
+  let box = row.querySelector('.tov-words');
+  const words = [];
+  if (on) for (const tok of verseText(v).split(/\s+/)) {
+    const w = tok && tovWordOf(tok);
+    if (w && !seenWords.has(w)) { seenWords.add(w); words.push(w); }
+  }
+  if (!words.length) { box?.remove(); return; }
+  if (!box) { box = el('div', { class: 'tov-words' }); const tags = row.querySelector('.tags'); if (tags) tags.before(box); else row.append(box); }
+  if (box.dataset.w === words.join('|')) return;
+  box.dataset.w = words.join('|');
+  box.replaceChildren(el('span', { class: 'tov-label' }, '토브'), ...words.map(w => el('button', { type: 'button', class: 'tov-chip', onclick: e => {
+    e.stopPropagation();
+    openDict({ book: passage.book, chapter: passage.chapter, lang: 'ko', verses: [{ n: v, text: verseText(v) }], word: w });
+  } }, w)));
+}
+
 // ── 본문에 표시 칠하기
 export function paintStudy() {
   if (!passage) return;
   const marks = marksIn(state.hl, passage.book, passage.chapter);
   const noted = notesIn(notes, passage.book, passage.chapter);
   const asked = chapterQuestions(passage.book, passage.chapter);
-  const ko = VERSIONS[passage.shown[0].v].lang === 'ko', gloss = ko ? glossMode() : 'off', seen = new Set();
+  const ko = VERSIONS[passage.shown[0].v].lang === 'ko', gloss = ko ? glossMode() : 'off', seen = new Set(), tovSeen = new Set();
   // 낱말 표시를 바꿨으면 장 전체를 다시 (같은 낱말은 장에서 처음 한 번만 뜻을 위에)
   if ($('text').dataset.gloss !== gloss) { for (const t of $('text').querySelectorAll('.t[data-sig]')) delete t.dataset.sig; $('text').dataset.gloss = gloss; }
   for (const row of $('text').querySelectorAll('.verse')) {
@@ -90,6 +108,7 @@ export function paintStudy() {
       span.replaceChildren(...segments(verseText(v), mine, version).flatMap(([txt, c]) => { const inner = glossNodes(txt, ko, seen); return c ? [el('mark', { class: `hl-${c}` }, inner)] : inner; }));
       span.dataset.sig = sig;
     }
+    tovRow(row, v, ko && gloss !== 'off', tovSeen);
     const tags = row.querySelector('.tags');
     // 노트는 연결한 구절의 첫 절에 제목과 함께 (여러 절 노트는 그 범위 절에 옅은 줄)
     const list = noted[v] || [];
@@ -204,15 +223,7 @@ function glossNodes(text, ko, seen) {
   const re = /\S+/g;
   while ((m = re.exec(text))) {
     const [g] = glossOf(m[0]);
-    if (!g) {
-      // 토브성경 사전에 있는 낱말: 밑줄만 (누르면 뜻 창에서 자세히)
-      const tw = tovWordOf(m[0]);
-      if (!tw) continue;
-      if (m.index > at) out.push(text.slice(at, m.index));
-      out.push(el('span', { class: 'hw tov', title: '토브성경 사전: ' + tw, 'data-w': m[0] }, m[0]));
-      at = re.lastIndex;
-      continue;
-    }
+    if (!g) continue;
     const first = !seen.has(g[1]);
     seen.add(g[1]);
     if (m.index > at) out.push(text.slice(at, m.index));
