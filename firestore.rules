@@ -42,8 +42,24 @@ service cloud.firestore {
       allow list: if false;
       allow write: if owner();
     }
+    // 승인 목록: 앱 주인만 고치고, 본인은 자기가 승인됐는지만 확인합니다
     match /tovMembers/{email} {
       allow read, write: if owner();
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+    }
+    // 교인 사전 사용 신청: 본인이 이름·교회를 적어 한 번 내고, 앱 주인이 보고 승인하거나 지웁니다
+    match /tovRequests/{uid} {
+      allow read, delete: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'church', 'phone', 'note', 'at'])
+        && request.resource.data.keys().hasAll(['uid', 'email', 'name', 'church', 'at'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 50
+        && request.resource.data.church is string && request.resource.data.church.size() > 0 && request.resource.data.church.size() <= 80
+        && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 30))
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
+        && request.resource.data.at is int;
     }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {

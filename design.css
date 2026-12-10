@@ -1305,3 +1305,9 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .topics-card select{max-width:100%;min-height:44px;margin-block:8px}
 .topic-passage{border-radius:var(--radius, 14px);padding:16px;background:var(--surface-2);overflow-wrap:anywhere}
 .topic-controls{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+
+/* 교인 전용 토브 사전: 신청서와 관리 목록 */
+.tov-box { margin: .6rem 0; }
+.tov-req { display: grid; gap: .4rem; margin-top: .4rem; }
+.tov-list { list-style: none; padding: 0; display: grid; gap: .5rem; }
+.tov-list li { padding: .5rem .6rem; border: 1px solid var(--line, #ddd); border-radius: 10px; }

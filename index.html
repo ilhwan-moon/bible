@@ -477,9 +477,14 @@
     <h2>토브 사전 교인 관리</h2>
     <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
   </div>
-  <p class="small">여기서 승인한 구글 계정만 낱말을 누를 때 토브성경 사전 뜻을 봅니다. 사전은 한 낱말씩만 보이고 통째로 받아 갈 수 없습니다.</p>
-  <form id="tovAddForm" class="row"><input id="tovEmail" type="email" placeholder="교인 구글 이메일" autocomplete="off"><button class="primary">승인</button></form>
-  <ul id="tovMembers"></ul>
+  <p class="small">승인한 구글 계정만 낱말을 누를 때 토브성경 사전 뜻을 봅니다. 교인은 낱말 뜻 창에서 이름·교회를 적어 신청합니다. 사전은 한 낱말씩만 보이고 통째로 받아 갈 수 없습니다.</p>
+  <h3>새 신청</h3>
+  <ul id="tovRequests" class="tov-list"></ul>
+  <h3>승인한 교인</h3>
+  <ul id="tovMembers" class="tov-list"></ul>
+  <details><summary class="small">이메일로 직접 승인</summary>
+    <form id="tovAddForm" class="row"><input id="tovName" placeholder="이름" maxlength="50" autocomplete="off"><input id="tovEmail" type="email" placeholder="교인 구글 이메일" autocomplete="off"><button class="primary">승인</button></form>
+  </details>
   <label class="small">사전 올리기 (토브에서 받은 JSON, 새로 받았을 때만)<input id="tovFile" type="file" accept=".json,application/json"></label>
   <p id="tovStatus" role="status"></p>
 </dialog>

@@ -78,9 +78,21 @@ export async function initAuth(onChange) {
           progress(Math.min(i + 400, list.length), list.length);
         }
       },
-      members: async () => (await f.getDocsFromServer(f.collection(db, 'tovMembers'))).docs.map(d => d.id).sort(),
-      addMember: email => f.setDoc(f.doc(db, 'tovMembers', email), { at: Date.now() }),
+      members: async () => (await f.getDocsFromServer(f.collection(db, 'tovMembers'))).docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+      addMember: (email, info = {}) => f.setDoc(f.doc(db, 'tovMembers', email), { ...info, at: Date.now() }),
       removeMember: email => f.deleteDoc(f.doc(db, 'tovMembers', email)),
+      // 본인: 승인됐는지, 낸 신청서, 신청하기 / 앱 주인: 신청 목록, 승인(목록에 넣고 신청서 지움), 거절
+      isMember: async email => (await f.getDoc(f.doc(db, 'tovMembers', String(email).toLowerCase()))).exists(),
+      myRequest: async uid => (await f.getDoc(f.doc(db, 'tovRequests', uid))).data() || null,
+      request: req => f.setDoc(f.doc(db, 'tovRequests', req.uid), req),
+      requests: async () => (await f.getDocsFromServer(f.collection(db, 'tovRequests'))).docs.map(d => d.data()).sort((a, b) => a.at - b.at),
+      approve: req => {
+        const batch = f.writeBatch(db);
+        batch.set(f.doc(db, 'tovMembers', req.email), { name: req.name, church: req.church, ...(req.phone ? { phone: req.phone } : {}), at: Date.now() });
+        batch.delete(f.doc(db, 'tovRequests', req.uid));
+        return batch.commit();
+      },
+      reject: uid => f.deleteDoc(f.doc(db, 'tovRequests', uid)),
     },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };

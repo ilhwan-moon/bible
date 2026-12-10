@@ -389,7 +389,7 @@ initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
 initTovAdmin(() => ({ user, auth }));
-setTovRemote(() => (user && auth ? auth.tovApi : null));
+setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
 // 다른 기기에서 그 사이 고쳤으면(계정 쪽 updatedAt 이 마지막으로 본 것보다 새것) 먼저 합친 뒤 올립니다.

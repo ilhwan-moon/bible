@@ -26,3 +26,10 @@ test('승인 이메일은 소문자로, 형식이 틀리면 거절', () => {
   assert.equal(memberEmail('kim'), null);
   assert.equal(memberEmail('a/b@c.d'), null);
 });
+
+test('교인 사전 신청서: 이름·교회 필수, 이메일 소문자, 빈 칸은 뺀다', async () => {
+  const { makeTovRequest } = await import('../js/tov-share.js');
+  assert.equal(makeTovRequest({ uid: 'u', email: 'a@b.c', name: ' ', church: 'LA' }), null);
+  const r = makeTovRequest({ uid: 'u', email: 'Kim@Gmail.com', name: ' 김 ', church: 'LA 중앙교회', phone: '', note: '청년부' }, 5);
+  assert.deepEqual(r, { uid: 'u', email: 'kim@gmail.com', name: '김', church: 'LA 중앙교회', note: '청년부', at: 5 });
+});

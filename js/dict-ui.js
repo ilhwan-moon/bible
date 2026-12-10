@@ -2,7 +2,7 @@
 import { $, el } from './dom.js';
 import { addWord, candidates, glossOf, hasWord, listWords } from './study.js';
 import { refLabel, save, state, t } from './store.js';
-import { findTovAll, importTov } from './tov-local.js';
+import { findTovAll, importTov, requestTov, tovAccess } from './tov-local.js';
 
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
 let go = () => {};
@@ -39,9 +39,11 @@ function look(token, verse) {
   if (cur.lang === 'ko') {
     const selected = cur;
     const word = cur.word;
-    findTovAll(words).then(rows => {
+    findTovAll(words).then(async rows => {
       if (cur !== selected || cur.word !== word) return;
       cur.rows.push(...rows.map(r => ({ w: r.word, m: r.description, s: '토브성경 사전' })));
+      cur.tov = rows.length ? 'member' : await tovAccess();
+      if (cur !== selected || cur.word !== word) return;
       paint();
     }).catch(() => {});
   }
@@ -64,6 +66,7 @@ function paint() {
     ...cur.rows.map(row),
     cur.rows.length ? null : el('p', { class: 'small' }, t(cur.lang === 'ko' ? 'dictNone' : 'dictLinks')),
     el('div', { class: 'chips' }, links(cur.word, cur.lang).map(([name, href]) => el('a', { class: 'chip', href, target: '_blank', rel: 'noopener' }, name + ' ↗'))),
+    cur.lang === 'ko' ? tovBox() : null,
     cur.lang === 'ko' ? el('label', { class: 'small' }, '토브성경 사전 파일을 이 기기에 저장 (한 번만)',
       el('input', { type: 'file', accept: '.json,application/json', onchange: async e => {
         try { const count = await importTov(e.target.files[0]); alert(`${count}개 사전 항목을 이 기기에 저장했습니다.`); look(cur.word, cur.verse); }
@@ -71,6 +74,29 @@ function paint() {
       } })) : null,
     mine,
     cur.lang === 'ko' ? el('p', { class: 'small' }, t('dictCredit')) : null].flat().filter(Boolean));
+}
+
+// 교인 전용 토브 사전: 승인 전이면 신청서, 신청했으면 기다림 안내
+function tovBox() {
+  if (cur.tov === 'pending') return el('p', { class: 'small tov-box' }, '토브성경 사전(교인 전용) 신청을 받았습니다. 승인되면 낱말을 누를 때 토브 뜻이 함께 나옵니다.');
+  if (cur.tov === 'login') return el('p', { class: 'small tov-box' }, '교인은 로그인 후 토브성경 사전(교인 전용)을 신청할 수 있습니다.');
+  if (cur.tov !== 'none') return null;
+  const box = el('details', { class: 'tov-box' }, el('summary', {}, '토브성경 사전 보기 신청 (교인 전용)'));
+  const form = el('form', { class: 'tov-req', onsubmit: async e => {
+    e.preventDefault();
+    const d = Object.fromEntries(new FormData(e.target));
+    try { await requestTov(d); cur.tov = 'pending'; paint(); }
+    catch (err) { e.target.querySelector('.tov-msg').textContent = err.message; }
+  } },
+    el('p', { class: 'small' }, '관리자가 교인인지 확인한 뒤 승인합니다. 적어 주신 정보는 관리자만 봅니다.'),
+    el('input', { name: 'name', placeholder: '이름 (필수)', maxlength: '50', required: true, autocomplete: 'name' }),
+    el('input', { name: 'church', placeholder: '교회 (필수, 예: LA 중앙교회)', maxlength: '80', required: true }),
+    el('input', { name: 'phone', placeholder: '연락처 (선택)', maxlength: '30', autocomplete: 'tel' }),
+    el('input', { name: 'note', placeholder: '한마디 (선택, 예: 소속 부서)', maxlength: '300' }),
+    el('button', { class: 'primary' }, '신청하기'),
+    el('p', { class: 'small tov-msg', role: 'status' }));
+  box.append(form);
+  return box;
 }
 
 /** 단어장 (노트 화면의 세 번째 칸) */

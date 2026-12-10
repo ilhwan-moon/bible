@@ -23,3 +23,13 @@ export const memberEmail = text => {
   const e = String(text || '').trim().toLowerCase();
   return /^[^\s@/]+@[^\s@/]+\.[^\s@/]+$/.test(e) ? e : null;
 };
+
+/** 교인 사전 신청서. 이름·교회가 없으면 null. 칸을 바꾸면 firestore.rules 도 함께 */
+export function makeTovRequest({ uid, email, name, church, phone, note }, now = Date.now()) {
+  const clip = (v, n) => String(v || '').trim().slice(0, n);
+  const out = { uid, email: String(email || '').toLowerCase(), name: clip(name, 50), church: clip(church, 80), at: now };
+  if (!uid || !out.email || !out.name || !out.church) return null;
+  if (clip(phone, 30)) out.phone = clip(phone, 30);
+  if (clip(note, 300)) out.note = clip(note, 300);
+  return out;
+}

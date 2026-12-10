@@ -58,14 +58,37 @@ export async function findTov(words) {
 }
 
 // 교인 전용 토브 사전 (Firestore tov/{낱말}). 관리자가 승인한 계정만 한 낱말씩 읽습니다 (firestore.rules)
-let remote = () => null; // () => auth.tovApi | null
-export function setTovRemote(get) { remote = get; }
+let remote = () => null; // () => { api: auth.tovApi, user } | null
+let access = { uid: null, status: null }; // status: 'member' | 'pending' | 'none'
+export function setTovRemote(get) { remote = get; access = { uid: null, status: null }; }
 
 export async function findTovAll(words) {
   const local = await findTov(words).catch(() => []);
   if (local.length) return local;
-  const api = remote();
-  if (!api) return [];
-  const found = await Promise.all([...new Set(words)].map(w => api.get(w).catch(() => null)));
+  const r = remote();
+  if (!r) return [];
+  const found = await Promise.all([...new Set(words)].map(w => r.api.get(w).catch(() => null)));
   return found.flat().filter(Boolean);
+}
+
+/** 이 계정의 교인 사전 상태: 'login'(로그인 전) | 'member' | 'pending'(신청함) | 'none' */
+export async function tovAccess(fresh = false) {
+  const r = remote();
+  if (!r) return 'login';
+  if (!fresh && access.uid === r.user.uid && access.status) return access.status;
+  let status = 'none';
+  if (await r.api.isMember(r.user.email).catch(() => false)) status = 'member';
+  else if (await r.api.myRequest(r.user.uid).catch(() => null)) status = 'pending';
+  access = { uid: r.user.uid, status };
+  return status;
+}
+
+export async function requestTov(form) {
+  const r = remote();
+  if (!r) throw new Error('먼저 로그인해 주세요.');
+  const { makeTovRequest } = await import('./tov-share.js');
+  const req = makeTovRequest({ ...form, uid: r.user.uid, email: r.user.email });
+  if (!req) throw new Error('이름과 교회를 적어 주세요.');
+  await r.api.request(req);
+  access = { uid: r.user.uid, status: 'pending' };
 }
