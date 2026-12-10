@@ -202,6 +202,7 @@ button.link{border:0;background:none;min-height:40px;padding:4px 6px}
 .dc-w:hover,.dc-w:focus-visible{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .dc-row{display:flex;gap:10px;justify-content:space-between;align-items:center;border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;background:var(--card)}
 .dc-row button{flex:none}
+.dc-meaning{white-space:pre-line}
 .dc-own{display:flex;gap:8px;margin:10px 0}
 .dc-own input{flex:1}
 #dictOut .row input{flex:2}
