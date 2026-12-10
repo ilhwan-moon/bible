@@ -30,6 +30,37 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
       }
     }
+    // 교인 전용 토브성경 사전. 앱 주인이 승인한 이메일 계정만 한 낱말씩 읽습니다 (목록 조회는 막아 통째로 받아 가지 못하게).
+    // 올리기와 승인 목록 관리는 앱 주인만 합니다.
+    function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
+    function tovMember() {
+      return owner() || (request.auth != null && request.auth.token.email_verified == true
+        && exists(/databases/$(database)/documents/tovMembers/$(request.auth.token.email.lower())));
+    }
+    match /tov/{word} {
+      allow get: if tovMember();
+      allow list: if false;
+      allow write: if owner();
+    }
+    // 승인 목록: 앱 주인만 고치고, 본인은 자기가 승인됐는지만 확인합니다
+    match /tovMembers/{email} {
+      allow read, write: if owner();
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+    }
+    // 교인 사전 사용 신청: 본인이 이름·교회를 적어 한 번 내고, 앱 주인이 보고 승인하거나 지웁니다
+    match /tovRequests/{uid} {
+      allow read, delete: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['uid', 'email', 'name', 'church', 'phone', 'note', 'at'])
+        && request.resource.data.keys().hasAll(['uid', 'email', 'name', 'church', 'at'])
+        && request.resource.data.uid == uid
+        && request.resource.data.email == request.auth.token.email.lower()
+        && request.resource.data.name is string && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 50
+        && request.resource.data.church is string && request.resource.data.church.size() > 0 && request.resource.data.church.size() <= 80
+        && (!('phone' in request.resource.data) || (request.resource.data.phone is string && request.resource.data.phone.size() <= 30))
+        && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
+        && request.resource.data.at is int;
+    }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {
       function marker() { return /databases/$(database)/documents/churches/$(church)/days/$(day)/readers/$(request.auth.uid); }
