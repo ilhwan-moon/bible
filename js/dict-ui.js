@@ -2,16 +2,19 @@
 import { $, el } from './dom.js';
 import { addWord, candidates, glossOf, hasWord, listWords } from './study.js';
 import { refLabel, save, state, t } from './store.js';
+import { findTov, importTov } from './tov-local.js';
 
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
 let go = () => {};
 const GLOSS_SOURCE = { ko: '성경 낱말 풀이', en: 'Bible glossary', es: 'Glosario bíblico' };
+const TOV_DICTIONARY = 'https://bible.jbch.org/dic.php';
 
 function links(word, lang) {
   const q = encodeURIComponent(word);
   if (lang === 'ko') return [
     ['우리말샘', `https://opendict.korean.go.kr/search/searchResult?query=${q}`],
     ['표준국어대사전', `https://stdict.korean.go.kr/search/searchResult.do?searchKeyword=${q}`],
+    ['토브성경 사전 열기', TOV_DICTIONARY],
   ];
   if (lang === 'es') return [['RAE', `https://dle.rae.es/${q}`], ['WordReference', `https://www.wordreference.com/es/en/translation.asp?spen=${q}`]];
   return [['Merriam-Webster', `https://www.merriam-webster.com/dictionary/${q}`], ['네이버 영어사전', `https://en.dict.naver.com/#/search?query=${q}`]];
@@ -33,6 +36,15 @@ function look(token, verse) {
   cur.verse = verse;
   cur.rows = cur.lang === 'ko' ? glossOf(token).map(g => ({ w: g[1], m: g[2], s: GLOSS_SOURCE[state.lang] })) : [];
   paint();
+  if (cur.lang === 'ko') {
+    const selected = cur;
+    const word = cur.word;
+    findTov(words).then(rows => {
+      if (cur !== selected || cur.word !== word) return;
+      cur.rows.push(...rows.map(r => ({ w: r.word, m: r.description, s: '토브성경 사전' })));
+      paint();
+    }).catch(() => {});
+  }
 }
 
 function paint() {
@@ -41,10 +53,10 @@ function paint() {
     const entry = { ...r, ...base, x: cur.verse?.text || '' };
     const saved = hasWord(state.words, entry);
     return el('div', { class: 'dc-row' },
-      el('div', {}, el('b', {}, r.w), el('div', {}, r.m), el('div', { class: 'small' }, r.s)),
+      el('div', {}, el('b', {}, r.w), el('div', { class: 'dc-meaning' }, r.m), el('div', { class: 'small' }, r.s)),
       el('button', { type: 'button', disabled: saved, onclick: () => { addWord(state.words, { ...entry, memo: '' }); save(); paint(); } }, saved ? '✓ ' + t('wordSaved') : '⭐ ' + t('wordSave')));
   };
-  const form = el('form', { class: 'row', onsubmit: e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) { cur.word = q; cur.rows = cur.lang === 'ko' ? glossOf(q).map(g => ({ w: g[1], m: g[2], s: GLOSS_SOURCE[state.lang] })) : []; paint(); } } },
+  const form = el('form', { class: 'row', onsubmit: e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) look(q, cur.verse); } },
     el('input', { name: 'q', value: cur.word, enterkeyhint: 'search', 'aria-label': t('dictFind') }), el('button', { class: 'primary' }, t('dictFind')));
   const mine = el('form', { class: 'dc-own', onsubmit: e => { e.preventDefault(); const m = e.target.m.value.trim(); if (!m) return; addWord(state.words, { w: cur.word, m, s: t('wordMine'), ...base, x: cur.verse?.text || '', memo: '' }); save(); e.target.reset(); paint(); } },
     el('input', { name: 'm', placeholder: t('wordOwn'), autocomplete: 'off' }), el('button', {}, '⭐ ' + t('wordSave')));
@@ -52,6 +64,11 @@ function paint() {
     ...cur.rows.map(row),
     cur.rows.length ? null : el('p', { class: 'small' }, t(cur.lang === 'ko' ? 'dictNone' : 'dictLinks')),
     el('div', { class: 'chips' }, links(cur.word, cur.lang).map(([name, href]) => el('a', { class: 'chip', href, target: '_blank', rel: 'noopener' }, name + ' ↗'))),
+    cur.lang === 'ko' ? el('label', { class: 'small' }, '토브성경 사전 파일을 이 기기에 저장 (한 번만)',
+      el('input', { type: 'file', accept: '.json,application/json', onchange: async e => {
+        try { const count = await importTov(e.target.files[0]); alert(`${count}개 사전 항목을 이 기기에 저장했습니다.`); look(cur.word, cur.verse); }
+        catch (error) { alert(error.message); }
+      } })) : null,
     mine,
     cur.lang === 'ko' ? el('p', { class: 'small' }, t('dictCredit')) : null].flat().filter(Boolean));
 }

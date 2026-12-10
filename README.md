@@ -1,5 +1,11 @@
 # bible
 
+## 토브성경 개인 오프라인 사전
+- 토브성경에 로그인한 브라우저에서 공식 사전 다운로드 주소 `https://bible.jbch.org/inc/api_bible.php?mode=download_dic`를 열어 JSON 파일을 저장합니다.
+- 매일 성경의 한국어 사전 창에서 이 파일을 한 번 선택하면 해당 기기의 IndexedDB에 저장되어 이후 오프라인으로 뜻을 볼 수 있습니다.
+- 파일과 사전 본문은 저장소·서버·계정 동기화에 올리지 않습니다. 다른 기기에서는 각 기기에서 별도로 가져와야 합니다.
+- 공식 내려받기 JSON은 설명 본문만 포함합니다. 사진과 지도 좌표는 이 경로에서 제공되지 않습니다.
+
 매일 성경(임시 이름) — https://ilhwan-moon.github.io/bible/ · 설계: [docs/SPEC.md](docs/SPEC.md)
 
 ## 1단계
