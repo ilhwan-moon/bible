@@ -361,6 +361,12 @@ body.selecting .tabbar{display:none}
 .hl-auto-bar .small{margin-left:4px}
 #hlAuto[aria-pressed=true]{background:#facc15;color:#22201c;border-color:#d4a017}
 .ct-wrap{overflow-x:auto}
+.ct-weeks{display:grid;gap:8px}
+.ct-week{border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--card)}
+.ct-week summary{display:flex;align-items:center;gap:8px;min-height:48px;padding:10px 14px;cursor:pointer;font-weight:700}
+.ct-week summary b{color:var(--accent);font-size:13px}
+.ct-week summary small{margin-left:auto;color:var(--muted);font-weight:500}
+.ct-week .ct-wrap{padding:0 8px 8px}
 .ct{width:100%;border-collapse:collapse;font-size:14px}
 .ct td{border-top:1px solid var(--line);padding:6px 4px;vertical-align:top}
 .ct tr.now{background:color-mix(in srgb,var(--accent) 10%,transparent)}

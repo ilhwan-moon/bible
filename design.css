@@ -125,6 +125,14 @@ body[data-view=read] header{box-shadow:0 1px 0 var(--line)}
 .resume .grow strong{font-size:17px;font-weight:650;letter-spacing:-.02em}
 .resume .btn{height:40px;min-height:40px;padding:0 16px;font-size:14px}
 .church-line{font-size:13px;color:var(--muted)}
+.church-readers{padding:12px 16px}
+.church-readers-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.church-history-toggle{min-height:40px;padding:4px 8px;font-size:13px}
+.church-history{display:flex;gap:4px;overflow-x:auto;padding:15px 0 2px;margin-top:8px;border-top:1px solid var(--line)}
+.church-history[hidden]{display:none}
+.church-history-day{flex:1 0 34px;min-width:34px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:4px;font-size:11px}
+.church-history-day i{display:block;width:18px;min-height:3px;border-radius:4px 4px 0 0;background:var(--accent)}
+.church-history-day small{font-size:10px;color:var(--muted);white-space:nowrap}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:14px}
 .day{display:grid;justify-items:center;gap:6px;font-size:11px;color:var(--ink-3);font-weight:500;box-shadow:none;background:none;min-height:0;padding:2px 0}
 .day i{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);font-style:normal;font-size:13px;font-weight:600;color:var(--muted)}
@@ -399,9 +407,11 @@ label.inline span{color:var(--fg);font-size:14px}
   header,main{max-width:min(1400px,100%)}
   #text{max-width:calc(600px * var(--cols,1) + 300px)}
   .page,#viewToday{max-width:min(1400px,100%);padding-left:24px;padding-right:24px}
-  #todayBox{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 20px;align-items:start}
-  #todayBox>*{min-width:0;margin:0}
-  #todayBox>*:first-child{grid-column:1/-1}
+  #todayBox{columns:2;column-gap:20px}
+  #todayBox>*{break-inside:avoid;min-width:0;margin:0 0 14px}
+  #todayBox>*:first-child,#todayBox>.today-chosen{column-span:all}
+  #todayBox>.hero{min-height:300px}
+  #todayBox .church-feed .yt-frame{height:clamp(220px,25vw,300px);aspect-ratio:auto}
   #todayBox>[hidden]{display:none}
   .selbar{max-width:900px}
 }

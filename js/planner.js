@@ -133,6 +133,13 @@ export async function churchLine(now = today()) {
   try { return '⛪ ' + fill(t('churchToday'), { church: church.name[state.lang], n: await churchCounter(church.id, now) }); } catch { return ''; }
 }
 
+/** 최근 날짜별 교회 읽기 인원. 사용자가 이력을 펼칠 때만 조회합니다. */
+export async function churchHistory(dates) {
+  const church = CHURCHES.find(c => c.id === state.church);
+  if (!church || !state.churchCount || !churchCounter) return [];
+  return Promise.all(dates.map(async date => ({ date, count: await churchCounter(church.id, date) })));
+}
+
 const refOf = k => { const [book, chapter] = k.split('.').map(Number); return { book, chapter }; };
 const open = r => () => { go(r); };
 
