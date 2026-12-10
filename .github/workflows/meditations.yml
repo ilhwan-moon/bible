@@ -20,6 +20,7 @@ jobs:
       - name: 공개 메타데이터 브랜치 갱신
         run: |
           cp data/meditations.json "$RUNNER_TEMP/meditations.json"
+          git restore data/meditations.json
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           if git ls-remote --exit-code --heads origin meditations-feed; then
