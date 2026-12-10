@@ -63,8 +63,6 @@ function paintMarks() {
   recentRow.hidden = !recent.length;
   recentRow.replaceChildren(el('span', { class: 'recent-label' }, t('histReads')),
     ...recent.map(r => el('button', { type: 'button', class: 'recent-link', 'aria-label': refLabel(r), onclick: () => go(r) }, shortRef(r))));
-  $('mark').replaceChildren(icon('bookmark', 16), on ? t('bookmarkOn') : t('bookmarkAdd'));
-  $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
   $('inkToggle').replaceChildren(icon(inkOn() ? 'book' : 'pen', 15), inkOn() ? t('inkToRead') : t('inkMode'));
   $('inkToggle').setAttribute('aria-pressed', String(inkOn()));
@@ -386,7 +384,6 @@ document.addEventListener('marks', paintMarks);
 $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('mark').onclick = () => toggleMark(null);
 $('inkToggle').onclick = () => setInk(!inkOn());
 document.addEventListener('inkmode', () => { paintMarks(); renderText(); });
 $('readMark').onclick = () => {
