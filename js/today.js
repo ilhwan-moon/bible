@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { topicsCard } from './topics.js';
 import { schoolCard } from './school.js';
 import { churchCard } from './church.js';
+import { meditationsCard } from './meditations.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes, noteLabel } from './study.js';
@@ -172,7 +173,7 @@ export async function renderToday() {
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
   const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
-  $('todayBox').replaceChildren(...[votd, ...(chosen.length ? [verses] : []), resume, church, week, mine, feed, school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
+  $('todayBox').replaceChildren(...[votd, ...(chosen.length ? [verses] : []), resume, meditationsCard(), church, week, mine, feed, school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }
