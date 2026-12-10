@@ -44,6 +44,7 @@ export async function importTov(file) {
   const database = await db();
   await operation(database, 'readwrite', store => store.put(rows, 'entries'));
   entriesPromise = Promise.resolve(rows);
+  indexFor = null; // 본문 밑줄 목록도 새로
   return rows.length;
 }
 
@@ -118,10 +119,12 @@ export function tovWordOf(token) {
 }
 
 /** 목록을 받아 둡니다. 새로 생기면 true (본문을 다시 그리라는 뜻) */
-export async function loadTovIndex() {
+let triedAt = 0;
+export async function loadTovIndex(force = false) {
   const r = remote(), key = r?.user.uid || 'local';
-  if (indexFor === key) return false;
-  indexFor = key;
+  // 받은 목록이 있으면 그대로. 비어 있으면(아직 승인 전·사전 올리기 전) 1분마다 다시 시도
+  if (!force && indexFor === key && (tovIndexLoaded() || Date.now() - triedAt < 60000)) return false;
+  indexFor = key; triedAt = Date.now();
   const local = await entries().catch(() => []);
   let words = local.map(x => x.word);
   if (!words.length && r) words = await r.api.index().catch(() => []);
