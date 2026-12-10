@@ -2,7 +2,7 @@
 import { BOOKS } from './books.js';
 import { VERSIONS, loadBook, verseVersion } from './data.js';
 import { $, el } from './dom.js';
-import { churchLine, openPlanner } from './planner.js';
+import { churchHistory, churchLine, openPlanner } from './planner.js';
 import { addDays, planEnd, planName, prepare, today, weekday } from './plans.js';
 import { icon } from './icons.js';
 import { topicsCard } from './topics.js';
@@ -134,8 +134,28 @@ export async function renderToday() {
       : [grid(items)]) : [el('p', { class: 'rd-rest' }, icon('sun', 18), t('noToday'))];
     week.replaceChildren(head, days, ...(items.length ? [prog] : []), ...todos, foot);
   }, () => week.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
-  const church = el('p', { class: 'small church-line' });
-  churchLine(now).then(s => { church.textContent = s; church.hidden = !s; });
+  const churchLineText = el('span', { class: 'church-line' });
+  const history = el('div', { class: 'church-history', hidden: true });
+  const historyBtn = el('button', { type: 'button', class: 'link church-history-toggle', 'aria-expanded': 'false', onclick: async () => {
+    const opening = history.hidden;
+    history.hidden = !opening;
+    historyBtn.setAttribute('aria-expanded', String(opening));
+    historyBtn.textContent = t(opening ? 'churchHistoryClose' : 'churchHistoryOpen');
+    if (!opening || history.dataset.loaded) return;
+    history.replaceChildren(el('p', { class: 'small' }, t('loading')));
+    try {
+      const dates = Array.from({ length: 14 }, (_, i) => addDays(now, i - 13));
+      const rows = await churchHistory(dates);
+      const max = Math.max(1, ...rows.map(r => r.count));
+      history.replaceChildren(...rows.map(r => el('div', { class: 'church-history-day', 'aria-label': `${r.date} · ${r.count}` },
+        el('b', {}, String(r.count)), el('i', { style: `height:${Math.max(3, r.count / max * 72)}px` }),
+        el('small', {}, `${Number(r.date.slice(5, 7))}/${Number(r.date.slice(8))}`))));
+      history.dataset.loaded = 'true';
+    } catch { history.replaceChildren(el('p', { class: 'small' }, t('error'))); }
+  } }, t('churchHistoryOpen'));
+  const church = card('church-readers', el('div', { class: 'church-readers-head' }, churchLineText, historyBtn), history);
+  church.hidden = true;
+  churchLine(now).then(s => { churchLineText.textContent = s; church.hidden = !s; });
 
   // 최근 형광펜 · 노트
   const marks = listMarks(state.hl).filter(m => m.t).sort((a, b) => b.t - a.t).slice(0, 3);
