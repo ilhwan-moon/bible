@@ -50,8 +50,8 @@ body[data-view=read] .bar-top{display:none}
 body[data-view=read] header{box-shadow:0 1px 0 var(--line)}
 .read-bar{margin:0}
 .where-row{grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:4px}
-.where{box-shadow:none;background:none;height:40px;min-height:40px;display:flex;align-items:center;justify-content:center;gap:4px;font-size:17px;font-weight:650;letter-spacing:-.02em}
-.where .ic{color:var(--ink-3)}
+.where{box-shadow:none;background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);height:44px;min-height:44px;min-width:0;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:clamp(16px,4.8vw,20px);font-weight:750;letter-spacing:-.02em}
+.where .ic{color:var(--accent)}
 .read-tools{display:block;margin-top:6px}
 .quick-find{height:40px;margin-bottom:8px}
 .quick-find input{min-height:0}
