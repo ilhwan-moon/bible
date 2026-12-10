@@ -1,4 +1,4 @@
-// JBCH 단상 공개 목록의 제목·날짜·링크만 수집합니다. 본문·사진은 저장하지 않습니다.
+// JBCH 단상 공개 목록의 제목·날짜·링크·사진 주소만 수집합니다. 본문·사진 파일은 저장하지 않습니다.
 import { writeFile, mkdir } from 'node:fs/promises';
 
 const origin = 'https://jbch.org';
@@ -18,14 +18,15 @@ const html = await page(`${base}process.php`, {
 if (!html.startsWith('@@ok@@')) throw new Error('단상 목록 응답 형식이 바뀌었습니다.');
 const cards = [...html.matchAll(/<div class='col-3 post post_(\d+)[\s\S]*?(?=<div class='col-3 post post_|@@$)/g)].map(m => {
   const date = m[0].match(/<h7[^>]*>(\d{4}-\d{2}-\d{2})<\/h7>/)?.[1];
-  return date ? { id: m[1], date } : null;
+  const image = m[0].match(/background-image:url\('([^']+)'\)/)?.[1] || '';
+  return date ? { id: m[1], date, image: /^https:\/\/common\.jbch\.org\//.test(image) ? image : '' } : null;
 }).filter(Boolean);
 if (cards.length < 4) throw new Error('단상 목록을 충분히 읽지 못했습니다.');
-const items = await Promise.all(cards.map(async ({ id, date }) => {
+const items = await Promise.all(cards.map(async ({ id, date, image }) => {
   const html = await page(`${base}view.php?bbsUid=${id}&cId=437`);
   const title = decode(html.match(/<meta property='og:title' content='([^']*)'/)?.[1] || '').replace(/^단상[_\s]*\d+\s*/, '').trim();
   if (!title) throw new Error(`단상 ${id} 제목을 읽지 못했습니다.`);
-  return { id, title, date, url: `${base}view.php?bbsUid=${id}&cId=437` };
+  return { id, title, date, image, url: `${base}view.php?bbsUid=${id}&cId=437` };
 }));
 await mkdir('data', { recursive: true });
 await writeFile('data/meditations.json', JSON.stringify({ source: `${base}list.php?cId=437`, updated: new Date().toISOString(), items }, null, 2) + '\n');

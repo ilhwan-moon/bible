@@ -21,7 +21,6 @@ import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
-import { renderMeditations } from './meditations.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
@@ -36,7 +35,6 @@ import { SIZES } from './brand.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
 let auth = null, user = null, request = 0;
-renderMeditations();
 
 const findMark = (book, chapter, verse) => state.marks.findIndex(m => m.book === book && m.chapter === chapter && (m.verse || null) === verse);
 const shortRef = r => state.lang === 'ko' ? `${BOOKS[r.book][4]} ${r.chapter}${r.verse ? ':' + r.verse : ''}` : refLabel(r);
