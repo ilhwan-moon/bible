@@ -1,7 +1,8 @@
 // 앱 주인 전용: 교인 전용 토브 사전 신청 확인·승인, 승인한 교인 관리, 사전 올리기 (설정 → 「토브 사전 교인 관리」)
 import { $, el } from './dom.js';
 import { isAdmin } from './feedback.js';
-import { readTovFile } from './tov-local.js';
+import { loadTovIndex, readTovFile } from './tov-local.js';
+import { paintStudy } from './study-ui.js';
 import { groupTov, memberEmail } from './tov-share.js';
 
 let session = () => ({});
@@ -61,6 +62,7 @@ export function initTovAdmin(getSession) {
       say(`${groups.size}개 낱말을 올리는 중…`);
       await api().upload(groups, (done, all) => say(`${done} / ${all}개 낱말 올림`));
       say(`${groups.size}개 낱말을 올렸습니다. 승인한 교인은 이제 낱말을 누르면 토브 사전 뜻을 봅니다.`);
+      if (await loadTovIndex(true)) paintStudy(); // 내 화면 밑줄도 바로
     } catch (err) { say('올리지 못했습니다: ' + err.message); }
     e.target.value = '';
   };

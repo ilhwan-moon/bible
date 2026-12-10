@@ -11,7 +11,7 @@ import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { findRefs, verseRef, parseRef } from './ref.js';
 import { glossOf } from './study.js';
-import { tovWordOf } from './tov-local.js';
+import { loadTovIndex, tovWordOf } from './tov-local.js';
 import { carryActs, cleanActs, meetingText, newId } from './study.js';
 import { actLine as actText, checkAct, composeForm, formTemplate, headKey, headName, isBlankLine, isForm, pruneForm, readForm, sectionText, summaryLine } from './form.js';
 import { BODY_MAX, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
@@ -135,6 +135,7 @@ function refreshPeek() {
 
 /** 장을 새로 그렸을 때 (app.js) */
 export function setPassage(p) {
+  loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {}); // 토브 낱말 목록이 아직 없으면 다시 받아 보기
   if (!passage || p.book !== passage.book || p.chapter !== passage.chapter) { sel.clear(); part = null; }
   passage = p;
   paintStudy();
