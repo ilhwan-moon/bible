@@ -82,7 +82,7 @@ function tovRow(row, v, on, seenWords) {
   if (!box) { box = el('div', { class: 'tov-words' }); const tags = row.querySelector('.tags'); if (tags) tags.before(box); else row.append(box); }
   if (box.dataset.w === words.join('|')) return;
   box.dataset.w = words.join('|');
-  box.replaceChildren(el('span', { class: 'tov-label' }, '토브'), ...words.map(w => el('button', { type: 'button', class: 'tov-chip', onclick: e => {
+  box.replaceChildren(...words.map(w => el('button', { type: 'button', class: 'tov-chip', 'aria-label': w + ' 뜻 보기', onclick: e => {
     e.stopPropagation();
     openDict({ book: passage.book, chapter: passage.chapter, lang: 'ko', verses: [{ n: v, text: verseText(v) }], word: w });
   } }, w)));
