@@ -1,9 +1,9 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v78';
+const CACHE = 'dailybible-v79';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'design.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
-  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'tov-local', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form'].map(n => `js/${n}.js`),
-  'icons/icon-180.png', 'icons/icon-192.png'];
+  ...['app', 'auth', 'books', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'tov-local', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form', 'topics'].map(n => `js/${n}.js`),
+  'data/church/lacc-topics.json', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
   await (await caches.open(CACHE)).addAll(SHELL.map(u => new Request(u, { cache: 'reload' })));
@@ -45,7 +45,8 @@ self.addEventListener('fetch', e => {
   const font = url.hostname === 'fonts.googleapis.com' || url.hostname === 'fonts.gstatic.com' || (url.hostname === 'www.gstatic.com' && url.pathname.startsWith('/firebasejs/'));
   const ours = url.origin === location.origin && url.pathname.startsWith(base) && !url.pathname.startsWith(base + 'data/') && !url.pathname.startsWith(base + 'video/');
   const plan = url.pathname.endsWith('/jungang-bulletin/data/reading-plan.json');
+  const topics = url.href === new URL('data/church/lacc-topics.json', location.href).href;
   if (font) e.respondWith(caches.match(e.request).then(hit => hit || fetch(e.request).then(res => keep(e, res))));
   // 화면 파일은 브라우저 캐시(최대 10분)를 건너뛰고 확인해, 새 버전의 파일이 섞이지 않게 합니다
-  else if (ours || plan) e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => keep(e, res)).catch(async () => (await caches.match(e.request)) || Response.error()));
+  else if (ours || plan || topics) e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(res => keep(e, res)).catch(async () => (await caches.match(e.request)) || Response.error()));
 });
