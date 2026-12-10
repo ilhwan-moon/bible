@@ -25,7 +25,7 @@ export function meditationsCard() {
     grid.replaceChildren(...items.map(x => {
       const image = /^https:\/\/common\.jbch\.org\//.test(x.image || '') ? x.image : '';
       return el('a', { class: 'meditation-card', href: `https://jbch.org/ko/mcontent/view.php?bbsUid=${x.id}&cId=437`, target: '_blank', rel: 'noopener' },
-        image ? el('img', { src: image, alt: '', loading: 'lazy' }) : el('span', { class: 'meditation-image-empty' }),
+        image ? el('img', { src: image, alt: '', loading: 'eager', decoding: 'async' }) : el('span', { class: 'meditation-image-empty' }),
         el('span', { class: 'meditation-card-body' }, el('b', {}, x.title), el('small', {}, x.date.replaceAll('-', '.'))));
     }));
   }).catch(() => { grid.replaceChildren(el('a', { href: list, target: '_blank', rel: 'noopener' }, '단상 원본 사이트에서 보기 ↗')); });
