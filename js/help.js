@@ -14,7 +14,7 @@ try {
 } catch {}
 
 const words = () => HELP[state.lang];
-const shot = (name, alt) => el('img', { class: 'help-shot', src: `img/help/${state.lang}/${name}.webp`, alt, decoding: 'async', onerror: e => { e.target.hidden = true; } });
+const shot = (name, alt) => el('img', { class: 'help-shot', src: `img/help/${state.lang}/${name}.webp?v=96`, alt, decoding: 'async', onerror: e => { e.target.hidden = true; } });
 
 /** 지금 화면에 맞는 사용법 항목 */
 function topicHere() {
@@ -54,7 +54,7 @@ function paintHelp(topic) {
 }
 
 // 데모 영상: 열 때만 받아 옵니다 (sw.js 는 video/ 를 저장하지 않습니다)
-const VIDEO = 'video/demo.mp4', POSTER = 'video/demo-poster.jpg';
+const VIDEO = 'video/demo.mp4?v=96', POSTER = 'video/demo-poster.jpg?v=96';
 function openVideo() {
   const { ui } = words(), v = $('demoVideo');
   $('videoTitle').textContent = ui.videoTitle;
