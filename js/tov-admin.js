@@ -21,7 +21,7 @@ async function paint() {
     badge(reqs.length);
     $('tovRequests').replaceChildren(...(reqs.length ? reqs.map(r => el('li', { class: 'tov-card' },
       el('b', {}, r.name), ` · ${r.church}`, el('div', { class: 'small' }, `${r.email}${r.phone ? ' · ' + r.phone : ''} · ${when(r.at)} 신청`),
-      r.note ? el('div', { class: 'small' }, r.note) : null,
+      r.note ? el('div', { class: 'small' }, '소속: ' + r.note) : null,
       el('div', { class: 'row' },
         el('button', { type: 'button', class: 'primary', onclick: async () => { await a.approve(r); say(`${r.name}님을 승인했습니다.`); paint(); } }, '승인'),
         el('button', { type: 'button', onclick: async () => { if (!confirm(`${r.name}님의 신청을 거절(삭제)할까요?`)) return; await a.reject(r.uid); paint(); } }, '거절')))) :
