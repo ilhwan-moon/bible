@@ -398,6 +398,7 @@ label.inline span{color:var(--fg);font-size:14px}
   #todayBox>*{break-inside:avoid;min-width:0;margin:0 0 14px}
   #todayBox>*:first-child,#todayBox>.today-chosen{column-span:all}
   #todayBox>.hero{min-height:300px}
+  #todayBox .church-feed .yt-frame{height:clamp(220px,25vw,300px);aspect-ratio:auto}
   #todayBox>[hidden]{display:none}
   .selbar{max-width:900px}
 }
