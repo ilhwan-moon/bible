@@ -77,7 +77,9 @@ export async function initAuth(onChange) {
           await batch.commit();
           progress(Math.min(i + 400, list.length), list.length);
         }
+        await f.setDoc(f.doc(db, 'tovIndex', 'words'), { w: list.map(([id]) => id).join('|') }); // 본문 밑줄용 낱말 목록
       },
+      index: async () => String((await f.getDoc(f.doc(db, 'tovIndex', 'words'))).data()?.w || '').split('|').filter(Boolean),
       members: async () => (await f.getDocsFromServer(f.collection(db, 'tovMembers'))).docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
       addMember: (email, info = {}) => f.setDoc(f.doc(db, 'tovMembers', email), { ...info, at: Date.now() }),
       removeMember: email => f.deleteDoc(f.doc(db, 'tovMembers', email)),

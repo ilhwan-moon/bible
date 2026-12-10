@@ -1,4 +1,5 @@
 // The user's own Tov Bible download stays in this browser's IndexedDB.
+import { candidates } from './study.js';
 const NAME = 'dailybible-tov';
 let entriesPromise;
 
@@ -93,10 +94,38 @@ export async function requestTov(form) {
   access = { uid: r.user.uid, status: 'pending' };
 }
 
-/** 로그인할 때 자동 신청: 아직 승인·신청 전이면 구글 이름과 설정의 교회로 신청서를 냅니다 */
-export async function autoRequestTov(churchName) {
+/** 로그인할 때: 아직 승인·신청 전이면 실명·교회·소속을 묻는 창을 한 번 띄웁니다.
+ *  ask(기본값) → { name, church, note, phone } | null(건너뜀). 건너뛰어도 구글 이름으로 신청은 들어갑니다 */
+export async function autoRequestTov(churchName, ask) {
   const r = remote();
   if (!r || (await tovAccess(true)) !== 'none') return;
-  const name = (r.user.displayName || String(r.user.email || '').split('@')[0] || '').trim();
-  await requestTov({ name, church: churchName || '교회 미선택' });
+  const google = (r.user.displayName || String(r.user.email || '').split('@')[0] || '').trim();
+  const base = { name: google, church: churchName || '' };
+  const got = ask ? await ask(base) : null;
+  await requestTov(got && got.name?.trim() ? { ...got, church: got.church?.trim() || churchName || '교회 미선택' }
+    : { name: google, church: churchName || '교회 미선택' });
+}
+
+// 본문 표시용 낱말 목록 (뜻은 없이 낱말만, tovIndex/words). 승인 교인이나 기기에 사전을 넣은 사람만
+let index = null, indexFor = null;
+export function tovIndexLoaded() { return Boolean(index && index.size); }
+
+/** 어절이 토브 사전에 있으면 그 낱말, 없으면 null (목록을 아직 안 받았으면 null) */
+export function tovWordOf(token) {
+  if (!index || !index.size) return null;
+  for (const w of candidates(token)) if (index.has(w)) return w;
+  return null;
+}
+
+/** 목록을 받아 둡니다. 새로 생기면 true (본문을 다시 그리라는 뜻) */
+export async function loadTovIndex() {
+  const r = remote(), key = r?.user.uid || 'local';
+  if (indexFor === key) return false;
+  indexFor = key;
+  const local = await entries().catch(() => []);
+  let words = local.map(x => x.word);
+  if (!words.length && r) words = await r.api.index().catch(() => []);
+  const had = tovIndexLoaded();
+  index = new Set(words);
+  return tovIndexLoaded() || had;
 }

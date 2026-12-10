@@ -23,8 +23,9 @@ import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
-import { autoRequestTov, setTovRemote } from './tov-local.js';
+import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
+import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
@@ -429,7 +430,8 @@ async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
   refreshTovAdmin();
-  if (u && !DEMO) autoRequestTov(churchOf(state.church)?.name?.ko).catch(() => {});
+  loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {});
+  if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
   if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);

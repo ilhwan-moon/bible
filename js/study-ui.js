@@ -11,6 +11,7 @@ import { setMyVerse } from './study.js';
 import { today } from './plans.js';
 import { findRefs, verseRef, parseRef } from './ref.js';
 import { glossOf } from './study.js';
+import { tovWordOf } from './tov-local.js';
 import { carryActs, cleanActs, meetingText, newId } from './study.js';
 import { actLine as actText, checkAct, composeForm, formTemplate, headKey, headName, isBlankLine, isForm, pruneForm, readForm, sectionText, summaryLine } from './form.js';
 import { BODY_MAX, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
@@ -202,7 +203,15 @@ function glossNodes(text, ko, seen) {
   const re = /\S+/g;
   while ((m = re.exec(text))) {
     const [g] = glossOf(m[0]);
-    if (!g) continue;
+    if (!g) {
+      // 토브성경 사전에 있는 낱말: 밑줄만 (누르면 뜻 창에서 자세히)
+      const tw = tovWordOf(m[0]);
+      if (!tw) continue;
+      if (m.index > at) out.push(text.slice(at, m.index));
+      out.push(el('span', { class: 'hw tov', title: '토브성경 사전: ' + tw, 'data-w': m[0] }, m[0]));
+      at = re.lastIndex;
+      continue;
+    }
     const first = !seen.has(g[1]);
     seen.add(g[1]);
     if (m.index > at) out.push(text.slice(at, m.index));
