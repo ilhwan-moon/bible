@@ -1,4 +1,5 @@
 // The user's own Tov Bible download stays in this browser's IndexedDB.
+import { candidates } from './study.js';
 const NAME = 'dailybible-tov';
 let entriesPromise;
 
@@ -103,4 +104,28 @@ export async function autoRequestTov(churchName, ask) {
   const got = ask ? await ask(base) : null;
   await requestTov(got && got.name?.trim() ? { ...got, church: got.church?.trim() || churchName || '교회 미선택' }
     : { name: google, church: churchName || '교회 미선택' });
+}
+
+// 본문 표시용 낱말 목록 (뜻은 없이 낱말만, tovIndex/words). 승인 교인이나 기기에 사전을 넣은 사람만
+let index = null, indexFor = null;
+export function tovIndexLoaded() { return Boolean(index && index.size); }
+
+/** 어절이 토브 사전에 있으면 그 낱말, 없으면 null (목록을 아직 안 받았으면 null) */
+export function tovWordOf(token) {
+  if (!index || !index.size) return null;
+  for (const w of candidates(token)) if (index.has(w)) return w;
+  return null;
+}
+
+/** 목록을 받아 둡니다. 새로 생기면 true (본문을 다시 그리라는 뜻) */
+export async function loadTovIndex() {
+  const r = remote(), key = r?.user.uid || 'local';
+  if (indexFor === key) return false;
+  indexFor = key;
+  const local = await entries().catch(() => []);
+  let words = local.map(x => x.word);
+  if (!words.length && r) words = await r.api.index().catch(() => []);
+  const had = tovIndexLoaded();
+  index = new Set(words);
+  return tovIndexLoaded() || had;
 }
