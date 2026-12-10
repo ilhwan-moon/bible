@@ -147,7 +147,7 @@ export async function renderToday() {
 
   // 내가 고른 오늘의 말씀들
   const chosen = state.myVerses.slice(0, 10);
-  const verses = card('', el('h3', {}, t('myVerses')), chosen.length
+  const verses = card(chosen.length ? 'today-chosen' : '', el('h3', {}, t('myVerses')), chosen.length
     ? el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))
     : el('p', { class: 'small' }, t('myVersesEmpty')));
 
