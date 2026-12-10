@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { BOOKS } from '../js/books.js';
+import { addBookmarks, MAX_BOOKMARKS } from '../js/bookmarks.js';
 import { parsePlanEntry, parseRef, matchBooks } from '../js/ref.js';
 import { reconcile } from '../js/sync.js';
 import { switchVersions } from '../js/data.js';
@@ -66,6 +67,15 @@ test('로그인할 때 기록 합치기', () => {
   assert.deepEqual(reconcile({ ...local, owner: 'b' }, remote, 'a').marks.map(m => m.chapter), [2]);
   assert.deepEqual(reconcile({ ...local, owner: 'b' }, null, 'a').marks, []);
   assert.deepEqual(reconcile(local, null, 'a').marks.map(m => m.chapter), [1]);
+});
+
+test('책갈피는 4개까지 추가하고 초과 시 기존 항목을 보존한다', () => {
+  const mark = chapter => ({ book: 0, chapter, verse: null });
+  const three = [mark(1), mark(2), mark(3)];
+  assert.equal(MAX_BOOKMARKS, 4);
+  assert.deepEqual(addBookmarks(three, [mark(2), mark(4)]).map(m => m.chapter), [4, 1, 2, 3]);
+  assert.equal(addBookmarks(three, [mark(4), mark(5)]), null);
+  assert.deepEqual(three.map(m => m.chapter), [1, 2, 3]);
 });
 
 test('언어를 바꿔도 나란히 보는 번역 수는 그대로', () => {

@@ -52,6 +52,11 @@ body[data-view=read] header{box-shadow:0 1px 0 var(--line)}
 .where-row{grid-template-columns:40px minmax(0,1fr) 40px;align-items:center;gap:4px}
 .where{box-shadow:none;background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);height:44px;min-height:44px;min-width:0;padding:0 8px;display:flex;align-items:center;justify-content:center;gap:4px;white-space:nowrap;font-size:clamp(16px,4.8vw,20px);font-weight:750;letter-spacing:-.02em}
 .where .ic{color:var(--accent)}
+.bookmark-shortcuts{display:flex;align-items:center;gap:6px;overflow-x:auto;margin-top:6px;padding:2px 0;scrollbar-width:none}
+.bookmark-shortcuts[hidden]{display:none}
+.bookmark-shortcuts::-webkit-scrollbar{display:none}
+.bookmark-shortcuts .bookmark-label{flex:none;color:var(--accent);font-size:13px;font-weight:700}
+.bookmark-shortcuts .chip{flex:none;max-width:45%;height:34px;min-height:34px;overflow:hidden;text-overflow:ellipsis;color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--card));box-shadow:none}
 .read-tools{display:block;margin-top:6px}
 .quick-find{height:40px;margin-bottom:8px}
 .quick-find input{min-height:0}
