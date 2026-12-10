@@ -521,14 +521,26 @@ else initAuth(signedIn).then(a => {
 //  화면을 떠나 있는 동안(쓰는 중인 창이 없으면)에는 조용히 새로 불러 둡니다.
 if ('serviceWorker' in navigator) {
   const had = Boolean(navigator.serviceWorker.controller);
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    const check = () => reg.update().catch(() => {});
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    let checkedAt = 0;
+    const check = () => {
+      if (Date.now() - checkedAt < 15000) return;
+      checkedAt = Date.now();
+      reg.update().catch(() => {});
+    };
+    check();
     document.addEventListener('visibilitychange', () => { if (!document.hidden) check(); });
-    setInterval(check, 30 * 60e3);
+    window.addEventListener('focus', check);
+    window.addEventListener('pageshow', check);
+    setInterval(check, 5 * 60e3);
   });
   let ready = false;
   const busy = () => Boolean(document.querySelector('dialog[open]'));
-  const reload = () => location.reload();
+  const reload = () => {
+    const url = new URL(location.href);
+    url.searchParams.set('updated', Date.now().toString(36));
+    location.replace(url.href);
+  };
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (!had || ready) return;
     ready = true;
