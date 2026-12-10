@@ -18,6 +18,7 @@ import { BODY_MAX, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, n
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
+import { addBookmarks } from './bookmarks.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView, onView } from './views.js';
@@ -291,10 +292,11 @@ function mark(patch) {
 
 function bookmark() {
   const on = $('selBookmark').getAttribute('aria-pressed') === 'true';
-  for (const v of sel) {
-    const i = state.marks.findIndex(m => m.book === passage.book && m.chapter === passage.chapter && m.verse === v);
-    if (on && i >= 0) state.marks.splice(i, 1);
-    if (!on && i < 0) state.marks.unshift({ book: passage.book, chapter: passage.chapter, verse: v });
+  if (on) state.marks = state.marks.filter(m => m.book !== passage.book || m.chapter !== passage.chapter || !sel.has(m.verse));
+  else {
+    const next = addBookmarks(state.marks, [...sel].map(verse => ({ book: passage.book, chapter: passage.chapter, verse })));
+    if (!next) { toast(t('bmLimit')); return; }
+    state.marks = next;
   }
   save();
   document.dispatchEvent(new Event('marks'));

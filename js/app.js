@@ -1,6 +1,7 @@
 import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
 import { BOOKS } from './books.js';
+import { addBookmarks, MAX_BOOKMARKS } from './bookmarks.js';
 import { initPane, renderPane, syncPane, WIDE } from './sidepane.js';
 import { EXTERNAL, VERSIONS, loadBook, saveAll } from './data.js';
 import { $, el, options } from './dom.js';
@@ -38,12 +39,21 @@ let auth = null, user = null, request = 0;
 const findMark = (book, chapter, verse) => state.marks.findIndex(m => m.book === book && m.chapter === chapter && (m.verse || null) === verse);
 function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 막대에서)
   const i = findMark(state.book, state.chapter, verse);
-  if (i >= 0) state.marks.splice(i, 1); else state.marks.unshift({ book: state.book, chapter: state.chapter, verse });
+  if (i >= 0) state.marks.splice(i, 1);
+  else {
+    const next = addBookmarks(state.marks, [{ book: state.book, chapter: state.chapter, verse }]);
+    if (!next) { toast(t('bmLimit')); return; }
+    state.marks = next;
+  }
   save();
   paintMarks();
 }
 function paintMarks() {
   const on = findMark(state.book, state.chapter, null) >= 0;
+  const shortcuts = $('bookmarkShortcuts');
+  shortcuts.hidden = !state.marks.length;
+  shortcuts.replaceChildren(el('span', { class: 'bookmark-label' }, icon('bookmark', 14), ` ${t('bookmark')}`),
+    ...state.marks.slice(0, MAX_BOOKMARKS).map(m => el('button', { type: 'button', class: 'chip', onclick: () => go(m) }, refLabel(m))));
   $('mark').replaceChildren(icon('bookmark', 16), on ? t('bookmarkOn') : t('bookmarkAdd'));
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
