@@ -2,7 +2,7 @@
 import { $, el } from './dom.js';
 import { addWord, candidates, glossOf, hasWord, listWords } from './study.js';
 import { refLabel, save, state, t } from './store.js';
-import { findTov, importTov } from './tov-local.js';
+import { findTovAll, tovAccess } from './tov-local.js';
 
 let cur = null; // { ref, verses: [{ n, text }], lang, word, verse, rows }
 let go = () => {};
@@ -39,12 +39,35 @@ function look(token, verse) {
   if (cur.lang === 'ko') {
     const selected = cur;
     const word = cur.word;
-    findTov(words).then(rows => {
+    findTovAll(words).then(async rows => {
       if (cur !== selected || cur.word !== word) return;
-      cur.rows.push(...rows.map(r => ({ w: r.word, m: r.description, s: '토브성경 사전' })));
+      cur.rows.push(...rows.map(r => ({ w: r.word, e: r.english, m: r.description, s: '토브성경 사전', tov: true })));
+      cur.tov = rows.length ? 'member' : await tovAccess();
+      if (cur !== selected || cur.word !== word) return;
       paint();
     }).catch(() => {});
   }
+}
+
+// 토브성경 사전 뜻: 제목(낱말·영문) + 문단 나누기, 성경 구절 표시는 굵게
+const REF = /([가-힣]{1,3}\s?\d+:\d+(?:[-~,]\s?\d+)*(?::\d+)?)/g;
+function rich(line) {
+  const out = [];
+  let at = 0, m;
+  REF.lastIndex = 0;
+  while ((m = REF.exec(line))) { if (m.index > at) out.push(line.slice(at, m.index)); out.push(el('b', { class: 'dc-ref' }, m[0])); at = REF.lastIndex; }
+  if (at < line.length) out.push(line.slice(at));
+  return out;
+}
+function tovEntry(r) {
+  const paras = String(r.m || '').split(/\n+/).map(x => x.trim()).filter(Boolean);
+  return el('div', { class: 'tov-entry' },
+    el('div', { class: 'tov-head' }, el('b', { class: 'tov-word' }, r.w), r.e ? el('span', { class: 'tov-eng' }, r.e) : null, el('span', { class: 'tov-src' }, r.s)),
+    ...paras.map((p, i) => {
+      // '아론의 업적: …' 처럼 앞에 짧은 소제목이 있으면 따로 굵게
+      const h = /^([^:：(“"]{2,20})[:：]\s*(.+)$/.exec(p);
+      return el('p', { class: i ? 'tov-p' : 'tov-p tov-lead' }, h ? [el('strong', { class: 'tov-sub' }, h[1]), el('br'), rich(h[2])] : rich(p));
+    }));
 }
 
 function paint() {
@@ -52,8 +75,8 @@ function paint() {
   const row = r => {
     const entry = { ...r, ...base, x: cur.verse?.text || '' };
     const saved = hasWord(state.words, entry);
-    return el('div', { class: 'dc-row' },
-      el('div', {}, el('b', {}, r.w), el('div', { class: 'dc-meaning' }, r.m), el('div', { class: 'small' }, r.s)),
+    return el('div', { class: `dc-row${r.tov ? ' dc-tov' : ''}` },
+      r.tov ? tovEntry(r) : el('div', {}, el('b', {}, r.w), el('div', { class: 'dc-meaning' }, r.m), el('div', { class: 'small' }, r.s)),
       el('button', { type: 'button', disabled: saved, onclick: () => { addWord(state.words, { ...entry, memo: '' }); save(); paint(); } }, saved ? '✓ ' + t('wordSaved') : '⭐ ' + t('wordSave')));
   };
   const form = el('form', { class: 'row', onsubmit: e => { e.preventDefault(); const q = e.target.q.value.trim(); if (q) look(q, cur.verse); } },
@@ -64,13 +87,16 @@ function paint() {
     ...cur.rows.map(row),
     cur.rows.length ? null : el('p', { class: 'small' }, t(cur.lang === 'ko' ? 'dictNone' : 'dictLinks')),
     el('div', { class: 'chips' }, links(cur.word, cur.lang).map(([name, href]) => el('a', { class: 'chip', href, target: '_blank', rel: 'noopener' }, name + ' ↗'))),
-    cur.lang === 'ko' ? el('label', { class: 'small' }, '토브성경 사전 파일을 이 기기에 저장 (한 번만)',
-      el('input', { type: 'file', accept: '.json,application/json', onchange: async e => {
-        try { const count = await importTov(e.target.files[0]); alert(`${count}개 사전 항목을 이 기기에 저장했습니다.`); look(cur.word, cur.verse); }
-        catch (error) { alert(error.message); }
-      } })) : null,
+    cur.lang === 'ko' ? tovBox() : null,
     mine,
     cur.lang === 'ko' ? el('p', { class: 'small' }, t('dictCredit')) : null].flat().filter(Boolean));
+}
+
+// 교인 전용 토브 사전: 신청은 로그인할 때 자동으로 들어갑니다. 여기서는 상태만 한 줄로
+function tovBox() {
+  if (cur.tov === 'pending' || cur.tov === 'none') return el('p', { class: 'small tov-box' }, '토브성경 사전(교인 전용)은 관리자 승인 후 낱말 뜻이 함께 나옵니다.');
+  if (cur.tov === 'login') return el('p', { class: 'small tov-box' }, '로그인하면 토브성경 사전(교인 전용)도 신청되어, 승인 후 낱말 뜻이 함께 나옵니다.');
+  return null;
 }
 
 /** 단어장 (노트 화면의 세 번째 칸) */

@@ -23,6 +23,10 @@ import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
+import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
+import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
+import { churchOf } from './church.js';
+import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
@@ -396,6 +400,8 @@ initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
+initTovAdmin(() => ({ user, auth }));
+setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 
 // 로그인했을 때만 설정·책갈피·읽던 곳을 계정에 저장
 // 다른 기기에서 그 사이 고쳤으면(계정 쪽 updatedAt 이 마지막으로 본 것보다 새것) 먼저 합친 뒤 올립니다.
@@ -433,6 +439,9 @@ onSave(() => {
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
+  refreshTovAdmin();
+  loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {});
+  if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
   if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);

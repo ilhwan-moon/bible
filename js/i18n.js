@@ -11,7 +11,7 @@ export const T = {
     settings: '설정', search: '검색', find: '성경 찾기', close: '닫기', language: '언어', church: '교회', churchNone: '교회 없음',
     versions: '번역 (최대 3개 나란히)', version1: '본문', version2: '함께 보기 1', version3: '함께 보기 2', paneVersion: '두 칸 보기 (넓은 화면 오른쪽 칸)', none: '없음',
     theme: '테마', accent: '대표 색', fontKo: '한글 글꼴', fontLatin: '영어·스페인어 글꼴', size: '글자 크기', sizes: '작게|보통|크게|아주 크게|어르신', leading: '줄 간격', leadings: '좁게|보통|넓게', preview: '미리보기',
-    login: '구글로 로그인', logout: '로그아웃', loginPending: '구글 로그인 준비 중', guest: '로그인하지 않아도 성경을 읽을 수 있습니다.', loginFail: '로그인하지 못했습니다.', syncFail: '계정에 저장하지 못했습니다.', offline: '오프라인', offlineWait: '오프라인 · 이 기기에 저장하고, 연결되면 계정과 맞춥니다.',
+    login: '구글로 로그인', logout: '로그아웃', loginPending: '구글 로그인 준비 중', guest: '로그인하지 않아도 성경을 읽을 수 있습니다. 구글로 로그인하면 기록이 저장되고, 교인은 토브성경 사전도 함께 신청됩니다.', loginFail: '로그인하지 못했습니다.', syncFail: '계정에 저장하지 못했습니다.', offline: '오프라인', offlineWait: '오프라인 · 이 기기에 저장하고, 연결되면 계정과 맞춥니다.',
     install: '홈 화면에 추가', installIos: 'Safari의 공유 버튼을 누른 뒤 "홈 화면에 추가"를 선택하세요.', installOther: '브라우저 메뉴에서 "홈 화면에 추가" 또는 "앱 설치"를 선택하세요.', installed: '홈 화면에서 실행 중입니다.',
     offlineBtn: '고른 번역 모두 저장 (오프라인)', saving: '저장 중', saved: '저장했습니다. 인터넷 없이도 읽고 검색할 수 있습니다.',
     prev: '이전 장', next: '다음 장', loading: '말씀을 불러오는 중…', error: '말씀을 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.', source: '본문', seeOn: '{v}로 보기',

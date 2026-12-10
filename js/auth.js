@@ -66,6 +66,36 @@ export async function initAuth(onChange) {
       seen: async uid => (await f.getDoc(f.doc(db, 'users', uid, 'seen', 'feedback'))).data() || {},
       markSeen: (uid, patch) => f.setDoc(f.doc(db, 'users', uid, 'seen', 'feedback'), patch, { merge: true }),
     },
+    // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
+    tovApi: {
+      get: async word => ((await f.getDoc(f.doc(db, 'tov', word))).data()?.items || []).map(x => ({ word: x.w, english: x.e, description: x.m })),
+      upload: async (groups, progress = () => {}) => {
+        const list = [...groups];
+        for (let i = 0; i < list.length; i += 400) {
+          const batch = f.writeBatch(db);
+          for (const [id, items] of list.slice(i, i + 400)) batch.set(f.doc(db, 'tov', id), { items });
+          await batch.commit();
+          progress(Math.min(i + 400, list.length), list.length);
+        }
+        await f.setDoc(f.doc(db, 'tovIndex', 'words'), { w: list.map(([id]) => id).join('|') }); // 본문 밑줄용 낱말 목록
+      },
+      index: async () => String((await f.getDoc(f.doc(db, 'tovIndex', 'words'))).data()?.w || '').split('|').filter(Boolean),
+      members: async () => (await f.getDocsFromServer(f.collection(db, 'tovMembers'))).docs.map(d => ({ email: d.id, ...d.data() })).sort((a, b) => (a.name || a.email).localeCompare(b.name || b.email)),
+      addMember: (email, info = {}) => f.setDoc(f.doc(db, 'tovMembers', email), { ...info, at: Date.now() }),
+      removeMember: email => f.deleteDoc(f.doc(db, 'tovMembers', email)),
+      // 본인: 승인됐는지, 낸 신청서, 신청하기 / 앱 주인: 신청 목록, 승인(목록에 넣고 신청서 지움), 거절
+      isMember: async email => (await f.getDoc(f.doc(db, 'tovMembers', String(email).toLowerCase()))).exists(),
+      myRequest: async uid => (await f.getDoc(f.doc(db, 'tovRequests', uid))).data() || null,
+      request: req => f.setDoc(f.doc(db, 'tovRequests', req.uid), req),
+      requests: async () => (await f.getDocsFromServer(f.collection(db, 'tovRequests'))).docs.map(d => d.data()).sort((a, b) => a.at - b.at),
+      approve: req => {
+        const batch = f.writeBatch(db);
+        batch.set(f.doc(db, 'tovMembers', req.email), { name: req.name, church: req.church, ...(req.phone ? { phone: req.phone } : {}), at: Date.now() });
+        batch.delete(f.doc(db, 'tovRequests', req.uid));
+        return batch.commit();
+      },
+      reject: uid => f.deleteDoc(f.doc(db, 'tovRequests', uid)),
+    },
     count: async (church, date) => (await f.getDoc(f.doc(db, 'churches', church, 'days', date))).data()?.readers || 0,
   };
   return api;
