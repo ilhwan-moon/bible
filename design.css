@@ -61,6 +61,7 @@ body[data-view=read] header{box-shadow:0 1px 0 var(--line)}
 .bookmark-tab-3{background:color-mix(in srgb,#2f855a 14%,var(--card));box-shadow:inset 3px 0 #2f855a}
 .bookmark-tab-4{background:color-mix(in srgb,#805ad5 14%,var(--card));box-shadow:inset 3px 0 #805ad5}
 .bookmark-add{flex:none;min-height:40px;padding:7px 10px;border-radius:3px 11px 3px 3px;background:var(--surface-2);color:var(--accent);box-shadow:inset 3px 0 var(--accent);font-size:13px;font-weight:650;white-space:nowrap}
+.bookmark-add[aria-pressed=true]{background:color-mix(in srgb,var(--accent) 12%,var(--card));color:var(--accent);box-shadow:inset 3px 0 var(--accent)}
 .recent-shortcuts{display:flex;align-items:center;gap:8px;overflow-x:auto;margin-top:3px;padding:3px 0;scrollbar-width:none}
 .recent-shortcuts[hidden]{display:none}
 .recent-shortcuts::-webkit-scrollbar{display:none}
