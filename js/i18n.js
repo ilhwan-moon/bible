@@ -84,3 +84,7 @@ Object.assign(T.es, { inst_title: 'Cómo añadir a la pantalla de inicio', inst_
 Object.assign(T.ko, { bmLimit: '책갈피는 4개까지 저장할 수 있어요. 다른 책갈피를 빼고 추가해 주세요.' });
 Object.assign(T.en, { bmLimit: 'You can save up to 4 bookmarks. Remove one before adding another.' });
 Object.assign(T.es, { bmLimit: 'Puede guardar hasta 4 marcadores. Quite uno antes de añadir otro.' });
+
+Object.assign(T.ko, { churchHistoryOpen: '지난 14일 보기', churchHistoryClose: '이력 접기' });
+Object.assign(T.en, { churchHistoryOpen: 'Past 14 days', churchHistoryClose: 'Hide history' });
+Object.assign(T.es, { churchHistoryOpen: 'Últimos 14 días', churchHistoryClose: 'Ocultar historial' });
