@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { BOOKS } from '../js/books.js';
+import { groupChurchWeeks } from '../js/progress-sum.js';
 import { addBookmarks, MAX_BOOKMARKS } from '../js/bookmarks.js';
 import { parsePlanEntry, parseRef, matchBooks } from '../js/ref.js';
 import { reconcile } from '../js/sync.js';
@@ -13,6 +14,11 @@ import { isDate, isPlanId } from '../js/plans.js';
 
 const one = s => parseRef(s)[0];
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
+
+test('교회 묵상 날짜를 일요일 시작 주로 묶고 월 경계에서도 유지한다', () => {
+  assert.deepEqual(groupChurchWeeks(['2026-12-01', '2026-12-05', '2026-12-06']).map(g => [g.start, g.days.length]),
+    [['2026-11-29', 2], ['2026-12-06', 1]]);
+});
 
 test('설계의 입력 예시', () => {
   for (const s of ['마 8:23', '마태 8 23', '마태복음 8장 23절', 'Matt 8:23', 'Mateo 8:23']) {

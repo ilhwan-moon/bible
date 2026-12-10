@@ -57,6 +57,15 @@ export function weekSet(log, d) {
   return out;
 }
 let tableMonth = '';
+export function groupChurchWeeks(dates) {
+  const groups = new Map();
+  for (const date of dates) {
+    const start = addDays(date, -weekday(date));
+    if (!groups.has(start)) groups.set(start, []);
+    groups.get(start).push(date);
+  }
+  return [...groups].map(([start, days]) => ({ start, days }));
+}
 export async function churchTable(box, year, now, go, churchId = state.church) {
   const church = CHURCHES.find(c => c.id === churchId);
   box.hidden = true;
@@ -76,7 +85,10 @@ export async function churchTable(box, year, now, go, churchId = state.church) {
     past++;
     if (chs.every(c => setOf(d).has(`${c.book}.${c.chapter}`))) done++;
   }
-  const rows = dates.filter(d => d.startsWith(tableMonth)).map(d => {
+  const currentWeek = addDays(now, -weekday(now));
+  const currentWeekEnd = addDays(currentWeek, 6);
+  const monthDates = dates.filter(d => d.startsWith(tableMonth) || (tableMonth === now.slice(0, 7) && d >= currentWeek && d <= currentWeekEnd));
+  const rows = monthDates.map(d => {
     const items = plan[d].map(String), set = setOf(d);
     const chs = items.flatMap(parsePlanEntry);
     const n = chs.filter(c => set.has(`${c.book}.${c.chapter}`)).length;
@@ -91,11 +103,20 @@ export async function churchTable(box, year, now, go, churchId = state.church) {
       })),
       el('td', { class: `ct-s${n && n === chs.length ? ' ok' : ''}` }, st));
   });
+  const shortDate = d => `${+d.slice(5, 7)}/${+d.slice(8)}`;
+  const weeks = groupChurchWeeks(monthDates).map(({ start, days }) => {
+    const first = monthDates.indexOf(days[0]);
+    const current = start === currentWeek;
+    return el('details', { class: `ct-week${current ? ' current' : ''}`, open: current },
+      el('summary', {}, `${shortDate(start)}–${shortDate(addDays(start, 6))}`, current ? el('b', {}, t('thisWeek')) : null,
+        el('small', {}, t('days').replace('{n}', days.length))),
+      el('div', { class: 'ct-wrap' }, el('table', { class: 'ct' }, el('tbody', {}, rows.slice(first, first + days.length)))));
+  });
   box.replaceChildren(
     el('div', { class: 'card-head' }, el('h3', {}, '⛪ ' + fill(t('churchTable'), { church: church.name[state.lang] })),
       el('select', { 'aria-label': t('month'), onchange: e => { tableMonth = e.target.value; churchTable(box, year, now, go, churchId); } },
         months.map(m => { const o = new Option(new Date(m + '-15T12:00').toLocaleDateString(state.lang, { month: 'long' }), m); o.selected = m === tableMonth; return o; }))),
     el('p', { class: 'small' }, fill(t('churchTableSum'), { done, past })),
-    el('div', { class: 'ct-wrap' }, el('table', { class: 'ct' }, el('tbody', {}, rows))));
+    el('div', { class: 'ct-weeks' }, weeks));
   box.hidden = false;
 }
