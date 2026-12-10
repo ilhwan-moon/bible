@@ -1,7 +1,7 @@
 // 의견 보내기: 보낼 내용 정리와 관리자 확인. 저장은 Firestore feedback/{id} (firestore.rules)
 import { OWNER_UID } from './config.js';
 
-export const APP_VERSION = 'v90'; // sw.js 의 CACHE 번호와 같게 (시험에서 확인)
+export const APP_VERSION = 'v91'; // sw.js 의 CACHE 번호와 같게 (시험에서 확인)
 export const FB_TYPES = ['inconvenient', 'improve', 'feature', 'bug'];
 export const FB_STATUSES = ['received', 'reviewing', 'done'];
 export const FB_TEXT_MAX = 4000;

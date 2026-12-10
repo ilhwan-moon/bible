@@ -37,6 +37,7 @@ import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, set
 let auth = null, user = null, request = 0;
 
 const findMark = (book, chapter, verse) => state.marks.findIndex(m => m.book === book && m.chapter === chapter && (m.verse || null) === verse);
+const shortRef = r => state.lang === 'ko' ? `${BOOKS[r.book][4]} ${r.chapter}${r.verse ? ':' + r.verse : ''}` : refLabel(r);
 function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 막대에서)
   const i = findMark(state.book, state.chapter, verse);
   if (i >= 0) state.marks.splice(i, 1);
@@ -51,14 +52,15 @@ function toggleMark(verse) { // 장 책갈피 (절 책갈피는 절 고르기 �
 function paintMarks() {
   const on = findMark(state.book, state.chapter, null) >= 0;
   const shortcuts = $('bookmarkShortcuts');
-  shortcuts.hidden = !state.marks.length;
+  shortcuts.hidden = false;
   shortcuts.replaceChildren(el('span', { class: 'bookmark-label' }, icon('bookmark', 14), ` ${t('bookmark')}`),
-    ...state.marks.slice(0, MAX_BOOKMARKS).map((m, i) => el('button', { type: 'button', class: `bookmark-tab bookmark-tab-${i + 1}`, onclick: () => go(m) }, refLabel(m))));
+    el('button', { type: 'button', class: 'bookmark-add', 'aria-pressed': String(on), onclick: () => toggleMark(null) }, `${on ? '✓' : '＋'} ${on ? t('bookmarkOn') : t('bookmarkAdd')}`),
+    ...state.marks.slice(0, MAX_BOOKMARKS).map((m, i) => el('button', { type: 'button', class: `bookmark-tab bookmark-tab-${i + 1}`, onclick: () => go(m) }, shortRef(m))));
   const recent = state.recent.filter(r => r.book !== state.book || r.chapter !== state.chapter).slice(0, 3);
   const recentRow = $('recentShortcuts');
   recentRow.hidden = !recent.length;
   recentRow.replaceChildren(el('span', { class: 'recent-label' }, t('histReads')),
-    ...recent.map(r => el('button', { type: 'button', class: 'recent-link', onclick: () => go(r) }, refLabel(r))));
+    ...recent.map(r => el('button', { type: 'button', class: 'recent-link', 'aria-label': refLabel(r), onclick: () => go(r) }, shortRef(r))));
   $('mark').replaceChildren(icon('bookmark', 16), on ? t('bookmarkOn') : t('bookmarkAdd'));
   $('mark').setAttribute('aria-pressed', String(on));
   for (const row of $('text').querySelectorAll('.verse')) row.classList.toggle('marked', findMark(state.book, state.chapter, Number(row.dataset.v)) >= 0);
