@@ -88,3 +88,6 @@ Object.assign(T.es, { bmLimit: 'Puede guardar hasta 4 marcadores. Quite uno ante
 Object.assign(T.ko, { churchHistoryOpen: '지난 14일 보기', churchHistoryClose: '이력 접기' });
 Object.assign(T.en, { churchHistoryOpen: 'Past 14 days', churchHistoryClose: 'Hide history' });
 Object.assign(T.es, { churchHistoryOpen: 'Últimos 14 días', churchHistoryClose: 'Ocultar historial' });
+Object.assign(T.ko, { recTitle: '오늘 읽을 말씀', recPlan: '오늘의 묵상 계획 본문', recDaily: '날짜에 따라 돌아가며 읽는 말씀', recRead: '본문 읽기', recMemory: '이번 주 암송', recSermon: '교회 말씀', recSeparate: '암송·영상은 별도 공개 자료이며 위 본문과의 관련성은 확인되지 않았습니다.' });
+Object.assign(T.en, { recTitle: 'Read today', recPlan: "Today's reading plan passage", recDaily: 'A passage rotated by date', recRead: 'Read passage', recMemory: "This week's memory verse", recSermon: 'Church sermon', recSeparate: 'Memory verses and videos are separate public resources. Their relationship to this passage has not been verified.' });
+Object.assign(T.es, { recTitle: 'Lectura de hoy', recPlan: 'Pasaje del plan de lectura de hoy', recDaily: 'Pasaje que cambia según la fecha', recRead: 'Leer pasaje', recMemory: 'Versículo para memorizar esta semana', recSermon: 'Sermón de la iglesia', recSeparate: 'Los versículos y videos son recursos públicos aparte. No se ha verificado su relación con este pasaje.' });

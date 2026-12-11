@@ -63,28 +63,35 @@ function miniRing(v) {
 export async function renderToday() {
   const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(state.versions, state.lang);
   const label = rangeLabel(r);
-  const recommended = card('recommendation', el('h3', {}, '오늘 읽을 말씀'), el('p', { class: 'small' }, '말씀을 고르는 중…'));
-  const churchConfig = churchOf(state.church);
-  Promise.all([
-    churchConfig?.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
-    churchConfig?.sermons ? loadSermons(churchConfig).catch(() => null) : null,
-    prepare(state.plans).catch(() => null),
-  ]).then(([memoryData, sermonData]) => {
-    const memory = memoryData && memoryWeek(memoryData, now);
+  const recommended = card('recommendation');
+  const churchConfig = state.churchEvents ? churchOf(state.church) : null;
+  const renderRecommendation = () => {
     const plan = state.plans.flatMap(p => p.start <= now && planEnd(p) >= now ? day(state, p, now) : []);
-    const rec = recommendation(now, verseOfDay(now), { memory, plan, sermons: sermonData?.videos });
-    if (!rec) return;
-    const ref = refLabel(rec.ref);
-    const links = [];
-    if (rec.memory && churchConfig?.memoryApp) {
-      const m = memoryText(rec.memory, state.lang);
-      links.push(el('a', { href: `${churchConfig.memoryApp}?lang=${state.lang}#${memory.week}`, target: '_blank', rel: 'noopener' }, `이번 주 암송: ${m.ref} ↗`));
-    }
-    if (rec.sermon) links.push(el('a', { href: `https://www.youtube.com/watch?v=${rec.sermon.id}`, target: '_blank', rel: 'noopener' }, `교회 말씀: ${rec.sermon.title} ↗`));
-    recommended.replaceChildren(el('h3', {}, '오늘 읽을 말씀'), el('p', {}, rec.reason),
-      el('button', { type: 'button', class: 'link', onclick: () => go(rec.ref) }, `${ref} · 본문 읽기`), ...links,
-      el('small', {}, '암송·영상 링크는 별도 공개 자료입니다. 위 본문과의 관련성은 확인되지 않았습니다.'));
-  }).catch(() => { recommended.replaceChildren(el('h3', {}, '오늘 읽을 말씀'), el('p', {}, '추천 자료를 불러오지 못했습니다.')); });
+    const rec = recommendation(now, verseOfDay(now), { plan });
+    // 읽기표가 없으면 위의 오늘의 말씀과 같은 본문을 다시 보여주지 않는다.
+    if (rec?.kind !== 'plan') { recommended.hidden = true; return; }
+    recommended.hidden = false;
+    recommended.replaceChildren(el('h3', {}, t('recTitle')), el('p', {}, t(rec.reasonKey)),
+      el('button', { type: 'button', class: 'link', onclick: () => go(rec.ref) }, `${rangeLabel(rec.ref)} · ${t('recRead')}`));
+    if (!churchConfig) return;
+    Promise.all([
+      churchConfig.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
+      churchConfig.sermons ? loadSermons(churchConfig).catch(() => null) : null,
+    ]).then(([memoryData, sermonData]) => {
+      if (!recommended.isConnected || !state.churchEvents) return;
+      const memory = memoryData && memoryWeek(memoryData, now);
+      const extra = recommendation(now, verseOfDay(now), { plan, memory, sermons: sermonData?.videos });
+      const links = [];
+      if (extra?.memory && churchConfig.memoryApp) {
+        const m = memoryText(extra.memory, state.lang);
+        links.push(el('a', { href: `${churchConfig.memoryApp}?lang=${state.lang}#${memory.week}`, target: '_blank', rel: 'noopener' }, `${t('recMemory')}: ${m.ref} ↗`));
+      }
+      if (extra?.sermon) links.push(el('a', { href: `https://www.youtube.com/watch?v=${extra.sermon.id}`, target: '_blank', rel: 'noopener' }, `${t('recSermon')}: ${extra.sermon.title} ↗`));
+      if (links.length) recommended.append(...links, el('small', {}, t('recSeparate')));
+    }).catch(() => {});
+  };
+  renderRecommendation();
+  if (state.plans.some(p => p.id.startsWith('church:'))) prepare(state.plans).then(renderRecommendation, () => {});
   const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
   const share = async () => {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;

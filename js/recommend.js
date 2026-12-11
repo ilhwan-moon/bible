@@ -4,13 +4,12 @@ import { weekday } from './plans.js';
 export function recommendation(date, daily, { memory, plan = [], sermons = [] } = {}) {
   const valid = r => Number.isInteger(r?.book) && r.book >= 0 && r.book < 66 && Number.isInteger(r.chapter) && r.chapter > 0;
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !valid(daily)) return null;
-  const reading = plan.find(valid);
+  const reading = plan.find(r => valid(r) && !r.done) || plan.find(valid);
   // 읽기표의 본문은 장 전체를 제시하여 짧은 구절만 떼어 문맥을 단정하지 않는다.
   const ref = reading ? { book: reading.book, chapter: reading.chapter } : daily;
-  const reason = reading ? '오늘의 묵상 계획 본문' : '날짜에 따라 돌아가며 읽는 말씀';
   const weeklyMemory = weekday(date) === 0 && memory?.entry ? memory.entry : null;
   const sermon = sermons.find(s => s && /^[-\w]{11}$/.test(s.id) && s.date <= date && s.date >= dateMinus(date, 8) && s.sun);
-  return { kind: reading ? 'plan' : 'daily', ref, reason, memory: weeklyMemory, sermon };
+  return { kind: reading ? 'plan' : 'daily', ref, reasonKey: reading ? 'recPlan' : 'recDaily', memory: weeklyMemory, sermon };
 }
 
 function dateMinus(date, n) {

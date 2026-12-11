@@ -2,10 +2,18 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { performance } from 'node:perf_hooks';
 import { recommendation } from '../js/recommend.js';
+import { T } from '../js/i18n.js';
+import { readFileSync } from 'node:fs';
 
 const daily = { book: 42, chapter: 3, verse: 16 };
 test('묵상 계획을 우선하고 장 전체로 연결한다', () => {
   assert.deepEqual(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, from: 1, to: 2 }] }).ref, { book: 18, chapter: 23 });
+  assert.equal(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, done: true }, { book: 18, chapter: 24, done: false }] }).ref.chapter, 24);
+});
+test('세 언어 추천 문구와 구절 범위', () => {
+  for (const lang of ['ko', 'en', 'es']) for (const key of ['recTitle', 'recPlan', 'recDaily', 'recRead', 'recMemory', 'recSermon', 'recSeparate']) assert.ok(T[lang][key], `${lang}.${key}`);
+  const todaySource = readFileSync(new URL('../js/today.js', import.meta.url), 'utf8');
+  assert.match(todaySource, /rangeLabel\(rec\.ref\)/);
 });
 test('암송과 영상은 날짜 구절의 관련 근거가 아니라 별도 자료', () => {
   const memory = { entry: { r: ['요한복음 3:16'], v: [] } };
