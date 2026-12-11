@@ -396,6 +396,8 @@
   <button id="openFeedback" type="button" class="help-again" data-t="fbTitle">의견 보내기</button>
   <button id="openFbAdmin" type="button" class="help-again" data-t="fbAdmin" hidden>의견 관리</button>
   <button id="openTovAdmin" type="button" class="help-again" hidden>토브 사전 교인 관리</button>
+  <button id="openPastor" type="button" class="help-again" data-t="paInbox" hidden>목사님 질문함</button>
+  <button id="openPastorAdmin" type="button" class="help-again" hidden>목사님 권한 관리</button>
   <button id="openTour" type="button" class="help-again">둘러보기 다시 보기</button>
   <div id="preview" class="preview"></div>
   <label><span data-t="language">언어</span><select id="lang"></select></label>
@@ -452,6 +454,42 @@
   </div>
   <p id="videoNote"></p>
   <video id="demoVideo" controls playsinline preload="metadata" width="780" height="1688"></video>
+</dialog>
+
+<dialog id="askDlg" class="peek q-dlg">
+  <form id="askForm">
+    <div class="dialog-head ne-bar">
+      <button id="askCancel" type="button" class="ne-cancel" data-t="noteCancel">취소</button>
+      <div class="note-dlg-title"><h2 data-t="paSend">목사님께 보내기</h2></div>
+      <span class="ne-right"><button id="askSend" class="primary" data-t="paSendBtn">보내기</button></span>
+    </div>
+    <p id="askText" class="q-asked"></p>
+    <label class="inline"><input id="askAnon" type="checkbox" checked><span data-t="paAnon">익명으로 보내기</span></label>
+    <p class="small" data-t="paAskNote"></p>
+    <p id="askNeed" class="small" hidden></p>
+    <button id="askLogin" type="button" data-t="login" hidden>구글로 로그인</button>
+    <p id="askStatus" role="status"></p>
+  </form>
+</dialog>
+
+<dialog id="pastorDlg" class="full fb">
+  <div class="dialog-head">
+    <h2 data-t="paInbox">목사님 질문함</h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <div id="paTabs" class="tabs sub-tabs"><button type="button" data-tab="waiting" data-t="qs_waiting">답 기다림</button><button type="button" data-tab="answered" data-t="qs_answered">답함</button></div>
+  <div id="paList"></div>
+</dialog>
+
+<dialog id="pastorAdminDlg" class="full">
+  <div class="dialog-head">
+    <h2>목사님 권한 관리</h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <p class="small">등록한 구글 계정만 설정의 「목사님 질문함」에서 교인 질문을 보고 답글을 답니다. 이름은 답글에 그대로 표시됩니다.</p>
+  <form id="paAddForm" class="row"><input id="paName" placeholder="이름 (예: 홍길동 목사)" maxlength="50" autocomplete="off"><input id="paEmail" type="email" placeholder="목사님 구글 이메일" autocomplete="off"><button class="primary">등록</button></form>
+  <p id="paAdminStatus" class="small" role="status"></p>
+  <ul id="paMembers" class="tov-list"></ul>
 </dialog>
 
 <dialog id="fbDlg" class="full fb">

@@ -1359,3 +1359,15 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .tov-lead { font-size: 1.05rem; }
 .tov-sub { display: inline-block; margin-bottom: .15rem; color: #2e8b57; }
 .dc-ref { color: var(--accent, #2a6fdb); font-weight: 600; white-space: nowrap; }
+
+/* 목사님께 묻기 */
+.pa-ask{width:auto;justify-self:start;margin:0;min-height:38px}
+.pa-sent{margin:0}
+.badge.pa-new{background:#d93025;color:#fff}
+.q-dlg label.inline{display:flex;align-items:center;gap:8px}
+.q-dlg label.inline input{width:auto}
+#pastorDlg textarea{width:100%;font-size:16px;font-family:inherit;margin-top:8px}
+#openPastor[data-count]::after,#notesTabs [data-count]::after,#tabbar [data-count]::after{content:attr(data-count);display:inline-block;box-sizing:border-box;min-width:18px;height:18px;padding:0 5px;border-radius:999px;background:#d93025;color:#fff;font:700 11px/18px system-ui,sans-serif;text-align:center}
+#openPastor[data-count]::after,#notesTabs [data-count]::after{margin-left:8px;vertical-align:middle}
+#tabbar [data-count]{position:relative}
+#tabbar [data-count]::after{position:absolute;top:4px;left:calc(50% + 6px)}

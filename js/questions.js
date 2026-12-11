@@ -1,5 +1,6 @@
 // 궁금한 말씀(질문 노트): 데이터 규칙. 화면·저장소와 따로여서 node 에서 시험합니다.
-// 질문 { id, q, refs, status, created, updated, answers: [{ id, by, src, d, x, at, up, gone? }], hist: [{ at, k, aid?, prev }] }
+// 질문 { id, q, refs, status, created, updated, answers: [{ id, by, src, d, x, at, up, gone?, pastor? }], hist: [{ at, k, aid?, prev }], sent?: { at, anon } }
+// sent 는 목사님께 보낸 질문, pastor 는 목사님 질문함에서 받은 답
 // 고치거나 지울 때마다 이전 내용을 hist 에 남깁니다. 지운 답은 gone 으로 두어 다른 기기에서 되살아나지 않게 합니다.
 import { BOOKS } from './books.js';
 import { cleanRef, newId } from './study.js';
@@ -18,6 +19,7 @@ const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 function cleanAnswer(a) {
   if (!a || !isId(a.id)) return null;
   const out = { id: a.id, by: str(a.by, 60).trim(), src: str(a.src, 120).trim(), d: isDay(a.d) ? a.d : '', x: str(a.x, A_MAX), at: num(a.at), up: num(a.up, num(a.at)) };
+  if (a.pastor) out.pastor = true;
   return a.gone ? { ...out, gone: true } : out.x.trim() ? out : null;
 }
 
@@ -41,6 +43,7 @@ export function cleanQuestion(n) {
     status: Q_STATUS.includes(n.status) ? n.status : 'waiting', created: num(n.created, updated), updated,
     answers: (Array.isArray(n.answers) ? n.answers : []).map(cleanAnswer).filter(Boolean),
     hist: cleanHist(n.hist),
+    ...(n.sent ? { sent: { at: num(n.sent.at), anon: n.sent.anon !== false } } : {}),
   };
 }
 
@@ -73,6 +76,15 @@ export function removeAnswer(n, aid, now = Date.now()) {
   return answersOf(out).length ? out : { ...out, status: 'waiting' };
 }
 
+const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+/** 목사님 답글 받기 [{ id, by, text, createdAt }]. 이미 받았거나 지운 답은 다시 넣지 않습니다 */
+export function receiveReplies(n, replies) {
+  const have = new Set(n.answers.map(a => a.id));
+  const added = replies.filter(r => !have.has(r.id))
+    .map(r => cleanAnswer({ id: r.id, by: r.by, d: localDay(num(r.createdAt)), x: r.text, at: num(r.createdAt), pastor: true })).filter(Boolean);
+  return added.length ? { ...n, status: 'answered', answers: [...n.answers, ...added] } : n;
+}
+
 const histKey = h => `${h.at}|${h.k}|${h.aid || ''}`;
 /** 두 기기에서 고친 같은 질문 합치기: 답과 이력은 모두 남기고, 밀려난 글도 이력에 넣습니다 */
 export function mergeQuestion(a, b) {
@@ -91,7 +103,7 @@ export function mergeQuestion(a, b) {
   }
   // 저쪽 기기에서만 단 답이 있으면 「답함」
   const added = lose.answers.some(x => !x.gone && !win.answers.some(y => y.id === x.id));
-  return cleanQuestion({ ...win, status: added && lose.status === 'answered' ? 'answered' : win.status, answers: [...answers.values()], hist: [...hist.values()] });
+  return cleanQuestion({ ...win, status: added && lose.status === 'answered' ? 'answered' : win.status, answers: [...answers.values()], hist: [...hist.values()], sent: win.sent || lose.sent });
 }
 
 export function mergeQuestions(a = {}, b = {}) {
