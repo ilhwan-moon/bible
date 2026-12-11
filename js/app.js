@@ -28,6 +28,7 @@ import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
 import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
+import { passageFromSearch } from './deep-link.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
@@ -451,6 +452,7 @@ async function signedIn(u) {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
     Object.assign(state, clean(reconcile(state, remote, u.uid)));
+    if (linkedPassage) Object.assign(state, linkedPassage);
     seenAt = remote?.updatedAt || 0;
     save({ touch: false });
     renderUI(); renderText();
@@ -505,7 +507,9 @@ if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
   $('demoLeave').onclick = leaveDemo;
   if (!demoSeeded()) { const { seedDemo } = await import('./demo.js'); await seedDemo(); }
 }
-showView(new URLSearchParams(location.search).get('view') || 'today');
+const linkedPassage = passageFromSearch(location.search);
+if (linkedPassage) Object.assign(state, linkedPassage);
+showView(linkedPassage ? 'read' : new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
 initHelp();
