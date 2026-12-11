@@ -1,8 +1,8 @@
 // 화면 파일은 네트워크 우선(끊기면 저장본), 글꼴은 저장본 우선. 성경 본문은 js/data.js 가 따로 저장합니다.
-const CACHE = 'dailybible-v97';
+const CACHE = 'dailybible-v99';
 const DATA = 'bible-data-v1';
 const SHELL = ['./', 'index.html', 'style.css', 'design.css', 'manifest.webmanifest', 'manifest.en.webmanifest', 'manifest.es.webmanifest',
-  ...['app', 'auth', 'books', 'bookmarks', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'tov-local', 'tov-share', 'tov-admin', 'tov-join', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'meditations', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form', 'topics'].map(n => `js/${n}.js`),
+  ...['app', 'auth', 'books', 'bookmarks', 'brand', 'charts', 'config', 'data', 'dom', 'finder', 'i18n', 'lengths', 'match', 'mcheyne', 'notes-store', 'notify-text', 'planner', 'plans', 'progress', 'ref', 'search', 'settings', 'store', 'study', 'study-ui', 'sync', 'myhome', 'glossary', 'dict-ui', 'tov-local', 'tov-share', 'tov-admin', 'tov-join', 'ink', 'ink-model', 'views', 'today', 'mine', 'progress-sum', 'guide', 'icons', 'sermons', 'meditations', 'sidepane', 'school', 'memo', 'finds', 'church', 'meeting', 'rich', 'memory', 'demo-boot', 'demo', 'help', 'help-text', 'questions', 'questions-store', 'questions-ui', 'feedback', 'feedback-ui', 'listbar', 'period', 'form', 'topics', 'pastor', 'pastor-ui'].map(n => `js/${n}.js`),
   'data/church/lacc-topics.json', 'icons/icon-180.png', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil((async () => {
@@ -27,7 +27,7 @@ self.addEventListener('push', e => {
   let d = {};
   try { d = e.data.json(); } catch {}
   const n = d.data || d.notification || {};
-  e.waitUntil(self.registration.showNotification(n.title || '매일 성경', { body: n.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: 'daily', data: { url: n.url || './' } }));
+  e.waitUntil(self.registration.showNotification(n.title || '매일 성경', { body: n.body || '', icon: 'icons/icon-192.png', badge: 'icons/icon-192.png', tag: n.tag || 'daily', data: { url: n.url || './' } }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();

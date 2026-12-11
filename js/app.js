@@ -23,6 +23,7 @@ import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
+import { askEnabled, initPastor, openPastor, refreshPastor } from './pastor-ui.js';
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
 import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
@@ -176,6 +177,15 @@ $('notifyTime').onchange = e => {
   if (user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => renderNotify('notifyFail'));
 };
 
+// 목사님의 새 질문 알림: 매일 알림과 같은 기기 토큰을 씁니다 (매일 알림을 켜지 않아도 됨). → 안내 글 키
+async function enablePastorPush() {
+  if (!user || !auth) return 'notifyNeedLogin';
+  if (ios && !standalone()) return 'notifyIos';
+  if (!('Notification' in window) || !('serviceWorker' in navigator)) return 'notifyUnsupported';
+  if ((await Notification.requestPermission()) !== 'granted') return 'notifyDenied';
+  try { await auth.notify(user.uid, prefs(), true); return 'pqNotifyOn'; } catch (err) { return err?.message === 'unsupported' ? 'notifyUnsupported' : 'notifyFail'; }
+}
+
 function reveal(verse) {
   const row = verse && $('text').querySelector(`[data-v="${verse}"]`);
   if (!row) { scrollTo(0, 0); return; }
@@ -282,6 +292,7 @@ function update(patch, reload) {
   if (patch.lang && user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => {});
   save();
   renderUI();
+  if (patch.church) refreshPastor();
   if (reload) renderText(state.verse > 1 ? state.verse : null);
 }
 
@@ -393,17 +404,18 @@ $('readMark').onclick = () => {
   }
   readChapter();
 };
-for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#fbDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
+for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#fbDlg):not(#pqDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
 initToday(go);
 initGuide(go);
 initSearch(go);
 initPlanner(go);
-initStudy(go);
+initStudy(go, { canAsk: askEnabled, askPastor: (text, passage) => openPastor('ask', { text, passage }) });
 initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
+initPastor(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')), enablePastorPush);
 initTovAdmin(() => ({ user, auth }));
 setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 
@@ -443,6 +455,7 @@ onSave(() => {
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
+  refreshPastor();
   refreshTovAdmin();
   loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {});
   if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
@@ -454,6 +467,7 @@ async function signedIn(u) {
     seenAt = remote?.updatedAt || 0;
     save({ touch: false });
     renderUI(); renderText();
+    refreshPastor(); // 계정의 교회 설정을 받은 뒤 단추 다시 보기
     await push();
     synced = true;
     syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
