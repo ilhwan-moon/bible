@@ -1,0 +1,28 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { performance } from 'node:perf_hooks';
+import { recommendation } from '../js/recommend.js';
+
+const daily = { book: 42, chapter: 3, verse: 16 };
+test('묵상 계획을 우선하고 장 전체로 연결한다', () => {
+  assert.deepEqual(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, from: 1, to: 2 }] }).ref, { book: 18, chapter: 23 });
+});
+test('일요일 암송, 최근 주일 영상, 날짜 순환 순서', () => {
+  const memory = { entry: { r: ['요한복음 3:16'], v: [] } };
+  const sermon = { id: 'abcdefghijk', date: '2026-12-06', sun: true, title: '말씀' };
+  assert.equal(recommendation('2026-12-06', daily, { memory, sermons: [sermon] }).kind, 'memory');
+  assert.equal(recommendation('2026-12-10', daily, { sermons: [sermon] }).kind, 'sermon');
+  assert.equal(recommendation('2026-12-20', daily, { sermons: [sermon] }).kind, 'daily');
+  assert.equal(recommendation('2026-12-10', daily, { sermons: [{ ...sermon, id: 'bad' }] }).kind, 'daily');
+});
+test('잘못된 입력은 추천하지 않는다', () => {
+  assert.equal(recommendation('bad', daily), null);
+  assert.equal(recommendation('2026-12-10', { book: 99, chapter: 1 }), null);
+});
+test('동기 추천 시간 측정', () => {
+  const start = performance.now();
+  for (let i = 0; i < 10000; i++) recommendation('2026-12-10', daily);
+  const ms = performance.now() - start;
+  console.log(`추천 10000회: ${ms.toFixed(2)} ms`);
+  assert.ok(ms < 1000);
+});

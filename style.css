@@ -97,6 +97,10 @@ summary{padding:12px 0;font-weight:700;cursor:pointer}
 mark{background:#ffe27a;color:#222;border-radius:3px}
 .inline{display:flex!important;align-items:center;gap:8px}
 .plan-card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 14px 12px;margin:12px 0}
+.recommendation{display:grid;gap:7px;margin:12px 0;padding:16px}
+.recommendation h3,.recommendation p{margin:0}
+.recommendation a,.recommendation button{text-align:left;overflow-wrap:anywhere}
+.recommendation small{color:var(--muted)}
 .plan-card h3{margin:10px 0 0;font-size:18px}
 .plan-card h4{margin:12px 0 4px}
 .plan-card p{margin:4px 0}
