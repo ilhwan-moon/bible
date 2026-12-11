@@ -6,11 +6,11 @@ export function recommendation(date, daily, { memory, plan = [], sermons = [] } 
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !valid(daily)) return null;
   const reading = plan.find(valid);
   // 읽기표의 본문은 장 전체를 제시하여 짧은 구절만 떼어 문맥을 단정하지 않는다.
-  if (reading) return { kind: 'plan', ref: { book: reading.book, chapter: reading.chapter }, reason: '오늘의 묵상 계획 본문' };
-  if (weekday(date) === 0 && memory?.entry) return { kind: 'memory', ref: daily, reason: '이번 주 성구암송과 함께 읽기', memory: memory.entry };
+  const ref = reading ? { book: reading.book, chapter: reading.chapter } : daily;
+  const reason = reading ? '오늘의 묵상 계획 본문' : '날짜에 따라 돌아가며 읽는 말씀';
+  const weeklyMemory = weekday(date) === 0 && memory?.entry ? memory.entry : null;
   const sermon = sermons.find(s => s && /^[-\w]{11}$/.test(s.id) && s.date <= date && s.date >= dateMinus(date, 8) && s.sun);
-  if (sermon) return { kind: 'sermon', ref: daily, reason: '최근 주일 말씀과 함께 읽기', sermon };
-  return { kind: 'daily', ref: daily, reason: '날짜에 따라 돌아가며 읽는 말씀' };
+  return { kind: reading ? 'plan' : 'daily', ref, reason, memory: weeklyMemory, sermon };
 }
 
 function dateMinus(date, n) {

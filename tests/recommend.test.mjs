@@ -7,13 +7,16 @@ const daily = { book: 42, chapter: 3, verse: 16 };
 test('묵상 계획을 우선하고 장 전체로 연결한다', () => {
   assert.deepEqual(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, from: 1, to: 2 }] }).ref, { book: 18, chapter: 23 });
 });
-test('일요일 암송, 최근 주일 영상, 날짜 순환 순서', () => {
+test('암송과 영상은 날짜 구절의 관련 근거가 아니라 별도 자료', () => {
   const memory = { entry: { r: ['요한복음 3:16'], v: [] } };
   const sermon = { id: 'abcdefghijk', date: '2026-12-06', sun: true, title: '말씀' };
-  assert.equal(recommendation('2026-12-06', daily, { memory, sermons: [sermon] }).kind, 'memory');
-  assert.equal(recommendation('2026-12-10', daily, { sermons: [sermon] }).kind, 'sermon');
-  assert.equal(recommendation('2026-12-20', daily, { sermons: [sermon] }).kind, 'daily');
-  assert.equal(recommendation('2026-12-10', daily, { sermons: [{ ...sermon, id: 'bad' }] }).kind, 'daily');
+  const sunday = recommendation('2026-12-06', daily, { memory, sermons: [sermon] });
+  assert.equal(sunday.kind, 'daily');
+  assert.equal(sunday.memory, memory.entry);
+  assert.deepEqual(sunday.ref, daily);
+  assert.equal(recommendation('2026-12-10', daily, { sermons: [sermon] }).sermon.id, sermon.id);
+  assert.equal(recommendation('2026-12-20', daily, { sermons: [sermon] }).sermon, undefined);
+  assert.equal(recommendation('2026-12-10', daily, { sermons: [{ ...sermon, id: 'bad' }] }).sermon, undefined);
 });
 test('잘못된 입력은 추천하지 않는다', () => {
   assert.equal(recommendation('bad', daily), null);

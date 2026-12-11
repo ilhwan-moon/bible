@@ -63,7 +63,7 @@ function miniRing(v) {
 export async function renderToday() {
   const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(state.versions, state.lang);
   const label = rangeLabel(r);
-  const recommended = card('recommendation', el('h3', {}, '오늘 함께 읽을 말씀'), el('p', { class: 'small' }, '말씀을 고르는 중…'));
+  const recommended = card('recommendation', el('h3', {}, '오늘 읽을 말씀'), el('p', { class: 'small' }, '말씀을 고르는 중…'));
   const churchConfig = churchOf(state.church);
   Promise.all([
     churchConfig?.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
@@ -76,15 +76,15 @@ export async function renderToday() {
     if (!rec) return;
     const ref = refLabel(rec.ref);
     const links = [];
-    if (rec.kind === 'memory' && churchConfig?.memoryApp) {
+    if (rec.memory && churchConfig?.memoryApp) {
       const m = memoryText(rec.memory, state.lang);
       links.push(el('a', { href: `${churchConfig.memoryApp}?lang=${state.lang}#${memory.week}`, target: '_blank', rel: 'noopener' }, `이번 주 암송: ${m.ref} ↗`));
     }
     if (rec.sermon) links.push(el('a', { href: `https://www.youtube.com/watch?v=${rec.sermon.id}`, target: '_blank', rel: 'noopener' }, `교회 말씀: ${rec.sermon.title} ↗`));
-    recommended.replaceChildren(el('h3', {}, '오늘 함께 읽을 말씀'), el('p', {}, rec.reason),
+    recommended.replaceChildren(el('h3', {}, '오늘 읽을 말씀'), el('p', {}, rec.reason),
       el('button', { type: 'button', class: 'link', onclick: () => go(rec.ref) }, `${ref} · 본문 읽기`), ...links,
-      el('small', {}, '기준: 오늘 날짜와 공개된 말씀 자료 · 본문: 선택한 성경 번역'));
-  }).catch(() => { recommended.replaceChildren(el('h3', {}, '오늘 함께 읽을 말씀'), el('p', {}, '추천 자료를 불러오지 못했습니다.')); });
+      el('small', {}, '암송·영상 링크는 별도 공개 자료입니다. 위 본문과의 관련성은 확인되지 않았습니다.'));
+  }).catch(() => { recommended.replaceChildren(el('h3', {}, '오늘 읽을 말씀'), el('p', {}, '추천 자료를 불러오지 못했습니다.')); });
   const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
   const share = async () => {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;
