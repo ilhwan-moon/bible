@@ -12,6 +12,7 @@ export async function initAuth(onChange) {
   const db = f.getFirestore(app);
   const ref = uid => f.doc(db, 'users', uid); // 본인만 읽고 씀 (firestore.rules)
   const api = {
+    publicQuestions: async (book, chapter) => (await f.getDocs(f.query(f.collection(db, 'publicQuestions'), f.where('chapterKeys', 'array-contains', `${book}_${chapter}`)))).docs.map(d => d.data()),
     login: () => a.signInWithPopup(auth, new a.GoogleAuthProvider()),
     logout: () => a.signOut(auth),
     pull: async uid => (await f.getDoc(ref(uid))).data()?.state || null,
@@ -44,6 +45,8 @@ export async function initAuth(onChange) {
       pull: async () => (await f.getDocs(f.collection(db, 'users', uid, 'questions'))).docs.map(d => d.data()),
       get: async id => (await f.getDoc(f.doc(db, 'users', uid, 'questions', id))).data() || null,
       put: n => f.setDoc(f.doc(db, 'users', uid, 'questions', n.id), n),
+      publish: (id, data) => data ? f.setDoc(f.doc(db, 'publicQuestions', `${uid}_${id}`), data) : f.deleteDoc(f.doc(db, 'publicQuestions', `${uid}_${id}`)),
+      publicChapter: async (book, chapter) => (await f.getDocs(f.query(f.collection(db, 'publicQuestions'), f.where('chapterKeys', 'array-contains', `${book}_${chapter}`)))).docs.map(d => d.data()),
     }),
     // 성경 필기: 장마다 users/{uid}/ink/{성경책_권_장} (본인만 읽고 씀)
     inkApi: uid => ({

@@ -88,3 +88,6 @@ Object.assign(T.es, { bmLimit: 'Puede guardar hasta 4 marcadores. Quite uno ante
 Object.assign(T.ko, { churchHistoryOpen: '지난 14일 보기', churchHistoryClose: '이력 접기' });
 Object.assign(T.en, { churchHistoryOpen: 'Past 14 days', churchHistoryClose: 'Hide history' });
 Object.assign(T.es, { churchHistoryOpen: 'Últimos 14 días', churchHistoryClose: 'Ocultar historial' });
+Object.assign(T.ko, { qPublic: '공개 허용 (질문 또는 답변)' });
+Object.assign(T.en, { qPublic: 'Allow public sharing (question or answer)' });
+Object.assign(T.es, { qPublic: 'Permitir compartir públicamente (pregunta o respuesta)' });

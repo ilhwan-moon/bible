@@ -1,6 +1,6 @@
 // 궁금한 말씀 보관: 이 기기(localStorage)에 두고, 로그인했으면 질문마다 계정(users/{uid}/questions/{id})에도 저장합니다.
 import { newId } from './study.js';
-import { cleanQuestion, mergeQuestion, mergeQuestions } from './questions.js';
+import { cleanQuestion, mergeQuestion, mergeQuestions, publicQuestion } from './questions.js';
 
 const KEY = 'dailybible.questions';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -9,6 +9,9 @@ export const questions = {};
 for (const n of Object.values(saved.items || {})) { const c = cleanQuestion(n); if (c) questions[c.id] = c; }
 let owner = saved.owner || '';
 let remote = null; // { pull, get, put } 로그인했을 때
+let publicReader = null;
+export const setPublicQuestionReader = reader => { publicReader = reader; };
+export const hasPublicQuestionReader = () => Boolean(publicReader);
 const listeners = [];
 export const onQuestions = fn => listeners.push(fn);
 
@@ -26,6 +29,7 @@ async function upload(id) {
   const out = there ? mergeQuestion(there, questions[id]) : questions[id];
   if (JSON.stringify(out) !== JSON.stringify(questions[id])) { questions[id] = out; persist(); }
   await api.put(out);
+  await api.publish?.(id, publicQuestion(out, owner));
 }
 
 /** 저장 (새 질문이면 id 를 만듭니다) → 저장한 질문 */
@@ -59,7 +63,13 @@ export async function syncQuestions(uid, api) {
   remote = api;
   persist();
   const up = Object.values(questions).filter(n => JSON.stringify(n) !== JSON.stringify(fromAccount[n.id]));
-  await Promise.all(up.map(n => api.put(n)));
+  await Promise.all(up.map(async n => { await api.put(n); await api.publish?.(n.id, publicQuestion(n, uid)); }));
+  await Promise.all(Object.values(questions).filter(n => !up.includes(n) && n.public).map(n => api.publish?.(n.id, publicQuestion(n, uid))));
+}
+
+export async function publicChapter(book, chapter) {
+  if (!publicReader) return [];
+  return publicReader(book, chapter);
 }
 
 export const stopQuestionSync = () => { remote = null; };

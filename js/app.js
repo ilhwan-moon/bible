@@ -15,7 +15,7 @@ import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
-import { stopQuestionSync, syncQuestions } from './questions-store.js';
+import { setPublicQuestionReader, stopQuestionSync, syncQuestions } from './questions-store.js';
 import { editNote, initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
 import { isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
@@ -513,6 +513,7 @@ if (DEMO) renderAuth();
 else initAuth(signedIn).then(a => {
   if (!a) return;
   auth = a;
+  setPublicQuestionReader(a.publicQuestions);
   a.listen();
   renderAuth();
   $('login').onclick = () => (user ? auth.logout() : auth.login()).catch(() => renderAuth('loginFail'));

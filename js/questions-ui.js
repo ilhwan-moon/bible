@@ -3,8 +3,8 @@ import { loadBook, VERSIONS } from './data.js';
 import { $, el } from './dom.js';
 import { icon } from './icons.js';
 import { parseRef } from './ref.js';
-import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, listQuestions, putAnswer, questionsIn, removeAnswer } from './questions.js';
-import { deleteQuestion, onQuestions, putQuestion, questions } from './questions-store.js';
+import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, groupQuestions, listQuestions, putAnswer, questionsIn, removeAnswer } from './questions.js';
+import { deleteQuestion, hasPublicQuestionReader, onQuestions, putQuestion, questions, publicChapter } from './questions-store.js';
 import { bookName, refLabel, state, t } from './store.js';
 import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
@@ -124,22 +124,41 @@ export function questionTag(book, chapter, verse, list) {
   const label = `${t('qTab')} ${list.length} · ${t('qs_' + (waiting ? 'waiting' : 'answered'))}`;
   return el('button', { type: 'button', class: 'tag-q' + (waiting ? '' : ' done'), title: label, 'aria-label': label, onclick: e => { e.stopPropagation(); peek({ book, chapter, verse }); } }, '?');
 }
-export const chapterQuestions = (book, chapter) => questionsIn(questions, book, chapter);
+const publicByChapter = new Map();
+export function chapterQuestions(book, chapter) {
+  const key = `${book}_${chapter}`;
+  if (!publicByChapter.has(key) && hasPublicQuestionReader()) {
+    publicByChapter.set(key, []);
+    publicChapter(book, chapter).then(items => { publicByChapter.set(key, items); repaint(); }).catch(() => {});
+  }
+  const out = questionsIn(questions, book, chapter);
+  for (const n of publicByChapter.get(key)) for (const r of n.refs || []) {
+    if (r.book !== book || r.chapter !== chapter) continue;
+    (out[r.verse || 0] ||= []).push(n);
+  }
+  return out;
+}
 
 let peekRef = null;
 export function peek(ref) {
   peekRef = ref;
   const list = questionsIn(questions, ref.book, ref.chapter)[ref.verse || 0] || [];
-  if (!list.length) { if ($('qPeek').open) $('qPeek').close(); return; }
+  const publicList = (publicByChapter.get(`${ref.book}_${ref.chapter}`) || []).filter(n => n.refs.some(r => r.book === ref.book && r.chapter === ref.chapter && (r.verse || 0) === (ref.verse || 0)));
+  if (!list.length && !publicList.length) { if ($('qPeek').open) $('qPeek').close(); return; }
   $('qPeekTitle').textContent = `${t('qTab')} · ${refLabel(ref)}`;
-  $('qPeekList').replaceChildren(...list.sort((a, b) => b.created - a.created).map(n => el('article', { class: 'q-card' }, el('div', { class: 'nl-top' }, badge(n), el('span', { class: 'small' }, dayText(localDay(n.created)))), body(n))));
+  $('qPeekList').replaceChildren(...groupQuestions(list.sort((a, b) => b.created - a.created)).map(group => el('article', { class: 'q-card' },
+    group.length > 1 ? el('small', {}, `${group.length}개의 비슷한 질문`) : null,
+    ...group.map(n => el('div', {}, el('div', { class: 'nl-top' }, badge(n), el('span', { class: 'small' }, dayText(localDay(n.created)))), body(n))))));
+  for (const group of groupQuestions(publicList)) $('qPeekList').append(el('article', { class: 'q-card' },
+      el('small', {}, group.length > 1 ? `${group.length}개의 비슷한 공개 질문` : '공개 질문'),
+      ...group.map(n => el('div', {}, el('p', { class: 'q-text' }, n.q), ...n.answers.map(a => el('p', {}, a.x))))));
   if (!$('qPeek').open) $('qPeek').showModal();
 }
 const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 // ── 쓰기 창: 질문 쓰기·고치기, 답 달기·고치기
 let editing = null, opening = '';
-const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, ...(editing.mode === 'answer' ? ['qBy', 'qSrc', 'qDay'].map(id => $(id).value.trim()) : [$('qRefInput').value.trim()])]);
+const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, $('qPublic').checked, ...(editing.mode === 'answer' ? ['qBy', 'qSrc', 'qDay'].map(id => $(id).value.trim()) : [$('qRefInput').value.trim()])]);
 const dirty = () => Boolean(editing && $('qDlg').open && signature() !== opening);
 
 export function openEditor(mode, item = null, answer = null, refs = []) {
@@ -154,6 +173,7 @@ export function openEditor(mode, item = null, answer = null, refs = []) {
   $('qInput').maxLength = isAnswer ? A_MAX : Q_MAX;
   $('qInput').placeholder = t(isAnswer ? 'qAnswerPh' : 'qPh');
   $('qInput').value = isAnswer ? answer?.x || '' : item?.q || '';
+  $('qPublic').checked = isAnswer ? answer?.public === true : item?.public === true;
   $('qBy').value = answer?.by || ''; $('qBy').placeholder = t('qByPh');
   $('qSrc').value = answer?.src || ''; $('qSrc').placeholder = t('qSrcPh');
   $('qDay').value = answer ? answer.d : today();
@@ -201,10 +221,10 @@ function submit(e) {
   if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return; }
   const old = editing.id ? questions[editing.id] : null;
   if (editing.id && (!old || old.deleted)) { toast(t('qGone')); return; } // 다른 기기에서 지운 질문. 글은 창에 그대로
-  if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value }));
+  if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value, public: $('qPublic').checked }));
   else {
     if (!addRef()) return;
-    putQuestion(old ? { ...editQuestion(old, text), refs: editing.refs } : { q: text, refs: editing.refs, status: 'waiting', answers: [], hist: [] });
+    putQuestion(old ? { ...editQuestion(old, text), refs: editing.refs, public: $('qPublic').checked } : { q: text, refs: editing.refs, public: $('qPublic').checked, status: 'waiting', answers: [], hist: [] });
   }
   $('qDlg').close();
   editing = null;

@@ -5,6 +5,20 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // 명시적으로 공개한 질문과 공개 답변만 별도 문서로 복사합니다.
+    match /publicQuestions/{id} {
+      allow read: if resource.data.public == true;
+      allow create, update: if request.auth != null
+        && id.matches(request.auth.uid + '_[a-z0-9]{3,30}')
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.public == true
+        && request.resource.data.keys().hasOnly(['uid', 'q', 'refs', 'created', 'public', 'chapterKeys', 'answers'])
+        && request.resource.data.q is string && request.resource.data.q.size() > 0 && request.resource.data.q.size() <= 2000
+        && request.resource.data.refs is list && request.resource.data.refs.size() > 0 && request.resource.data.refs.size() <= 10
+        && request.resource.data.chapterKeys is list && request.resource.data.chapterKeys.size() <= 10
+        && request.resource.data.answers is list && request.resource.data.answers.size() <= 30;
+      allow delete: if request.auth != null && id.matches(request.auth.uid + '_[a-z0-9]{3,30}');
+    }
     // 의견 보내기. 쓴 사람은 새로 쓰고 자기 글만 봅니다. 관리자만 모두 읽고 상태·답변을 고칩니다. 지우기는 막습니다.
     match /feedback/{id} {
       // 앱 주인 계정 (js/config.js 의 OWNER_UID 와 같은 값)

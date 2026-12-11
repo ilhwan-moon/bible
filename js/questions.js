@@ -17,7 +17,7 @@ const isDay = v => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 
 function cleanAnswer(a) {
   if (!a || !isId(a.id)) return null;
-  const out = { id: a.id, by: str(a.by, 60).trim(), src: str(a.src, 120).trim(), d: isDay(a.d) ? a.d : '', x: str(a.x, A_MAX), at: num(a.at), up: num(a.up, num(a.at)) };
+  const out = { id: a.id, by: str(a.by, 60).trim(), src: str(a.src, 120).trim(), d: isDay(a.d) ? a.d : '', x: str(a.x, A_MAX), at: num(a.at), up: num(a.up, num(a.at)), public: a.public === true };
   return a.gone ? { ...out, gone: true } : out.x.trim() ? out : null;
 }
 
@@ -37,7 +37,7 @@ export function cleanQuestion(n) {
   const updated = num(n.updated);
   if (n.deleted) return { id: n.id, deleted: true, updated };
   return {
-    id: n.id, q: str(n.q, Q_MAX), refs: (Array.isArray(n.refs) ? n.refs : []).map(cleanRef).filter(Boolean).slice(0, 10),
+    id: n.id, q: str(n.q, Q_MAX), refs: (Array.isArray(n.refs) ? n.refs : []).map(cleanRef).filter(Boolean).slice(0, 10), public: n.public === true,
     status: Q_STATUS.includes(n.status) ? n.status : 'waiting', created: num(n.created, updated), updated,
     answers: (Array.isArray(n.answers) ? n.answers : []).map(cleanAnswer).filter(Boolean),
     hist: cleanHist(n.hist),
@@ -55,13 +55,13 @@ export function editQuestion(n, q, now = Date.now()) {
 const snapshot = a => ({ by: a.by, src: a.src, d: a.d, x: a.x });
 /** 답 덧붙이기(aid 없음) 또는 고치기. 새 답이 달리면 「답함」 */
 export function putAnswer(n, aid, data, now = Date.now()) {
-  const next = { by: data.by.trim(), src: data.src.trim(), d: data.d, x: data.x.trim() };
+  const next = { by: data.by.trim(), src: data.src.trim(), d: data.d, x: data.x.trim(), public: data.public === true };
   const old = n.answers.find(a => a.id === aid && !a.gone);
   if (!old) {
     if (answersOf(n).length >= ANSWERS_MAX) return n;
     return { ...n, status: 'answered', answers: [...n.answers, { id: newId(), ...next, at: now, up: now }] };
   }
-  if (JSON.stringify(snapshot(old)) === JSON.stringify(next)) return n;
+  if (JSON.stringify(snapshot(old)) === JSON.stringify(snapshot(next)) && old.public === next.public) return n;
   return { ...n, answers: n.answers.map(a => (a === old ? { ...a, ...next, up: now } : a)), hist: [...n.hist, { at: now, k: 'a', aid, prev: snapshot(old) }] };
 }
 
@@ -103,6 +103,24 @@ export function mergeQuestions(a = {}, b = {}) {
 const refWords = r => { const b = BOOKS[r.book]; const cv = r.chapter + (r.verse ? ':' + r.verse : ''); return [b[0], b[1], b[2], `${b[4]} ${cv}`, `${b[4]}${cv}`, `${b[0]} ${r.chapter}장`, `${b[1]} ${cv}`]; };
 export const questionText = n => [n.q, ...answersOf(n).flatMap(a => [a.x, a.by, a.src]), ...n.refs.flatMap(refWords)].join('\n').toLowerCase();
 const place = n => Math.min(...n.refs.map(r => r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0)), Infinity);
+
+export const questionKey = q => q.toLowerCase().normalize('NFKC').replace(/[\s\p{P}\p{S}]/gu, '');
+export function groupQuestions(list) {
+  const groups = [];
+  for (const n of list) {
+    const key = questionKey(n.q);
+    const group = groups.find(g => { const other = questionKey(g[0].q); return key === other || (Math.min(key.length, other.length) >= 8 && (key.includes(other) || other.includes(key))); });
+    if (group) group.push(n); else groups.push([n]);
+  }
+  return groups;
+}
+
+export function publicQuestion(n, uid) {
+  if (!n || n.deleted || !n.public || !n.refs.length) return null;
+  return { uid, q: n.q, refs: n.refs, created: n.created, public: true,
+    chapterKeys: [...new Set(n.refs.map(r => `${r.book}_${r.chapter}`))],
+    answers: answersOf(n).filter(a => a.public).map(a => ({ x: a.x, by: a.by, src: a.src, d: a.d })) };
+}
 
 /** 목록: 낱말·권·상태로 거르고, 최신순 또는 성경 순서 */
 export function listQuestions(items, { q = '', book = null, status = '', sort = 'date', since = 0 } = {}) {

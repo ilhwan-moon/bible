@@ -1,6 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answersOf, cleanQuestion, editQuestion, listQuestions, mergeQuestion, putAnswer, questionsIn, removeAnswer } from '../js/questions.js';
+import { answersOf, cleanQuestion, editQuestion, groupQuestions, listQuestions, mergeQuestion, publicQuestion, putAnswer, questionsIn, removeAnswer } from '../js/questions.js';
+
+test('공개 선택한 질문과 답변만 내보내고 비슷한 질문을 묶음', () => {
+  let n = make('pub1', { q: '왜 이 구절이 중요한가요?', public: true });
+  n = putAnswer(n, null, { ...ans('비공개 답'), public: false }, 10);
+  n = putAnswer(n, null, { ...ans('공개 답'), public: true }, 11);
+  const shared = publicQuestion(n, 'user1');
+  assert.deepEqual(shared.answers.map(a => a.x), ['공개 답']);
+  assert.equal(shared.chapterKeys[0], '42_3');
+  assert.equal(publicQuestion({ ...n, public: false }, 'user1'), null);
+  assert.equal(groupQuestions([n, make('pub2', { q: '왜 이 구절이 중요한가요' })]).length, 1);
+});
 import { HELP, TOPICS } from '../js/help-text.js';
 import { T } from '../js/i18n.js';
 
