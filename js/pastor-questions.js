@@ -12,3 +12,8 @@ export function pendingCounts(items, church, seen = {}) {
 export function unansweredReplies(items, lastSeen = {}) {
   return items.filter(q => q.reply && q.repliedAt > (lastSeen[q.id] || 0));
 }
+
+/** 마지막 알림 이후 들어온 미답변 질문. 첫 접속 때도 누락하지 않습니다. */
+export function newlyArrived(items, lastNotified = 0) {
+  return items.filter(q => !q.reply && q.createdAt > lastNotified);
+}

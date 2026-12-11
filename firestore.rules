@@ -5,10 +5,21 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
-    // 성도가 직접 보낸 질문만 공유합니다. 답변은 앱 주인 계정의 목사님 화면에서 작성합니다.
+    // 목사님 지정은 앱 주인만 합니다. 본인은 지정된 교회를 확인할 수 있습니다.
+    match /pastorMembers/{uid} {
+      allow get: if request.auth != null && (request.auth.uid == uid || request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2');
+      allow list: if request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2';
+      allow create, update: if request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'
+        && request.resource.data.keys().hasOnly(['church'])
+        && request.resource.data.church is string && request.resource.data.church.size() > 0 && request.resource.data.church.size() <= 30;
+      allow delete: if request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2';
+    }
+    // 성도가 직접 보낸 질문만 공유합니다. 지정된 목사님은 자기 교회 질문에 답합니다.
     match /pastorQuestions/{id} {
       function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || owner());
+      function pastor() { return request.auth != null && exists(/databases/$(database)/documents/pastorMembers/$(request.auth.uid)); }
+      function ownChurch() { return pastor() && get(/databases/$(database)/documents/pastorMembers/$(request.auth.uid)).data.church == resource.data.church; }
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || owner() || pastor());
       allow create: if request.auth != null && id.matches(request.auth.uid + '_[a-z0-9]{3,30}')
         && request.resource.data.keys().hasOnly([
           'uid', 'questionId', 'church', 'text', 'refs', 'createdAt', 'reply', 'repliedAt'])
@@ -17,7 +28,7 @@ service cloud.firestore {
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
         && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
         && request.resource.data.createdAt is int && request.resource.data.reply == '' && request.resource.data.repliedAt == 0;
-      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+      allow update: if (owner() || ownChurch()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
         && request.resource.data.reply is string && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 4000
         && request.resource.data.repliedAt is int;
     }
