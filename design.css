@@ -1359,3 +1359,13 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .tov-lead { font-size: 1.05rem; }
 .tov-sub { display: inline-block; margin-bottom: .15rem; color: #2e8b57; }
 .dc-ref { color: var(--accent, #2a6fdb); font-weight: 600; white-space: nowrap; }
+
+/* 문답 모음 */
+#qnaPane .row{margin-bottom:8px}
+#qnaList{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.qna-item{margin:0;padding:12px 14px}
+.qna-item summary{cursor:pointer}
+.qna-item summary .small{display:block;margin-top:2px}
+.qna-item .q-who{margin-top:10px}
+.qna-a{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+#qPublicBox[hidden]{display:none}

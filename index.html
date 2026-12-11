@@ -169,7 +169,7 @@
 </dialog>
 
 <section id="notesDlg" class="view page" hidden>
-  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="questions" data-t="qTab">궁금한 말씀</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
+  <div id="notesTabs" class="tabs sub-tabs"><button type="button" data-tab="marks" data-t="hlTab">형광펜</button><button type="button" data-tab="notes" data-t="notes">노트</button><button type="button" data-tab="questions" data-t="qTab">궁금한 말씀</button><button type="button" data-tab="qna" data-t="qnaTab">문답 모음</button><button type="button" data-tab="bookmarks" data-t="bookmark">책갈피</button><button type="button" data-tab="words" data-t="words">단어장</button><button type="button" data-tab="review" data-t="reviewTab">모아보기</button><button type="button" data-tab="ink" data-t="inkMode">필기</button></div>
   <div id="listApplied" class="ls-applied" hidden></div>
   <section id="notesPane">
     <div class="row"><input id="notesQ" type="search" autocomplete="off" data-label="notesSearch"><button id="noteNew" type="button" class="primary" data-t="noteNew" data-icon="plus" data-icon-size="18">새 노트</button></div>
@@ -185,6 +185,12 @@
     <div id="qBar" class="q-bar"></div>
     <div id="qList"></div>
     <p class="small" data-t="qLocal"></p>
+  </section>
+  <section id="qnaPane" hidden>
+    <p class="small" data-t="qnaIntro"></p>
+    <div class="row"><input id="qnaSearch" type="search" autocomplete="off" data-label="qnaSearch"><button id="qnaNew" type="button" class="primary" data-t="qnaNew" data-icon="plus" data-icon-size="18" hidden>문답 올리기</button></div>
+    <p id="qnaStatus" class="small" role="status"></p>
+    <div id="qnaList"></div>
   </section>
   <section id="wordsPane" hidden>
     <input id="wordsQ" type="search" autocomplete="off" data-label="wordsSearch">
@@ -252,6 +258,10 @@
     <div id="qQuotes" class="ne-quotes"></div>
     <p id="qAsked" class="q-asked" hidden></p>
     <label><span id="qInputLbl"></span><textarea id="qInput" rows="5"></textarea></label>
+    <div id="qPublicBox" hidden>
+      <label><span data-t="qnaAnswer">답</span><textarea id="qPublicAnswer" rows="7"></textarea></label>
+      <p class="small" data-t="qnaWarn"></p>
+    </div>
     <div id="qAnswerBox">
       <label><span data-t="qBy">답한 사람</span><input id="qBy" list="qByList" maxlength="60" autocomplete="off"></label>
       <label><span data-t="qSrc">출처</span><input id="qSrc" list="qSrcList" maxlength="120" autocomplete="off"></label>

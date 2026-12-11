@@ -30,6 +30,18 @@ service cloud.firestore {
           && request.resource.data.data is string && request.resource.data.data.size() <= 700000;
       }
     }
+    // 문답 모음: 공개·공유된 질문과 목사님 답변. 로그인 없이 누구나 읽고, 앱 주인만 올리고 고치고 지웁니다.
+    // 칸은 js/qna.js 의 cleanQna 와 같게
+    match /qna/{id} {
+      function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
+      allow read: if true;
+      allow delete: if owner();
+      allow create, update: if owner()
+        && request.resource.data.keys().hasOnly(['id', 'q', 'a', 'by', 'src', 'd', 'refs', 'createdAt', 'updatedAt'])
+        && request.resource.data.q is string && request.resource.data.q.size() > 0 && request.resource.data.q.size() <= 2000
+        && request.resource.data.a is string && request.resource.data.a.size() > 0 && request.resource.data.a.size() <= 4000
+        && request.resource.data.by is string && request.resource.data.by.size() > 0 && request.resource.data.by.size() <= 60;
+    }
     // 교인 전용 토브성경 사전. 앱 주인이 승인한 이메일 계정만 한 낱말씩 읽습니다 (목록 조회는 막아 통째로 받아 가지 못하게).
     // 올리기와 승인 목록 관리는 앱 주인만 합니다.
     function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }

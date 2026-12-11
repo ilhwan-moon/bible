@@ -45,6 +45,12 @@ export async function initAuth(onChange) {
       get: async id => (await f.getDoc(f.doc(db, 'users', uid, 'questions', id))).data() || null,
       put: n => f.setDoc(f.doc(db, 'users', uid, 'questions', n.id), n),
     }),
+    // 문답 모음(공개): qna/{id}. 로그인하지 않아도 읽고, 쓰기는 앱 주인만 (firestore.rules)
+    qnaApi: {
+      all: async () => (await f.getDocsFromServer(f.collection(db, 'qna'))).docs.map(d => ({ ...d.data(), id: d.id })),
+      put: n => f.setDoc(f.doc(db, 'qna', n.id), n),
+      remove: id => f.deleteDoc(f.doc(db, 'qna', id)),
+    },
     // 성경 필기: 장마다 users/{uid}/ink/{성경책_권_장} (본인만 읽고 씀)
     inkApi: uid => ({
       get: async key => (await f.getDoc(f.doc(db, 'users', uid, 'ink', key))).data() || null,

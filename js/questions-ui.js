@@ -10,6 +10,8 @@ import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
 import { periodName, periods, sinceMs } from './period.js';
 
+let publisher = { can: () => false }; // 문답 모음에 올리기 (앱 주인만, js/qna-ui.js)
+export const setPublisher = p => { publisher = p; };
 let go = () => {}, toast = () => {}, rangeLabel = r => refLabel(r), repaint = () => {};
 const filter = { q: '', book: null, status: '', sort: 'date', period: '' };
 const opened = new Set(), histOpen = new Set();
@@ -32,6 +34,7 @@ function body(n) {
       whoOf(a) ? el('div', { class: 'q-who' }, whoOf(a)) : null,
       el('p', {}, a.x),
       el('div', { class: 'q-a-acts' },
+        publisher.can() ? el('button', { type: 'button', class: 'link', onclick: () => publisher.publish(n, a) }, t('qnaPublish')) : null,
         el('button', { type: 'button', class: 'link', onclick: () => openEditor('answer', n, a) }, t('qFix')),
         el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(t('qAnswerDeleteAsk'))) { putQuestion(removeAnswer(n, a.id)); toast(t('qDeleted')); } } }, t('noteDelete')))))) : null,
     answers.length < ANSWERS_MAX ? el('button', { type: 'button', class: 'primary q-add', onclick: () => openEditor('answer', n) }, icon('plus', 16, 2), t(answers.length ? 'qAnswerMore' : 'qAnswerAdd')) : null,
@@ -138,17 +141,21 @@ export function peek(ref) {
 const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
 // ── 쓰기 창: 질문 쓰기·고치기, 답 달기·고치기
-let editing = null, opening = '';
-const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, ...(editing.mode === 'answer' ? ['qBy', 'qSrc', 'qDay'].map(id => $(id).value.trim()) : [$('qRefInput').value.trim()])]);
+let editing = null, opening = '', saving = false;
+const FIELDS = { question: ['qRefInput'], answer: ['qBy', 'qSrc', 'qDay'], public: ['qRefInput', 'qPublicAnswer', 'qBy', 'qSrc', 'qDay'] };
+const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, ...FIELDS[editing.mode].map(id => $(id).value.trim())]);
 const dirty = () => Boolean(editing && $('qDlg').open && signature() !== opening);
 
 export function openEditor(mode, item = null, answer = null, refs = []) {
   editing = { mode, id: item?.id || null, aid: answer?.id || null, refs: structuredClone(item?.refs || refs) };
-  const isAnswer = mode === 'answer';
-  $('qDlgTitle').textContent = t(isAnswer ? (answer ? 'qAnswerEdit' : 'qAnswerAdd') : item ? 'qEdit' : 'qNew');
+  const isAnswer = mode === 'answer', isPublic = mode === 'public'; // public: 문답 모음 (질문과 답을 한 창에서)
+  $('qDlgTitle').textContent = t(isPublic ? 'qnaEdit' : isAnswer ? (answer ? 'qAnswerEdit' : 'qAnswerAdd') : item ? 'qEdit' : 'qNew');
+  $('qPublicBox').hidden = !isPublic;
+  $('qPublicAnswer').maxLength = A_MAX;
+  $('qPublicAnswer').value = isPublic ? answer?.x || '' : '';
   $('qAsked').hidden = !isAnswer;
   $('qAsked').textContent = isAnswer ? item.q : '';
-  $('qAnswerBox').hidden = !isAnswer;
+  $('qAnswerBox').hidden = !isAnswer && !isPublic;
   $('qRefBox').hidden = isAnswer;
   $('qInputLbl').textContent = t(isAnswer ? 'qAnswerText' : 'qText');
   $('qInput').maxLength = isAnswer ? A_MAX : Q_MAX;
@@ -179,7 +186,7 @@ function renderRefs() {
       text.textContent = ch.slice(from - 1, to).join(' ') + (!r.verse && ch.length > to ? ' …' : '');
     }).catch(() => { text.textContent = ''; });
     return el('figure', { class: 'ne-quote' }, text, el('figcaption', {}, el('b', {}, rangeLabel(r)), el('small', {}, VERSIONS[version].short)),
-      editing.mode === 'question' ? el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); renderRefs(); } }, icon('close', 13)) : null);
+      editing.mode !== 'answer' ? el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); renderRefs(); } }, icon('close', 13)) : null);
   }));
 }
 function addRef() {
@@ -195,10 +202,20 @@ function addRef() {
   return true;
 }
 function cancel() { if (!dirty() || confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) { $('qDlg').close(); editing = null; } }
+// 문답 모음은 서버에 올라간 것을 확인한 뒤에 창을 닫습니다
+async function submitPublic(text) {
+  if (saving || !addRef()) return;
+  const draft = editing;
+  saving = true;
+  const ok = await publisher.save({ id: draft.id, q: text, a: $('qPublicAnswer').value, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value, refs: draft.refs });
+  saving = false;
+  if (ok && editing === draft) { $('qDlg').close(); editing = null; }
+}
 function submit(e) {
   e.preventDefault();
   const text = $('qInput').value.trim();
   if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return; }
+  if (editing.mode === 'public') { submitPublic(text); return; }
   const old = editing.id ? questions[editing.id] : null;
   if (editing.id && (!old || old.deleted)) { toast(t('qGone')); return; } // 다른 기기에서 지운 질문. 글은 창에 그대로
   if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value }));

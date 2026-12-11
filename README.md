@@ -40,6 +40,13 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 문답 모음 (공개 질문·답변)
+- 내 기록 → 「문답 모음」: 공개·공유된 질문과 목사님 답변. 로그인 없이 누구나 보고, 질문·답·답한 사람·출처·성경 구절로 검색
+- 올리기·고치기·지우기는 앱 주인 계정(`OWNER_UID`)만. 탭의 「문답 올리기」로 직접 쓰거나, 내 「궁금한 말씀」 답의 「문답 모음에 올리기」로 옮겨 적음 (저장 전 개인 정보 확인)
+- 내 「궁금한 말씀」은 지금처럼 본인만 봄. 자동으로 공개되지 않음
+- 저장: `qna/{id}`, 마지막으로 받은 목록은 기기 `dailybible.qna`. `firestore.rules` 의 `qna` 부분을 콘솔에 게시해야 켜짐
+- 코드: `js/qna.js`, `js/qna-ui.js`
+
 ## 목록 도구 (노트 · 궁금한 말씀 · 단어장)
 - 좁은 화면: 제목 줄의 돋보기·걸러내기, 아래에서 올라오는 창, 적용 중일 때만 한 줄 표시, 내리면 제목 줄 숨김
 - 넓은 화면: 목록 위에 펼친 모양. 기준은 `js/listbar.js` 의 `COMPACT` 와 `design.css` 의 같은 조건

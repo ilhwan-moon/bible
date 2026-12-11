@@ -22,7 +22,7 @@ function topicHere() {
   if (v === 'progress') return 'plans';
   if (v !== 'mine') return v;
   const tab = document.querySelector('#notesTabs [aria-pressed=true]')?.dataset.tab;
-  return tab === 'questions' ? 'ask' : tab === 'marks' ? 'highlight' : tab === 'words' ? 'dict' : 'notes';
+  return tab === 'questions' || tab === 'qna' ? 'ask' : tab === 'marks' ? 'highlight' : tab === 'words' ? 'dict' : 'notes';
 }
 
 export function openHelp(topic = '') {
