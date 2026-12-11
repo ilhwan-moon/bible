@@ -66,6 +66,33 @@ export async function initAuth(onChange) {
       seen: async uid => (await f.getDoc(f.doc(db, 'users', uid, 'seen', 'feedback'))).data() || {},
       markSeen: (uid, patch) => f.setDoc(f.doc(db, 'users', uid, 'seen', 'feedback'), patch, { merge: true }),
     },
+    // 목사님께 질문 (firestore.rules). 질문 문서에는 UID 가 없고, 내 질문 목록은 users/{uid}/asked 에 둡니다
+    pastorApi: {
+      isPastor: async (church, email) => (await f.getDocFromServer(f.doc(db, 'churches', church, 'pastors', String(email).toLowerCase()))).exists(),
+      send: (item, uid) => {
+        const doc = f.doc(f.collection(db, 'pastorQuestions')), batch = f.writeBatch(db);
+        batch.set(doc, item);
+        batch.set(f.doc(doc, 'owner', uid), {});
+        batch.set(f.doc(db, 'users', uid, 'asked', doc.id), { at: item.createdAt });
+        return batch.commit();
+      },
+      mine: async uid => {
+        const ids = (await f.getDocsFromServer(f.collection(db, 'users', uid, 'asked'))).docs.map(d => d.id);
+        // 지워진 질문은 규칙에서 거절되므로 건너뜁니다
+        const docs = await Promise.all(ids.map(id => f.getDocFromServer(f.doc(db, 'pastorQuestions', id)).catch(e => { if (e.code === 'permission-denied') return null; throw e; })));
+        return docs.filter(d => d?.exists()).map(d => ({ ...d.data(), id: d.id }));
+      },
+      published: async church => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', church), f.where('visibility', '==', 'public')))).docs.map(d => ({ ...d.data(), id: d.id })),
+      all: async church => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', church)))).docs.map(d => ({ ...d.data(), id: d.id })),
+      answer: (id, patch) => f.updateDoc(f.doc(db, 'pastorQuestions', id), patch),
+      remove: (id, uid) => {
+        const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
+        batch.delete(doc);
+        batch.delete(f.doc(doc, 'owner', uid));
+        batch.delete(f.doc(db, 'users', uid, 'asked', id));
+        return batch.commit();
+      },
+    },
     // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
     tovApi: {
       get: async word => ((await f.getDoc(f.doc(db, 'tov', word))).data()?.items || []).map(x => ({ word: x.w, english: x.e, description: x.m })),

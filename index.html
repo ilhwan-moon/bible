@@ -181,6 +181,7 @@
   </section>
   <section id="questionsPane" hidden>
     <div class="row"><input id="qSearch" type="search" autocomplete="off" data-label="qSearch"><button id="qNewBtn" type="button" class="primary" data-t="qNew" data-icon="plus" data-icon-size="18">새 질문</button></div>
+    <button id="qPastor" type="button" class="help-again" data-t="pqTitle" hidden>목사님께 질문</button>
     <div id="qStatusChips" class="chips"></div>
     <div id="qBar" class="q-bar"></div>
     <div id="qList"></div>
@@ -262,6 +263,7 @@
       <div class="row"><input id="qRefInput" autocomplete="off" enterkeyhint="done" data-label="noteRefAdd"><button id="qRefAdd" type="button" class="chip" data-t="prayLogAdd" data-icon="plus" data-icon-size="16">추가</button></div>
       <p id="qRefErr" class="small danger" hidden></p>
     </div>
+    <button id="qToPastor" type="button" class="help-again" data-t="pqAskThis" hidden>저장하고 목사님께 여쭙기</button>
   </form>
 </dialog>
 
@@ -393,6 +395,7 @@
     <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
   </div>
   <button id="openHelp" type="button" class="help-open"><span class="help-mark" aria-hidden="true">?</span><b>사용법</b></button>
+  <button id="openPastor" type="button" class="help-again" data-t="pqTitle" hidden>목사님께 질문</button>
   <button id="openFeedback" type="button" class="help-again" data-t="fbTitle">의견 보내기</button>
   <button id="openFbAdmin" type="button" class="help-again" data-t="fbAdmin" hidden>의견 관리</button>
   <button id="openTovAdmin" type="button" class="help-again" hidden>토브 사전 교인 관리</button>
@@ -472,6 +475,27 @@
     <p id="fbStatus" role="status"></p>
   </form>
   <div id="fbList"></div>
+</dialog>
+
+<dialog id="pqDlg" class="full fb">
+  <div class="dialog-head">
+    <h2 data-t="pqTitle">목사님께 질문</h2>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="22"></button></form>
+  </div>
+  <p id="pqChurch" class="small"></p>
+  <div id="pqTabs" class="tabs sub-tabs"><button type="button" data-tab="ask" data-t="pqAskTab">여쭙기</button><button type="button" data-tab="mine" data-t="pqMineTab">내 질문</button><button type="button" data-tab="public" data-t="pqPublicTab">공개 질문</button><button id="pqInboxTab" type="button" data-tab="inbox" data-t="pqInboxTab" hidden>받은 질문</button></div>
+  <div id="pqNeedLogin" hidden><p id="pqNeedText"></p><button id="pqLogin" type="button" class="primary" data-t="login">구글로 로그인</button></div>
+  <form id="pqForm">
+    <p id="pqPassage" class="small"></p>
+    <label><span data-t="pqQuestion">질문</span><textarea id="pqText" rows="6" maxlength="2000"></textarea></label>
+    <div id="pqVisibility" class="chips"></div>
+    <p id="pqVisibilityHelp" class="small"></p>
+    <button id="pqSend" class="primary wide" data-t="fbSend">보내기</button>
+    <p id="pqStatus" role="status"></p>
+  </form>
+  <div id="pqNotifyBox" hidden><button id="pqNotify" type="button" class="help-again" data-t="pqNotify">이 기기에서 새 질문 알림 받기</button><p id="pqNotifyStatus" class="small" role="status"></p></div>
+  <p id="pqSentNote" class="small" role="status"></p>
+  <div id="pqList"></div>
 </dialog>
 
 <dialog id="tovJoinDlg">
