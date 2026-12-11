@@ -10,9 +10,12 @@ for (const n of Object.values(saved.items || {})) { const c = cleanQuestion(n); 
 let owner = saved.owner || '';
 let remote = null; // { pull, get, put } 로그인했을 때
 let publicReader = null;
+let publicFetcher = null;
 export const setPublicQuestionReader = reader => { publicReader = reader; };
+export const setPublicQuestionFetcher = fetcher => { publicFetcher = fetcher; };
 export const hasPublicQuestionReader = () => Boolean(publicReader);
 export const watchPublicChapter = (book, chapter, onChange, onError) => publicReader?.(book, chapter, onChange, onError) || (() => {});
+export const fetchPublicChapter = (book, chapter) => publicFetcher ? publicFetcher(book, chapter) : Promise.resolve([]);
 const listeners = [];
 export const onQuestions = fn => listeners.push(fn);
 

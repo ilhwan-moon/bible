@@ -4,7 +4,7 @@ import { $, el } from './dom.js';
 import { icon } from './icons.js';
 import { parseRef } from './ref.js';
 import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, groupQuestions, listQuestions, putAnswer, questionsIn, relatedAnswers, removeAnswer } from './questions.js';
-import { deleteQuestion, hasPublicQuestionReader, onQuestions, putQuestion, questions, watchPublicChapter } from './questions-store.js';
+import { deleteQuestion, fetchPublicChapter, hasPublicQuestionReader, onQuestions, putQuestion, questions, watchPublicChapter } from './questions-store.js';
 import { bookName, refLabel, state, t } from './store.js';
 import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
@@ -106,13 +106,15 @@ export function renderQuestions() {
   // 권별이면 책 이름 머리를 붙입니다
   const rows = [];
   let last;
-  for (const n of list) {
+  for (const group of groupQuestions(list)) {
+    const n = group[0];
     if (filter.sort === 'bible') {
       const b = n.refs.length ? Math.min(...n.refs.map(r => r.book)) : -1;
       if (b !== last) rows.push(el('h3', { class: 'q-book' }, b < 0 ? t('grpNoRef') : bookName(b)));
       last = b;
     }
-    rows.push(row(n));
+    rows.push(group.length === 1 ? row(n) : el('section', { class: 'q-group' },
+      el('h4', {}, `${group.length}개의 비슷한 질문`), ...group.map(row)));
   }
   $('qList').replaceChildren(...(rows.length ? rows : [el('div', { class: 'empty-state' }, el('p', {}, t(narrowed ? 'qNone' : 'qEmpty')))]));
 }
@@ -167,10 +169,25 @@ const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).t
 
 // ── 쓰기 창: 질문 쓰기·고치기, 답 달기·고치기
 let editing = null, opening = '';
+const draftWatchers = new Map(), draftPublic = new Map();
+function stopDraftWatches() {
+  for (const stop of draftWatchers.values()) stop();
+  draftWatchers.clear(); draftPublic.clear();
+}
+function watchDraftRefs() {
+  const keys = new Set((editing?.mode === 'question' ? editing.refs : []).map(r => `${r.book}_${r.chapter}`));
+  for (const [key, stop] of draftWatchers) if (!keys.has(key)) { stop(); draftWatchers.delete(key); draftPublic.delete(key); }
+  if (!hasPublicQuestionReader()) return;
+  for (const key of keys) if (!draftWatchers.has(key)) {
+    const [book, chapter] = key.split('_').map(Number);
+    draftWatchers.set(key, watchPublicChapter(book, chapter, items => { draftPublic.set(key, items); showRelated(); }, () => {}));
+  }
+}
 const signature = () => JSON.stringify([$('qInput').value.trim(), editing.refs, $('qPublic').checked, ...(editing.mode === 'answer' ? ['qBy', 'qSrc', 'qDay'].map(id => $(id).value.trim()) : [$('qRefInput').value.trim()])]);
 const dirty = () => Boolean(editing && $('qDlg').open && signature() !== opening);
 
 export function openEditor(mode, item = null, answer = null, refs = []) {
+  stopDraftWatches();
   editing = { mode, id: item?.id || null, aid: answer?.id || null, refs: structuredClone(item?.refs || refs) };
   const isAnswer = mode === 'answer';
   $('qDlgTitle').textContent = t(isAnswer ? (answer ? 'qAnswerEdit' : 'qAnswerAdd') : item ? 'qEdit' : 'qNew');
@@ -182,6 +199,7 @@ export function openEditor(mode, item = null, answer = null, refs = []) {
   $('qInput').maxLength = isAnswer ? A_MAX : Q_MAX;
   $('qInput').placeholder = t(isAnswer ? 'qAnswerPh' : 'qPh');
   $('qInput').value = isAnswer ? answer?.x || '' : item?.q || '';
+  watchDraftRefs();
   showRelated();
   $('qPublic').checked = isAnswer ? answer?.public === true : item?.public === true;
   $('qBy').value = answer?.by || ''; $('qBy').placeholder = t('qByPh');
@@ -209,7 +227,7 @@ function renderRefs() {
       text.textContent = ch.slice(from - 1, to).join(' ') + (!r.verse && ch.length > to ? ' …' : '');
     }).catch(() => { text.textContent = ''; });
     return el('figure', { class: 'ne-quote' }, text, el('figcaption', {}, el('b', {}, rangeLabel(r)), el('small', {}, VERSIONS[version].short)),
-      editing.mode === 'question' ? el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); renderRefs(); } }, icon('close', 13)) : null);
+      editing.mode === 'question' ? el('button', { type: 'button', class: 'ne-quote-x', 'aria-label': `${t('noteDelete')} ${rangeLabel(r)}`, onclick: () => { editing.refs.splice(i, 1); watchDraftRefs(); showRelated(); renderRefs(); } }, icon('close', 13)) : null);
   }));
 }
 function addRef() {
@@ -220,6 +238,7 @@ function addRef() {
   $('qRefErr').hidden = Boolean(r?.chapter);
   if (!r?.chapter) { $('qRefErr').textContent = t('noteRefBad'); return false; }
   editing.refs.push({ book: r.book, chapter: r.chapter, verse: r.verse, ...(r.verse && to > r.verse ? { to } : {}) });
+  watchDraftRefs();
   showRelated();
   $('qRefInput').value = '';
   renderRefs();
@@ -228,7 +247,7 @@ function addRef() {
 function matchesForDraft() {
   if (!editing || editing.mode !== 'question' || !$('qInput').value.trim()) return [];
   const draft = { q: $('qInput').value.trim(), refs: editing.refs };
-  const publicItems = [...publicByChapter.values()].flat();
+  const publicItems = [...draftPublic.values()].flat();
   const ids = relatedAnswers(draft, publicItems);
   return publicItems.filter(n => ids.includes(`${n.uid}_${n.id}`));
 }
@@ -237,8 +256,8 @@ function showRelated() {
   $('qRelated').hidden = !matches.length;
   $('qRelated').replaceChildren(...matches.map(n => el('div', {}, el('b', {}, `기존 답변 · ${n.q}`), ...(n.answers || []).map(a => el('p', {}, a.x)))));
 }
-function cancel() { if (!dirty() || confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) { $('qDlg').close(); editing = null; } }
-function submit(e) {
+function cancel() { if (!dirty() || confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) { $('qDlg').close(); editing = null; stopDraftWatches(); } }
+async function submit(e) {
   e.preventDefault();
   const text = $('qInput').value.trim();
   if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return; }
@@ -247,11 +266,22 @@ function submit(e) {
   if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value, public: $('qPublic').checked }));
   else {
     if (!addRef()) return;
+    const draft = editing;
+    const keys = [...new Set(editing.refs.map(r => `${r.book}_${r.chapter}`))];
+    try {
+      const fresh = await Promise.all(keys.map(async key => {
+        const [book, chapter] = key.split('_').map(Number);
+        return fetchPublicChapter(book, chapter);
+      }));
+      keys.forEach((key, i) => draftPublic.set(key, fresh[i]));
+    } catch { toast(t('syncFail')); return; }
+    if (editing !== draft || !$('qDlg').open) return;
     const related = matchesForDraft().map(n => `${n.uid}_${n.id}`);
     putQuestion(old ? { ...editQuestion(old, text), refs: editing.refs, related, public: $('qPublic').checked } : { q: text, refs: editing.refs, related, public: $('qPublic').checked, status: 'waiting', answers: [], hist: [] });
   }
   $('qDlg').close();
   editing = null;
+  stopDraftWatches();
   toast(t('qSaved'));
 }
 

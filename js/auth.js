@@ -13,8 +13,10 @@ export async function initAuth(onChange) {
   const ref = uid => f.doc(db, 'users', uid); // 본인만 읽고 씀 (firestore.rules)
   const api = {
     watchPublicQuestions: (book, chapter, onChange, onError) => f.onSnapshot(
-      f.query(f.collection(db, 'publicQuestions'), f.where('chapterKeys', 'array-contains', `${book}_${chapter}`)),
+      f.query(f.collection(db, 'publicQuestions'), f.where('chapterKeys', 'array-contains', `${book}_${chapter}`), f.where('public', '==', true)),
       snapshot => onChange(snapshot.docs.map(d => d.data())), onError),
+    getPublicQuestions: async (book, chapter) => (await f.getDocs(f.query(
+      f.collection(db, 'publicQuestions'), f.where('chapterKeys', 'array-contains', `${book}_${chapter}`), f.where('public', '==', true)))).docs.map(d => d.data()),
     login: () => a.signInWithPopup(auth, new a.GoogleAuthProvider()),
     logout: () => a.signOut(auth),
     pull: async uid => (await f.getDoc(ref(uid))).data()?.state || null,

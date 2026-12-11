@@ -1,0 +1,13 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "publicQuestions",
+      "queryScope": "COLLECTION",
+      "fields": [
+        { "fieldPath": "chapterKeys", "arrayConfig": "CONTAINS" },
+        { "fieldPath": "public", "order": "ASCENDING" }
+      ]
+    }
+  ],
+  "fieldOverrides": []
+}
