@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
-import { askPush, askShareText, canAskPastor, makeAsk } from '../js/pastor.js';
+import { askChurchName, askPush, askShareText, canAskPastor, makeAsk } from '../js/pastor.js';
 import { T } from '../js/i18n.js';
 
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
@@ -20,6 +20,15 @@ test('목사님 질문: 비공개는 이름·UID 를 넣지 않는다', () => {
   assert.equal(makeAsk({ ...base, church: '' }), null);
   assert.equal(canAskPastor('lacc'), true);
   assert.equal(canAskPastor(''), false);
+});
+
+test('목사님 질문: 비공개(익명)에도 소속 교회를 보여 준다', () => {
+  const item = makeAsk(base);
+  assert.equal(item.visibility, 'private');
+  assert.equal(askChurchName(item, 'ko'), 'LA 중앙교회');
+  assert.equal(askChurchName(item, 'en'), 'LA Central Church');
+  assert.equal(askChurchName({ church: 'other' }, 'ko'), 'other');
+  assert.ok(read('js/pastor-ui.js').includes('askChurchName(item, state.lang)'));
 });
 
 test('목사님 질문: 보내는 칸이 보안 규칙과 같다', () => {

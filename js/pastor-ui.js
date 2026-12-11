@@ -3,7 +3,7 @@ import { churchOf } from './church.js';
 import { CHURCHES } from './config.js';
 import { DEMO } from './demo-boot.js';
 import { $, el } from './dom.js';
-import { PQ_ANSWER_MAX, askShareText, canAskPastor, makeAsk } from './pastor.js';
+import { PQ_ANSWER_MAX, askChurchName, askShareText, canAskPastor, makeAsk } from './pastor.js';
 import { state, t } from './store.js';
 
 let session = () => ({}); // { user, auth }
@@ -55,7 +55,7 @@ async function share(item, note) {
 
 function card(item, kind) {
   const who = item.visibility === 'public' ? item.name || t('pqNoName') : t('pqAnonymous');
-  const head = el('div', { class: 'fb-head' }, el('b', {}, who), el('span', { class: 'fb-badge' }, t('pq_' + item.visibility)),
+  const head = el('div', { class: 'fb-head' }, el('b', {}, who), el('span', { class: 'fb-badge' }, askChurchName(item, state.lang)), el('span', { class: 'fb-badge' }, t('pq_' + item.visibility)),
     el('span', { class: `fb-badge${item.answer ? ' fb-done' : ''}` }, t(item.answer ? 'qs_answered' : 'qs_waiting')), el('span', { class: 'small' }, day(item.createdAt)));
   const parts = [head, item.passage ? el('p', { class: 'small' }, item.passage) : null, el('p', { class: 'fb-body' }, item.text)];
   const done = el('span', { class: 'small', role: 'status' });

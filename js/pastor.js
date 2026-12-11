@@ -8,6 +8,12 @@ export const PQ_VISIBILITY = ['private', 'public'];
 
 export const canAskPastor = churchId => Boolean(CHURCHES.find(c => c.id === churchId)?.askPastor);
 
+/** 질문 카드에 보일 질문자의 소속 교회 이름. 비공개(익명)에도 보입니다 */
+export const askChurchName = (item, lang) => {
+  const c = CHURCHES.find(x => x.id === item.church);
+  return c?.name[lang] || c?.name.ko || item.church || '';
+};
+
 /** 보낼 문서. 비공개는 이름도 넣지 않습니다. 칸을 바꾸면 firestore.rules 도 함께 */
 export function makeAsk({ church, visibility, text, passage, name }, now = Date.now()) {
   const body = String(text || '').trim().slice(0, PQ_MAX);
