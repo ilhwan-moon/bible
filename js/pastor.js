@@ -16,11 +16,12 @@ export const askChurchName = (item, lang) => {
 };
 
 /** 보낼 문서. 비공개는 이름도 넣지 않습니다. 칸을 바꾸면 firestore.rules 도 함께 */
-export function makeAsk({ church, visibility, text, passage, name }, now = Date.now()) {
+export function makeAsk({ church, visibility, text, passage, name, showName = false }, now = Date.now()) {
   const body = String(text || '').trim().slice(0, PQ_MAX);
   if (!body || !canAskPastor(church) || !PQ_VISIBILITY.includes(visibility)) return null;
   return {
-    church, visibility, name: visibility === 'public' ? String(name || '') : '', text: body, passage: String(passage || '').slice(0, 200),
+    // 이름은 공개 글이면서 질문자가 직접 동의한 경우에만 (기본 비공개)
+    church, visibility, showName: visibility === 'public' && showName === true, name: visibility === 'public' && showName === true ? String(name || '') : '', text: body, passage: String(passage || '').slice(0, 200),
     createdAt: now, thread: [], answer: '', answeredAt: 0, answeredBy: '', notified: false,
   };
 }

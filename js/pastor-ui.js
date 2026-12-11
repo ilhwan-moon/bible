@@ -5,10 +5,12 @@ import { DEMO } from './demo-boot.js';
 import { $, el } from './dom.js';
 import { PQ_ANSWER_MAX, PQ_THREAD_MAX, askChurchName, askShareText, askState, canAskPastor, makeAsk, makeMessage } from './pastor.js';
 import { state, t } from './store.js';
+import { OWNER_UID } from './config.js';
 
 let session = () => ({}); // { user, auth }
 let enablePush = async () => '';
 let tab = 'ask', visibility = 'private', passage = '', message = '', busy = false, request = 0, check = 0, owner = '';
+let askStatus = 'unknown'; // 'approved' | 'pending' | 'none' | 'unknown'
 let pastorChurch = ''; // 로그인한 계정이 목사님으로 등록된 교회
 const drafts = new Map(); // 쓰는 중인 추가 질문
 
@@ -38,7 +40,14 @@ function paint() {
   $('pqVisibilityHelp').textContent = t(visibility === 'public' ? 'pqPublicHelp' : 'pqPrivateHelp');
   $('pqPassage').textContent = passage;
   $('pqText').placeholder = t('pqPh');
-  $('pqSend').disabled = !signed || busy || !askEnabled();
+  $('pqNameRow').hidden = visibility !== 'public';
+  if (visibility !== 'public') $('pqShowName').checked = false;
+  const gate = signed && tab === 'ask' && askEnabled() && askStatus !== 'approved';
+  $('pqApproval').hidden = !gate || askStatus === 'unknown';
+  $('pqApprovalText').textContent = t(askStatus === 'pending' ? 'pqPending' : 'pqNeedApproval');
+  $('pqIntro').hidden = $('pqRequest').hidden = askStatus === 'pending';
+  $('pqForm').hidden = tab !== 'ask' || (signed && askEnabled() && askStatus !== 'approved');
+  $('pqSend').disabled = !signed || busy || !askEnabled() || askStatus !== 'approved';
   $('pqStatus').textContent = message || (askEnabled() ? '' : t('pqNoChurch'));
 }
 
@@ -109,15 +118,41 @@ async function load() {
   } catch (e) { if (mine === request) note(failText(e)); }
 }
 
+async function loadApproval() {
+  const { user, auth } = session();
+  if (!user || !auth || DEMO) return;
+  const turn = check;
+  try {
+    const ok = await within(auth.pastorApi.approved(user.uid));
+    if (turn !== check) return;
+    askStatus = ok && ok.church === state.church ? 'approved' : (await within(auth.pastorApi.myAskRequest(user.uid))) ? 'pending' : 'none';
+  } catch { askStatus = 'unknown'; }
+  paint();
+  if (user.uid === OWNER_UID) loadAdmin();
+}
+
+// 앱 주인: 신청 목록. 소개 글과 교회만 보이고 승인·거절하면 신청서는 지워집니다
+async function loadAdmin() {
+  const { auth } = session(), box = $('pqAdmin');
+  try {
+    const list = await within(auth.pastorApi.askRequests());
+    box.hidden = !list.length || tab !== 'ask';
+    box.replaceChildren(...list.map(r => el('li', { class: 'tov-card' }, el('b', {}, askChurchName(r, state.lang)), el('p', { class: 'small' }, r.intro),
+      el('button', { type: 'button', class: 'primary', onclick: async () => { await auth.pastorApi.approveAsk(r); loadAdmin(); } }, t('pqApprove')),
+      el('button', { type: 'button', class: 'ghost danger', onclick: async () => { await auth.pastorApi.rejectAsk(r.uid); loadAdmin(); } }, t('pqReject')))));
+  } catch { box.hidden = true; }
+}
+
 /** 로그인·로그아웃·교회 바꾸기 때 */
 export async function refreshPastor() {
   const { user, auth } = session(), uid = user?.uid || '';
   if (owner !== uid) {
-    owner = uid; check++; request++; pastorChurch = ''; message = ''; passage = ''; drafts.clear();
+    owner = uid; check++; request++; pastorChurch = ''; askStatus = 'unknown'; message = ''; passage = ''; drafts.clear();
     $('pqText').value = ''; $('pqList').replaceChildren();
   }
   paintButtons();
   if ($('pqDlg').open) { paint(); load(); }
+  loadApproval();
   if (!user?.email || !auth || DEMO) return;
   const turn = check;
   const me = await within(auth.pastorApi.pastor(user.email)).catch(() => undefined);
@@ -154,7 +189,7 @@ export function initPastor(getSession, login, push) {
     e.preventDefault();
     const { user, auth } = session();
     if (busy || !user || !auth || DEMO) return;
-    const item = makeAsk({ church: state.church, visibility, text: $('pqText').value, passage, name: user.displayName });
+    const item = makeAsk({ church: state.church, visibility, text: $('pqText').value, passage, name: user.displayName, showName: $('pqShowName').checked });
     if (!item) { message = t(askEnabled() ? 'qNeedText' : 'pqNoChurch'); paint(); return; }
     if (!navigator.onLine) { message = t('fbOffline'); paint(); return; }
     busy = true; message = t('fbSending'); paint();
@@ -164,6 +199,12 @@ export function initPastor(getSession, login, push) {
       openPastor('mine');
       $('pqSentNote').textContent = t('pqSent');
     } catch (err) { busy = false; message = failText(err); paint(); } // 쓴 글은 그대로 둡니다
+  };
+  $('pqRequest').onclick = async () => {
+    const { user, auth } = session(), intro = $('pqIntro').value.trim().slice(0, 200);
+    if (!user || !auth || DEMO || !intro || !askEnabled()) { message = t('qNeedText'); paint(); return; }
+    try { await within(auth.pastorApi.requestAsk(user.uid, { church: state.church, intro, at: Date.now() })); $('pqIntro').value = ''; askStatus = 'pending'; message = ''; } catch (e) { message = failText(e); }
+    paint();
   };
   paintButtons();
 }

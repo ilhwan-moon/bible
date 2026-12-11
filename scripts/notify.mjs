@@ -44,7 +44,7 @@ for (const [church, docs] of byChurch) {
   let reached = 0;
   for (const pastor of (await db.collection('pastors').where('church', '==', church).get()).docs) {
     const account = await getAuth().getUserByEmail(pastor.id).catch(() => null);
-    if (!account) continue;
+    if (!account?.emailVerified) continue; // 이메일 인증된 계정에만 (규칙의 pastorOf 와 같은 조건)
     const ref = db.doc(`users/${account.uid}/notify/settings`), prefs = (await ref.get()).data();
     if (!prefs?.tokens?.length) continue;
     reached += await push(ref, prefs.tokens, { ...askPush(docs.length, prefs.lang), url: `${APP_URL}pastor/` });

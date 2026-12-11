@@ -168,22 +168,15 @@ async function start() {
   const api = {
     // 서버에서 확인한 값만 믿습니다
     watchPastor: (email, next, fail) => f.onSnapshot(f.doc(pastors, email), { includeMetadataChanges: true }, d => next(d.metadata.fromCache ? null : d.data() || false), fail),
-    // 우리 교회 질문 전부 + 다른 교회의 공개 질문 (규칙이 허용하는 범위)
-    watchQuestions: (church, next, fail) => {
-      const got = [null, null];
-      const stops = [f.where('church', '==', church), f.where('visibility', '==', 'public')].map((where, i) => f.onSnapshot(f.query(questions, where), q => {
-        got[i] = q.docs.map(d => ({ ...d.data(), id: d.id }));
-        if (got[0] && got[1]) next([...new Map(got.flat().map(x => [x.id, x])).values()]);
-      }, fail));
-      return () => stops.forEach(stop => stop());
-    },
+    // 우리 교회 질문 전부. 다른 교회 공개 글은 규칙이 막습니다 (승인 교인·그 교회 목사만)
+    watchQuestions: (church, next, fail) => f.onSnapshot(f.query(questions, f.where('church', '==', church)), q => next(q.docs.map(d => ({ ...d.data(), id: d.id }))), fail),
     watchStars: (email, next, fail) => f.onSnapshot(f.collection(pastors, email, 'stars'), q => next(q.docs.map(d => d.id)), fail),
     watchPastors: (next, fail) => f.onSnapshot(pastors, q => next(q.docs.map(d => ({ ...d.data(), email: d.id })).sort((x, y) => x.email.localeCompare(y.email))), fail),
     addPastor: (email, name, church) => f.setDoc(f.doc(pastors, email), { name, church, at: Date.now() }),
     removePastor: email => f.deleteDoc(f.doc(pastors, email)),
     star: (id, on) => (on ? f.setDoc(f.doc(stars(), id), { at: Date.now() }) : f.deleteDoc(f.doc(stars(), id))),
     reply: (id, message) => f.updateDoc(doc(id), { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by }),
-    hide: id => f.updateDoc(doc(id), { visibility: 'private', name: '' }),
+    hide: id => f.updateDoc(doc(id), { visibility: 'private', name: '', showName: false }),
   };
   const gate = createGate(api, s => render(s, api));
   $('login').onclick = () => a.signInWithPopup(auth, new a.GoogleAuthProvider()).catch(() => status($('message'), '로그인하지 못했습니다.'));

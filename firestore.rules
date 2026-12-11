@@ -50,6 +50,12 @@ service cloud.firestore {
       function pastorOf(church) {
         return signed() && request.auth.token.email_verified == true && exists(me()) && get(me()).data.church == church;
       }
+      // 관리자가 승인한 계정(askMembers/{uid})만 질문하고 공개 글을 읽습니다. 승인된 교회와 같은 교회만
+      function approved(church) {
+        return signed() && request.auth.token.email_verified == true
+          && exists(/databases/$(database)/documents/askMembers/$(request.auth.uid))
+          && get(/databases/$(database)/documents/askMembers/$(request.auth.uid)).data.church == church;
+      }
       function changed(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
       function last() { return request.resource.data.thread[resource.data.thread.size()]; }
       function appended(from, by) {
@@ -61,14 +67,16 @@ service cloud.firestore {
           && last().from == from && last().by == by && last().at is int
           && last().text is string && last().text.size() > 0 && last().text.size() <= 4000;
       }
-      allow get: if signed() && (resource.data.visibility == 'public' || mine() || pastorOf(resource.data.church));
-      allow list: if signed() && (resource.data.visibility == 'public' || pastorOf(resource.data.church));
-      allow create: if signed()
-        && request.resource.data.keys().hasOnly(['church', 'visibility', 'name', 'text', 'passage', 'createdAt', 'thread', 'answer', 'answeredAt', 'answeredBy', 'notified'])
-        && request.resource.data.keys().hasAll(['church', 'visibility', 'name', 'text', 'passage', 'createdAt', 'thread', 'answer', 'answeredAt', 'answeredBy', 'notified'])
+      allow get: if signed() && ((resource.data.visibility == 'public' && approved(resource.data.church)) || mine() || pastorOf(resource.data.church));
+      allow list: if signed() && ((resource.data.visibility == 'public' && approved(resource.data.church)) || pastorOf(resource.data.church));
+      allow create: if signed() && approved(request.resource.data.church)
+        && request.resource.data.keys().hasOnly(['church', 'visibility', 'showName', 'name', 'text', 'passage', 'createdAt', 'thread', 'answer', 'answeredAt', 'answeredBy', 'notified'])
+        && request.resource.data.keys().hasAll(['church', 'visibility', 'showName', 'name', 'text', 'passage', 'createdAt', 'thread', 'answer', 'answeredAt', 'answeredBy', 'notified'])
         && request.resource.data.church is string && request.resource.data.church.matches('[a-z0-9-]{1,30}')
         && request.resource.data.visibility in ['private', 'public']
-        && request.resource.data.name == (request.resource.data.visibility == 'public' ? request.auth.token.get('name', '') : '')
+        && request.resource.data.showName is bool
+        && (request.resource.data.visibility == 'public' || request.resource.data.showName == false)
+        && request.resource.data.name == (request.resource.data.showName ? request.auth.token.get('name', '') : '')
         && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
         && request.resource.data.passage is string && request.resource.data.passage.size() <= 200
         && request.resource.data.createdAt is int
@@ -81,11 +89,13 @@ service cloud.firestore {
         (changed(['thread', 'answer', 'answeredAt', 'answeredBy']) && appended('pastor', get(me()).data.name)
           && request.resource.data.answer == last().text && request.resource.data.answeredAt == last().at
           && request.resource.data.answeredBy == last().by)
-        || (changed(['visibility', 'name']) && request.resource.data.visibility == 'private' && request.resource.data.name == ''));
+        || (changed(['visibility', 'name', 'showName']) && request.resource.data.visibility == 'private' && request.resource.data.name == '' && request.resource.data.showName == false));
       // 질문자: 추가 질문. 목사님께 다시 알리도록 notified 를 내립니다
-      allow update: if mine() && changed(['thread', 'notified']) && request.resource.data.notified == false && appended('asker', '')
+      allow update: if mine() && approved(resource.data.church) && changed(['thread', 'notified']) && request.resource.data.notified == false && appended('asker', '')
         && request.resource.data.thread.size() < 60; // 마지막 한 칸은 목사님 답 몫
-      allow delete: if mine();
+      // 질문자: 공개 글을 비공개로 되돌리기(이름도 지움)
+      allow update: if mine() && changed(['visibility', 'name', 'showName']) && request.resource.data.visibility == 'private' && request.resource.data.name == '' && request.resource.data.showName == false;
+      allow delete: if mine() || owner(); // 앱 주인은 스팸·신고 글을 지웁니다 (비공개 글은 읽지 못합니다)
       // 소유 표시: 질문을 처음 만들 때 본인 것만. 목사님을 포함해 다른 사람은 읽지 못합니다
       match /owner/{uid} {
         allow get, delete: if request.auth != null && request.auth.uid == uid;
@@ -93,6 +103,21 @@ service cloud.firestore {
           && !exists(/databases/$(database)/documents/pastorQuestions/$(id))
           && existsAfter(/databases/$(database)/documents/pastorQuestions/$(id));
       }
+    }
+    // 질문 승인: askRequests/{uid} = {church, intro, at} 본인이 신청(이름·이메일 없음), 본인과 앱 주인만 읽음.
+    // askMembers/{uid} = {church, at} 앱 주인만 승인·취소하고, 본인은 자기 문서만 확인합니다. 승인 목록은 본인 외에 조회하지 못합니다
+    match /askRequests/{uid} {
+      allow get, delete: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if request.auth != null && request.auth.uid == uid && request.auth.token.email_verified == true
+        && request.resource.data.keys().hasOnly(['church', 'intro', 'at']) && request.resource.data.keys().hasAll(['church', 'intro', 'at'])
+        && request.resource.data.church is string && request.resource.data.church.matches('[a-z0-9-]{1,30}')
+        && request.resource.data.intro is string && request.resource.data.intro.size() > 0 && request.resource.data.intro.size() <= 200
+        && request.resource.data.at is int;
+    }
+    match /askMembers/{uid} {
+      allow get: if owner() || (request.auth != null && request.auth.uid == uid);
+      allow list, write: if owner();
     }
     // 교인 전용 토브성경 사전. 앱 주인이 승인한 이메일 계정만 한 낱말씩 읽습니다 (목록 조회는 막아 통째로 받아 가지 못하게).
     // 올리기와 승인 목록 관리는 앱 주인만 합니다.

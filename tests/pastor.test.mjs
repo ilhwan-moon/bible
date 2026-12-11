@@ -14,7 +14,9 @@ test('목사님 질문: 비공개는 이름·UID 를 넣지 않는다', () => {
   assert.equal(item.text, '왜 그런가요?');
   assert.equal(item.createdAt, 7);
   assert.equal(item.notified, false);
-  assert.equal(makeAsk({ ...base, visibility: 'public' }).name, '홍길동');
+  assert.equal(makeAsk({ ...base, visibility: 'public' }).name, ''); // 이름은 기본 비공개
+  assert.equal(makeAsk({ ...base, visibility: 'public', showName: true }).name, '홍길동');
+  assert.equal(makeAsk({ ...base, visibility: 'private', showName: true }).showName, false);
   assert.equal(makeAsk({ ...base, text: '  ' }), null);
   assert.equal(makeAsk({ ...base, visibility: 'x' }), null);
   assert.equal(makeAsk({ ...base, church: '' }), null);

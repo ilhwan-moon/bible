@@ -69,6 +69,19 @@ export async function initAuth(onChange) {
     // 목사님께 질문 (firestore.rules). 질문 문서에는 UID 가 없고, 내 질문 목록은 users/{uid}/asked 에 둡니다
     pastorApi: {
       pastor: async email => (await f.getDocFromServer(f.doc(db, 'pastors', String(email).toLowerCase()))).data() || null,
+      // 질문 승인: 본인은 신청·확인, 앱 주인은 신청 목록·승인·취소 (firestore.rules askRequests·askMembers)
+      approved: async uid => (await f.getDocFromServer(f.doc(db, 'askMembers', uid))).data() || null,
+      myAskRequest: async uid => (await f.getDocFromServer(f.doc(db, 'askRequests', uid))).data() || null,
+      requestAsk: (uid, req) => f.setDoc(f.doc(db, 'askRequests', uid), req),
+      askRequests: async () => (await f.getDocsFromServer(f.collection(db, 'askRequests'))).docs.map(d => ({ ...d.data(), uid: d.id })).sort((a, b) => a.at - b.at),
+      approveAsk: req => {
+        const batch = f.writeBatch(db);
+        batch.set(f.doc(db, 'askMembers', req.uid), { church: req.church, at: Date.now() });
+        batch.delete(f.doc(db, 'askRequests', req.uid)); // 소개 글은 승인·거절 뒤 남기지 않습니다
+        return batch.commit();
+      },
+      rejectAsk: uid => f.deleteDoc(f.doc(db, 'askRequests', uid)),
+      revokeAsk: uid => f.deleteDoc(f.doc(db, 'askMembers', uid)),
       send: (item, uid) => {
         const doc = f.doc(f.collection(db, 'pastorQuestions')), batch = f.writeBatch(db);
         batch.set(doc, item);

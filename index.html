@@ -485,11 +485,14 @@
   <p id="pqChurch" class="small"></p>
   <div id="pqTabs" class="tabs sub-tabs"><button type="button" data-tab="ask" data-t="pqAskTab">여쭙기</button><button type="button" data-tab="mine" data-t="pqMineTab">내 질문</button><button type="button" data-tab="public" data-t="pqPublicTab">공개 질문</button><button id="pqInboxTab" type="button" data-tab="inbox" data-t="pqInboxTab" hidden>받은 질문</button></div>
   <div id="pqNeedLogin" hidden><p id="pqNeedText"></p><button id="pqLogin" type="button" class="primary" data-t="login">구글로 로그인</button></div>
+  <div id="pqApproval" hidden><p id="pqApprovalText" class="small"></p><label><span data-t="pqIntro">간단한 본인 소개 (200자까지, 이름·소속을 알 수 있게)</span><input id="pqIntro" maxlength="200"></label><button id="pqRequest" type="button" class="primary" data-t="pqRequestBtn">질문 승인 신청</button></div>
+  <ul id="pqAdmin" hidden></ul>
   <form id="pqForm">
     <p id="pqPassage" class="small"></p>
     <label><span data-t="pqQuestion">질문</span><textarea id="pqText" rows="6" maxlength="2000"></textarea></label>
     <div id="pqVisibility" class="chips"></div>
     <p id="pqVisibilityHelp" class="small"></p>
+    <label id="pqNameRow" hidden><input id="pqShowName" type="checkbox"> <span data-t="pqShowName">공개 글에 내 이름도 함께 보이는 것에 동의합니다</span></label>
     <button id="pqSend" class="primary wide" data-t="fbSend">보내기</button>
     <p id="pqStatus" role="status"></p>
   </form>
