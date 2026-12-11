@@ -4,6 +4,7 @@ import { CHURCHES } from './config.js';
 
 export const PQ_MAX = 2000;
 export const PQ_ANSWER_MAX = 4000;
+export const PQ_THREAD_MAX = 60;
 export const PQ_VISIBILITY = ['private', 'public'];
 
 export const canAskPastor = churchId => Boolean(CHURCHES.find(c => c.id === churchId)?.askPastor);
@@ -20,13 +21,25 @@ export function makeAsk({ church, visibility, text, passage, name }, now = Date.
   if (!body || !canAskPastor(church) || !PQ_VISIBILITY.includes(visibility)) return null;
   return {
     church, visibility, name: visibility === 'public' ? String(name || '') : '', text: body, passage: String(passage || '').slice(0, 200),
-    createdAt: now, answer: '', answeredAt: 0, answeredBy: '', notified: false,
+    createdAt: now, thread: [], answer: '', answeredAt: 0, answeredBy: '', notified: false,
   };
 }
 
-/** 공유하는 글: 질문(과 답변)만. 작성자 이름은 넣지 않습니다 */
+/** 대화에 덧붙일 글. from: 'asker' | 'pastor'. 질문자 글에는 이름을 넣지 않습니다 */
+export function makeMessage(from, text, by = '', now = Date.now()) {
+  const body = String(text || '').trim().slice(0, PQ_ANSWER_MAX);
+  return body ? { from, by: from === 'pastor' ? String(by) : '', text: body, at: now } : null;
+}
+
+const threadOf = item => item.thread || [];
+/** 답을 기다리는가: 대화가 없거나 마지막 글이 질문자의 것 */
+export const isWaiting = item => threadOf(item).at(-1)?.from !== 'pastor';
+/** 'waiting' 첫 답 기다림 · 'again' 추가 질문에 답 기다림 · 'answered' */
+export const askState = item => (!isWaiting(item) ? 'answered' : threadOf(item).some(m => m.from === 'pastor') ? 'again' : 'waiting');
+
+/** 공유·복사하는 글: 질문과 대화만. 이름은 넣지 않습니다 */
 export function askShareText(item, { question, answer }) {
-  return [item.passage, `${question}: ${item.text}`, item.answer ? `${answer}: ${item.answer}` : ''].filter(Boolean).join('\n\n');
+  return [item.passage, `${question}: ${item.text}`, ...threadOf(item).map(m => `${m.from === 'pastor' ? answer : question}: ${m.text}`)].filter(Boolean).join('\n\n');
 }
 
 const PUSH = {

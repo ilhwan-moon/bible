@@ -1,22 +1,22 @@
 // 목사님 답변 사이트: 누가 무엇을 보는지 정합니다. 화면·Firebase 와 무관해 시험이 함께 씁니다.
 // 실제 접근 통제는 firestore.rules 가 합니다. 여기서는 권한이 없어지면 화면에 남은 내용을 바로 비웁니다.
 import { OWNER_UID } from '../js/config.js';
+import { isWaiting } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
 
-export const CHURCH = 'lacc';
+const blank = () => ({ user: null, admin: false, pastor: null, questions: [], stars: [], pastors: [], error: '' }); // pastor: null=확인 중, false=미등록, {name, church}
 
-const blank = () => ({ user: null, admin: false, pastor: null, questions: [], pastors: [], error: '' }); // pastor: null=확인 중
-
-/** api: watchPastor(email, next, fail) · watchQuestions(next, fail) · watchPastors(next, fail) 는 구독 해제 함수를 돌려줍니다 */
+/** api: watchPastor(email, next, fail) · watchQuestions(church, next, fail) · watchStars(email, next, fail) · watchPastors(next, fail) 는 구독 해제 함수를 돌려줍니다 */
 export function createGate(api, render) {
-  let s = blank(), turn = 0, stops = [], stopQuestions = null;
-  const closeQuestions = () => { stopQuestions?.(); stopQuestions = null; s.questions = []; };
+  let s = blank(), turn = 0, stops = [], inbox = []; // inbox: 등록이 확인된 동안의 구독
+  let church = '';
+  const closeInbox = () => { inbox.forEach(stop => stop()); inbox = []; church = ''; s.questions = []; s.stars = []; };
   const emit = () => render({ ...s, view: view(s) });
 
   function setUser(user) {
     turn++;
     stops.forEach(stop => stop()); stops = [];
-    closeQuestions();
+    closeInbox();
     s = blank();
     s.user = user || null;
     const mine = turn, live = fn => value => { if (mine === turn) { fn(value); emit(); } };
@@ -25,18 +25,20 @@ export function createGate(api, render) {
       if (s.admin) stops.push(api.watchPastors(live(list => { s.pastors = list; }), live(() => { s.error = 'admin'; })));
       const email = user.emailVerified ? memberEmail(user.email) : null;
       if (!email) s.pastor = false;
-      else stops.push(api.watchPastor(email, live(registered => {
-        s.pastor = registered;
+      else stops.push(api.watchPastor(email, live(me => {
+        s.pastor = me && me.church ? me : me === null ? null : false;
         // null: 연결이 끊겨 확인할 수 없음. false: 등록 안 됨. 둘 다 질문을 비웁니다
-        if (!registered) return closeQuestions();
-        if (stopQuestions) return;
+        if (!s.pastor) return closeInbox();
+        if (church === s.pastor.church) return;
+        closeInbox(); // 처음이거나 관리자가 소속 교회를 바꿈
+        church = s.pastor.church;
         // 구독을 닫은 뒤 늦게 도착한 응답은 버립니다
         let open = true;
-        const stop = api.watchQuestions(
-          live(list => { if (open) s.questions = sortQuestions(list); }),
-          live(() => { if (open) { s.questions = []; s.error = 'questions'; } }));
-        stopQuestions = () => { open = false; stop(); };
-      }), live(() => { s.pastor = false; closeQuestions(); s.error = 'check'; })));
+        const keep = key => live(list => { if (open) s[key] = list; });
+        const fail = live(() => { if (open) { s.questions = []; s.error = 'questions'; } });
+        const subs = [api.watchQuestions(church, keep('questions'), fail), api.watchStars(email, keep('stars'), live(() => { if (open) s.error = 'stars'; }))];
+        inbox = [() => { open = false; subs.forEach(stop => stop()); }];
+      }), live(() => { s.pastor = false; closeInbox(); s.error = 'check'; })));
     }
     emit();
   }
@@ -51,4 +53,11 @@ export function view(s) {
 }
 
 /** 답을 기다리는 것부터, 그 안에서는 새 것부터 */
-export const sortQuestions = list => [...list].sort((a, b) => Boolean(a.answer) - Boolean(b.answer) || b.createdAt - a.createdAt);
+export const sortQuestions = list => [...list].sort((a, b) => isWaiting(b) - isWaiting(a) || b.createdAt - a.createdAt);
+
+/** tab: 'waiting' | 'answered' | 'star' | 'all'. church: 'mine' | 'all' | 교회 id. 즐겨찾기는 교회와 상관없이 모읍니다 */
+export function pick(list, { tab, church, mine, stars }) {
+  const where = church === 'mine' ? mine : church;
+  return sortQuestions(list.filter(q => (tab === 'star' ? stars.includes(q.id)
+    : (where === 'all' || q.church === where) && (tab === 'all' || isWaiting(q) === (tab === 'waiting')))));
+}

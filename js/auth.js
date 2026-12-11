@@ -68,7 +68,7 @@ export async function initAuth(onChange) {
     },
     // 목사님께 질문 (firestore.rules). 질문 문서에는 UID 가 없고, 내 질문 목록은 users/{uid}/asked 에 둡니다
     pastorApi: {
-      isPastor: async (church, email) => (await f.getDocFromServer(f.doc(db, 'churches', church, 'pastors', String(email).toLowerCase()))).exists(),
+      pastor: async email => (await f.getDocFromServer(f.doc(db, 'pastors', String(email).toLowerCase()))).data() || null,
       send: (item, uid) => {
         const doc = f.doc(f.collection(db, 'pastorQuestions')), batch = f.writeBatch(db);
         batch.set(doc, item);
@@ -83,8 +83,7 @@ export async function initAuth(onChange) {
         return docs.filter(d => d?.exists()).map(d => ({ ...d.data(), id: d.id }));
       },
       published: async church => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', church), f.where('visibility', '==', 'public')))).docs.map(d => ({ ...d.data(), id: d.id })),
-      all: async church => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', church)))).docs.map(d => ({ ...d.data(), id: d.id })),
-      answer: (id, patch) => f.updateDoc(f.doc(db, 'pastorQuestions', id), patch),
+      follow: (id, message) => f.updateDoc(f.doc(db, 'pastorQuestions', id), { thread: f.arrayUnion(message), notified: false }),
       remove: (id, uid) => {
         const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
         batch.delete(doc);

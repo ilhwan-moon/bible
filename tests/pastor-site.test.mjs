@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { CHURCH, createGate, sortQuestions } from '../pastor/core.js';
-import { CHURCHES, OWNER_UID } from '../js/config.js';
+import { createGate, pick, sortQuestions } from '../pastor/core.js';
+import { OWNER_UID } from '../js/config.js';
 
 function fake() {
-  const subs = { pastor: [], questions: [], pastors: [] };
+  const subs = { pastor: [], questions: [], stars: [], pastors: [] };
   const watch = (kind, extra) => (...args) => {
     const [next, fail] = args.slice(extra);
     const sub = { next, fail, key: args[0], closed: false };
@@ -13,11 +13,12 @@ function fake() {
     return () => { sub.closed = true; };
   };
   let last;
-  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 0), watchPastors: watch('pastors', 0) }, s => { last = s; });
+  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchPastors: watch('pastors', 0) }, s => { last = s; });
   return { subs, gate, state: () => last };
 }
 const user = (extra = {}) => ({ uid: 'u1', email: 'Pastor@Example.com', emailVerified: true, ...extra });
-const q = [{ id: 'a', createdAt: 1, answer: '' }];
+const q = [{ id: 'a', church: 'lacc', createdAt: 1, thread: [] }];
+const me = { name: '김목사', church: 'lacc' };
 
 test('답변 사이트: 로그인 전·미등록은 질문을 구독하지 않음', () => {
   const f = fake();
@@ -38,7 +39,7 @@ test('답변 사이트: 로그인 전·미등록은 질문을 구독하지 않�
 test('답변 사이트: 등록되면 들어오고, 삭제하면 바로 비움', () => {
   const f = fake();
   f.gate.setUser(user());
-  f.subs.pastor[0].next(true);
+  f.subs.pastor[0].next(me);
   f.subs.questions[0].next(q);
   assert.equal(f.state().view, 'in');
   assert.equal(f.state().questions.length, 1);
@@ -53,23 +54,23 @@ test('답변 사이트: 등록되면 들어오고, 삭제하면 바로 비움', 
 test('답변 사이트: 연결이 끊겨 확인할 수 없으면 질문을 숨기고, 확인되면 다시 구독', () => {
   const f = fake();
   f.gate.setUser(user());
-  f.subs.pastor[0].next(true);
+  f.subs.pastor[0].next(me);
   f.subs.questions[0].next(q);
   f.subs.pastor[0].next(null);
   assert.equal(f.state().view, 'checking');
   assert.deepEqual(f.state().questions, []);
-  f.subs.pastor[0].next(true);
+  f.subs.pastor[0].next(me);
   assert.equal(f.subs.questions.length, 2);
 });
 
 test('답변 사이트: 로그아웃·계정 전환 뒤 이전 계정 응답은 버림', () => {
   const f = fake();
   f.gate.setUser(user());
-  f.subs.pastor[0].next(true);
+  f.subs.pastor[0].next(me);
   f.subs.questions[0].next(q);
   f.gate.setUser(null);
   assert.equal(f.subs.pastor[0].closed && f.subs.questions[0].closed, true);
-  f.subs.pastor[0].next(true);
+  f.subs.pastor[0].next(me);
   f.subs.questions[0].next(q);
   assert.equal(f.state().view, 'out');
   assert.deepEqual(f.state().questions, []);
@@ -85,9 +86,31 @@ test('답변 사이트: 관리자만 이메일 목록, 등록 안 된 관리자�
   assert.equal(f.subs.questions.length, 0);
 });
 
-test('답변 사이트: 순서·교회·화면 연결', () => {
-  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, answer: 'x' }, { id: 2, createdAt: 1, answer: '' }, { id: 3, createdAt: 2, answer: '' }]).map(x => x.id), [3, 2, 1]);
-  assert.ok(CHURCHES.some(c => c.id === CHURCH));
+test('답변 사이트: 소속 교회가 바뀌면 이전 교회 구독을 닫고 다시 구독', () => {
+  const f = fake();
+  f.gate.setUser(user());
+  f.subs.pastor[0].next(me);
+  f.subs.questions[0].next(q);
+  f.subs.pastor[0].next({ ...me, name: '새 이름' }); // 이름만 바뀌면 그대로
+  assert.equal(f.subs.questions.length, 1);
+  f.subs.pastor[0].next({ ...me, church: 'other' });
+  assert.equal(f.subs.questions[0].closed && f.subs.stars[0].closed, true);
+  assert.equal(f.subs.questions[1].key, 'other');
+  f.subs.questions[0].next(q); // 늦은 응답
+  assert.deepEqual(f.state().questions, []);
+});
+
+test('답변 사이트: 순서·탭·교회 거르기·화면 연결', () => {
+  const p = [{ from: 'pastor' }];
+  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, thread: p }, { id: 2, createdAt: 1, thread: [] }, { id: 3, createdAt: 2 }]).map(x => x.id), [3, 2, 1]);
+  const list = [{ id: 'a', church: 'lacc', createdAt: 1, thread: [] }, { id: 'b', church: 'lacc', createdAt: 2, thread: p }, { id: 'c', church: 'x', createdAt: 3, thread: [] }];
+  const ids = (tab, church = 'mine') => pick(list, { tab, church, mine: 'lacc', stars: ['c'] }).map(x => x.id);
+  assert.deepEqual(ids('waiting'), ['a']);
+  assert.deepEqual(ids('answered'), ['b']);
+  assert.deepEqual(ids('all'), ['a', 'b']);
+  assert.deepEqual(ids('all', 'x'), ['c']);
+  assert.deepEqual(ids('waiting', 'all'), ['c', 'a']);
+  assert.deepEqual(ids('star'), ['c']); // 즐겨찾기는 교회와 상관없이
   const html = readFileSync(new URL('../pastor/index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');
   for (const [, id] of app.matchAll(/\$\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);

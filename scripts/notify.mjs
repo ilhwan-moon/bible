@@ -42,14 +42,14 @@ const asks = await db.collection('pastorQuestions').where('notified', '==', fals
 const byChurch = Map.groupBy(asks.docs, d => d.data().church);
 for (const [church, docs] of byChurch) {
   let reached = 0;
-  for (const pastor of (await db.collection(`churches/${church}/pastors`).get()).docs) {
+  for (const pastor of (await db.collection('pastors').where('church', '==', church).get()).docs) {
     const account = await getAuth().getUserByEmail(pastor.id).catch(() => null);
     if (!account) continue;
     const ref = db.doc(`users/${account.uid}/notify/settings`), prefs = (await ref.get()).data();
     if (!prefs?.tokens?.length) continue;
-    reached += await push(ref, prefs.tokens, { ...askPush(docs.length, prefs.lang), url: `${APP_URL}?pq=inbox` });
+    reached += await push(ref, prefs.tokens, { ...askPush(docs.length, prefs.lang), url: `${APP_URL}pastor/` });
   }
-  if (reached) await Promise.all(docs.map(d => d.ref.update({ notified: true }).catch(() => {}))); // 그 사이 지운 질문은 넘어감
+  if (reached) await Promise.all(docs.map(d => d.ref.update({ notified: true }, { lastUpdateTime: d.updateTime }).catch(() => {}))); // 그 사이 지웠거나 추가 질문이 온 글은 넘어감 (다음에 다시 알림)
   console.log(`new questions ${docs.length}, pastor devices ${reached}`);
 }
 
