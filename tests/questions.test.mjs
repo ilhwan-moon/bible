@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { answersOf, cleanQuestion, editQuestion, groupQuestions, listQuestions, mergeQuestion, publicQuestion, putAnswer, questionsIn, removeAnswer } from '../js/questions.js';
+import { answersOf, cleanQuestion, editQuestion, groupQuestions, listQuestions, mergeQuestion, publicQuestion, putAnswer, questionsIn, relatedAnswers, removeAnswer } from '../js/questions.js';
 
 test('공개 선택한 질문과 답변만 내보내고 비슷한 질문을 묶음', () => {
   let n = make('pub1', { q: '왜 이 구절이 중요한가요?', public: true });
@@ -11,6 +11,15 @@ test('공개 선택한 질문과 답변만 내보내고 비슷한 질문을 묶�
   assert.equal(shared.chapterKeys[0], '42_3');
   assert.equal(publicQuestion({ ...n, public: false }, 'user1'), null);
   assert.equal(groupQuestions([n, make('pub2', { q: '왜 이 구절이 중요한가요' })]).length, 1);
+});
+
+test('같은 구절의 유사 공개 답변을 원본 참조로 연결하고 철회는 제외', () => {
+  const draft = make('new1', { q: '왜 이 구절이 중요한가요?' });
+  const answered = { ...publicQuestion(putAnswer(make('old1', { q: '왜 이 구절이 중요한가요', public: true }), null, { ...ans('답'), public: true }), 'writer') };
+  assert.deepEqual(relatedAnswers(draft, [answered]), ['writer_old1']);
+  assert.deepEqual(relatedAnswers(draft, [{ ...answered, public: false }]), []);
+  assert.deepEqual(relatedAnswers(make('new2', { refs: [{ book: 0, chapter: 1, verse: 1 }] }), [answered]), []);
+  assert.equal(groupQuestions([{ ...draft, related: ['writer_old1'] }, answered]).length, 1);
 });
 import { HELP, TOPICS } from '../js/help-text.js';
 import { T } from '../js/i18n.js';

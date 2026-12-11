@@ -12,6 +12,7 @@ let remote = null; // { pull, get, put } 로그인했을 때
 let publicReader = null;
 export const setPublicQuestionReader = reader => { publicReader = reader; };
 export const hasPublicQuestionReader = () => Boolean(publicReader);
+export const watchPublicChapter = (book, chapter, onChange, onError) => publicReader?.(book, chapter, onChange, onError) || (() => {});
 const listeners = [];
 export const onQuestions = fn => listeners.push(fn);
 
@@ -65,11 +66,6 @@ export async function syncQuestions(uid, api) {
   const up = Object.values(questions).filter(n => JSON.stringify(n) !== JSON.stringify(fromAccount[n.id]));
   await Promise.all(up.map(async n => { await api.put(n); await api.publish?.(n.id, publicQuestion(n, uid)); }));
   await Promise.all(Object.values(questions).filter(n => !up.includes(n) && n.public).map(n => api.publish?.(n.id, publicQuestion(n, uid))));
-}
-
-export async function publicChapter(book, chapter) {
-  if (!publicReader) return [];
-  return publicReader(book, chapter);
 }
 
 export const stopQuestionSync = () => { remote = null; };

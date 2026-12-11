@@ -12,7 +12,7 @@ service cloud.firestore {
         && id.matches(request.auth.uid + '_[a-z0-9]{3,30}')
         && request.resource.data.uid == request.auth.uid
         && request.resource.data.public == true
-        && request.resource.data.keys().hasOnly(['uid', 'q', 'refs', 'created', 'public', 'chapterKeys', 'answers'])
+        && request.resource.data.keys().hasOnly(['id', 'uid', 'q', 'refs', 'created', 'public', 'chapterKeys', 'answers'])
         && request.resource.data.q is string && request.resource.data.q.size() > 0 && request.resource.data.q.size() <= 2000
         && request.resource.data.refs is list && request.resource.data.refs.size() > 0 && request.resource.data.refs.size() <= 10
         && request.resource.data.chapterKeys is list && request.resource.data.chapterKeys.size() <= 10

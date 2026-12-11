@@ -513,7 +513,7 @@ if (DEMO) renderAuth();
 else initAuth(signedIn).then(a => {
   if (!a) return;
   auth = a;
-  setPublicQuestionReader(a.publicQuestions);
+  setPublicQuestionReader(a.watchPublicQuestions);
   a.listen();
   renderAuth();
   $('login').onclick = () => (user ? auth.logout() : auth.login()).catch(() => renderAuth('loginFail'));

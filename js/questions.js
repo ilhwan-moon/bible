@@ -38,6 +38,7 @@ export function cleanQuestion(n) {
   if (n.deleted) return { id: n.id, deleted: true, updated };
   return {
     id: n.id, q: str(n.q, Q_MAX), refs: (Array.isArray(n.refs) ? n.refs : []).map(cleanRef).filter(Boolean).slice(0, 10), public: n.public === true,
+    related: (Array.isArray(n.related) ? n.related : []).filter(x => typeof x === 'string' && /^[a-zA-Z0-9_-]{3,160}$/.test(x)).slice(0, 20),
     status: Q_STATUS.includes(n.status) ? n.status : 'waiting', created: num(n.created, updated), updated,
     answers: (Array.isArray(n.answers) ? n.answers : []).map(cleanAnswer).filter(Boolean),
     hist: cleanHist(n.hist),
@@ -109,15 +110,25 @@ export function groupQuestions(list) {
   const groups = [];
   for (const n of list) {
     const key = questionKey(n.q);
-    const group = groups.find(g => { const other = questionKey(g[0].q); return key === other || (Math.min(key.length, other.length) >= 8 && (key.includes(other) || other.includes(key))); });
+    const group = groups.find(g => g.some(member => {
+      const other = questionKey(member.q), link = `${n.uid}_${n.id}`, reverse = `${member.uid}_${member.id}`;
+      return n.related?.includes(reverse) || member.related?.includes(link)
+        || key === other || (Math.min(key.length, other.length) >= 8 && (key.includes(other) || other.includes(key)));
+    }));
     if (group) group.push(n); else groups.push([n]);
   }
   return groups;
 }
 
+/** 질문과 같은 구절에 있는 공개 답변을 참조로 연결합니다. 답변 내용은 복사하지 않습니다. */
+export function relatedAnswers(question, publicItems) {
+  return groupQuestions([question, ...publicItems.filter(n => n.public === true && n.answers?.length && n.refs?.some(r => question.refs.some(q => q.book === r.book && q.chapter === r.chapter && (q.verse || 0) === (r.verse || 0))))])[0]
+    .slice(1).map(n => `${n.uid}_${n.id}`);
+}
+
 export function publicQuestion(n, uid) {
   if (!n || n.deleted || !n.public || !n.refs.length) return null;
-  return { uid, q: n.q, refs: n.refs, created: n.created, public: true,
+  return { id: n.id, uid, q: n.q, refs: n.refs, created: n.created, public: true,
     chapterKeys: [...new Set(n.refs.map(r => `${r.book}_${r.chapter}`))],
     answers: answersOf(n).filter(a => a.public).map(a => ({ x: a.x, by: a.by, src: a.src, d: a.d })) };
 }
