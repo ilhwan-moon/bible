@@ -1204,11 +1204,11 @@ async function importFile(file) {
   } catch { status.textContent = t('importFail'); }
 }
 
-export function initStudy(goTo) {
+export function initStudy(goTo, pastor) {
   $('importFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importFile(f); };
   go = goTo;
   initMemo();
-  initQuestions({ go: goTo, toast, rangeLabel, repaint: paintStudy });
+  initQuestions({ go: goTo, toast, rangeLabel, repaint: paintStudy, ...pastor });
   $('selAsk').onclick = () => { const refs = rangesOf(passage, sel); clearSel(); newQuestion(refs); };
   $('chapterAsk').onclick = () => peekQuestions({ book: passage.book, chapter: passage.chapter, verse: null });
   $('selColors').replaceChildren(...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'data-c': c, 'aria-label': t('color_' + c), onclick: e => mark({ c: e.currentTarget.getAttribute('aria-pressed') === 'true' ? null : c }) })),

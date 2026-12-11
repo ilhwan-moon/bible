@@ -2,15 +2,18 @@
 // 필요한 것: 저장소 비밀값 FIREBASE_SERVICE_ACCOUNT (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키). 키는 저장소에 절대 넣지 않습니다.
 // 알림 설정: users/{uid}/notify/settings = { on, time: 'HH:MM', tz, lang, tokens: [], lastSent }
 import { initializeApp, cert } from 'firebase-admin/app';
+import { getAuth } from 'firebase-admin/auth';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
 import { getMessaging } from 'firebase-admin/messaging';
 import { CHURCHES } from '../js/config.js';
 import { due, message } from '../js/notify-text.js';
+import { askPush } from '../js/pastor.js';
 import { prepare } from '../js/plans.js';
 
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore(), fcm = getMessaging();
 const now = new Date();
+const APP_URL = 'https://ilhwan-moon.github.io/bible/';
 const memoryCache = new Map();
 const memory = url => { if (!memoryCache.has(url)) memoryCache.set(url, fetch(url).then(r => r.json()).catch(() => null)); return memoryCache.get(url); };
 
@@ -30,12 +33,29 @@ for (const doc of snap.docs) {
   const msg = message(state, date, lang, church?.memoryVerses && new Date(date + 'T12:00Z').getUTCDay() === 0 ? await memory(church.memoryVerses) : null);
   await doc.ref.update({ lastSent: date }); // 하루 한 번까지
   if (!msg) continue;
-  const res = await fcm.sendEachForMulticast({
-    tokens: prefs.tokens,
-    webpush: { headers: { TTL: '43200', Urgency: 'high' }, data: { ...msg, url: 'https://ilhwan-moon.github.io/bible/' } },
-  });
-  const gone = res.responses.flatMap((r, i) => (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error?.code || '') ? [prefs.tokens[i]] : []));
-  if (gone.length) await doc.ref.update({ tokens: FieldValue.arrayRemove(...gone) });
-  sent += res.successCount;
+  sent += await push(doc.ref, prefs.tokens, { ...msg, url: APP_URL });
 }
 console.log(`checked ${snap.size}, sent ${sent}`);
+
+// 목사님께 새 질문 알림. 한 기기에도 못 보냈으면 notified 를 그대로 두어 다음에 다시 보냅니다
+const asks = await db.collection('pastorQuestions').where('notified', '==', false).get();
+const byChurch = Map.groupBy(asks.docs, d => d.data().church);
+for (const [church, docs] of byChurch) {
+  let reached = 0;
+  for (const pastor of (await db.collection(`churches/${church}/pastors`).get()).docs) {
+    const account = await getAuth().getUserByEmail(pastor.id).catch(() => null);
+    if (!account) continue;
+    const ref = db.doc(`users/${account.uid}/notify/settings`), prefs = (await ref.get()).data();
+    if (!prefs?.tokens?.length) continue;
+    reached += await push(ref, prefs.tokens, { ...askPush(docs.length, prefs.lang), url: `${APP_URL}?pq=inbox` });
+  }
+  if (reached) await Promise.all(docs.map(d => d.ref.update({ notified: true }).catch(() => {}))); // 그 사이 지운 질문은 넘어감
+  console.log(`new questions ${docs.length}, pastor devices ${reached}`);
+}
+
+async function push(ref, tokens, data) {
+  const res = await fcm.sendEachForMulticast({ tokens, webpush: { headers: { TTL: '43200', Urgency: 'high' }, data } });
+  const gone = res.responses.flatMap((r, i) => (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error?.code || '') ? [tokens[i]] : []));
+  if (gone.length) await ref.update({ tokens: FieldValue.arrayRemove(...gone) });
+  return res.successCount;
+}
