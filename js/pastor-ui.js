@@ -68,7 +68,7 @@ function card(item, kind) {
   };
   const acts = [el('button', { type: 'button', onclick: () => share(item, done) }, t('share'))];
   if (kind === 'mine') {
-    if ((item.thread || []).length < PQ_THREAD_MAX) {
+    if ((item.thread || []).length < PQ_THREAD_MAX - 1) { // 마지막 한 칸은 목사님 답 몫
       const more = el('textarea', { rows: '3', maxlength: String(PQ_ANSWER_MAX), 'aria-label': t('pqFollow'), placeholder: t('pqFollowPh') });
       more.value = drafts.get(item.id) || '';
       more.oninput = () => drafts.set(item.id, more.value);

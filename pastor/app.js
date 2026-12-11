@@ -53,10 +53,12 @@ function card(item, api, me, starred) {
     send.onclick = () => {
       const msg = makeMessage('pastor', reply.value, me.name);
       if (!msg) return status($('inboxStatus'), '답변을 적어 주세요.');
+      const mine = session;
       save(send, async () => {
         drafts.delete(item.id); // 목록이 먼저 새로 와도 보낸 글이 칸에 남지 않게
         try { await api.reply(item.id, msg); }
         catch (e) {
+          if (mine !== session) throw e; // 계정이 바뀐 뒤의 실패: 이전 계정이 쓴 글을 되살리지 않음
           drafts.set(item.id, msg.text);
           const box = cards.get(item.id)?.reply;
           if (box) box.value = msg.text;

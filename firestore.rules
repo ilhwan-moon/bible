@@ -83,7 +83,8 @@ service cloud.firestore {
           && request.resource.data.answeredBy == last().by)
         || (changed(['visibility', 'name']) && request.resource.data.visibility == 'private' && request.resource.data.name == ''));
       // 질문자: 추가 질문. 목사님께 다시 알리도록 notified 를 내립니다
-      allow update: if mine() && changed(['thread', 'notified']) && request.resource.data.notified == false && appended('asker', '');
+      allow update: if mine() && changed(['thread', 'notified']) && request.resource.data.notified == false && appended('asker', '')
+        && request.resource.data.thread.size() < 60; // 마지막 한 칸은 목사님 답 몫
       allow delete: if mine();
       // 소유 표시: 질문을 처음 만들 때 본인 것만. 목사님을 포함해 다른 사람은 읽지 못합니다
       match /owner/{uid} {
