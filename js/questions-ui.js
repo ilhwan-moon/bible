@@ -4,7 +4,7 @@ import { $, el } from './dom.js';
 import { icon } from './icons.js';
 import { parseRef } from './ref.js';
 import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, listQuestions, putAnswer, questionsIn, removeAnswer } from './questions.js';
-import { deleteQuestion, onQuestions, putQuestion, questions } from './questions-store.js';
+import { deleteQuestion, onQuestions, putQuestion, questions, shareQuestion } from './questions-store.js';
 import { bookName, refLabel, state, t } from './store.js';
 import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
@@ -37,6 +37,12 @@ function body(n) {
     answers.length < ANSWERS_MAX ? el('button', { type: 'button', class: 'primary q-add', onclick: () => openEditor('answer', n) }, icon('plus', 16, 2), t(answers.length ? 'qAnswerMore' : 'qAnswerAdd')) : null,
     n.hist.length ? history(n) : null,
     el('div', { class: 'nl-acts' },
+      state.church && n.status === 'waiting' ? el('button', { type: 'button', onclick: async e => {
+        e.currentTarget.disabled = true;
+        try { await shareQuestion(n.id, state.church); toast('목사님께 질문을 보냈습니다'); }
+        catch { toast('로그인 후 보내거나, 이미 보낸 질문인지 확인해 주세요'); }
+        e.currentTarget.disabled = false;
+      } }, '목사님께 질문 보내기') : null,
       el('button', { type: 'button', class: 'ghost danger', onclick: () => { if (!confirm(t('qDeleteAsk'))) return; deleteQuestion(n.id); toast(t('qDeleted')); } }, icon('trash', 16), t('noteDelete')),
       el('button', { type: 'button', onclick: () => openEditor('question', n) }, icon('pen', 16), t('qEdit'))));
 }

@@ -44,7 +44,13 @@ export async function initAuth(onChange) {
       pull: async () => (await f.getDocs(f.collection(db, 'users', uid, 'questions'))).docs.map(d => d.data()),
       get: async id => (await f.getDoc(f.doc(db, 'users', uid, 'questions', id))).data() || null,
       put: n => f.setDoc(f.doc(db, 'users', uid, 'questions', n.id), n),
+      share: (n, church) => f.setDoc(f.doc(db, 'pastorQuestions', `${uid}_${n.id}`), { uid, questionId: n.id, church, text: n.q, refs: n.refs, createdAt: Date.now(), reply: '', repliedAt: 0 }),
+      replies: async () => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('uid', '==', uid)))).docs.map(d => d.data()),
     }),
+    pastorApi: {
+      list: async () => (await f.getDocsFromServer(f.collection(db, 'pastorQuestions'))).docs.map(d => ({ id: d.id, ...d.data() })),
+      answer: (id, reply) => f.updateDoc(f.doc(db, 'pastorQuestions', id), { reply, repliedAt: Date.now() }),
+    },
     // 성경 필기: 장마다 users/{uid}/ink/{성경책_권_장} (본인만 읽고 씀)
     inkApi: uid => ({
       get: async key => (await f.getDoc(f.doc(db, 'users', uid, 'ink', key))).data() || null,

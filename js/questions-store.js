@@ -11,6 +11,10 @@ let owner = saved.owner || '';
 let remote = null; // { pull, get, put } 로그인했을 때
 const listeners = [];
 export const onQuestions = fn => listeners.push(fn);
+export async function shareQuestion(id, church) {
+  if (!remote || !church || !questions[id]) throw new Error('unavailable');
+  await remote.share(questions[id], church);
+}
 
 function persist() {
   try { localStorage.setItem(KEY, JSON.stringify({ owner, items: questions })); } catch {}
@@ -60,6 +64,13 @@ export async function syncQuestions(uid, api) {
   persist();
   const up = Object.values(questions).filter(n => JSON.stringify(n) !== JSON.stringify(fromAccount[n.id]));
   await Promise.all(up.map(n => api.put(n)));
+  // 목사님이 답한 글은 원래 질문 노트에도 표시합니다.
+  for (const reply of await api.replies().catch(() => [])) {
+    const n = questions[reply.questionId];
+    if (!n || n.deleted || !reply.reply || n.answers.some(a => a.id === `p${reply.repliedAt}`)) continue;
+    const answer = { id: `p${reply.repliedAt}`, by: '목사님', src: '목사님 답변', d: new Date(reply.repliedAt).toISOString().slice(0, 10), x: reply.reply, at: reply.repliedAt, up: reply.repliedAt };
+    putQuestion({ ...n, status: 'answered', answers: [...n.answers, answer] });
+  }
 }
 
 export const stopQuestionSync = () => { remote = null; };

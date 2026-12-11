@@ -7,6 +7,7 @@ import { getMessaging } from 'firebase-admin/messaging';
 import { CHURCHES } from '../js/config.js';
 import { due, message } from '../js/notify-text.js';
 import { prepare } from '../js/plans.js';
+import { unansweredReplies } from '../js/pastor-questions.js';
 
 initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
 const db = getFirestore(), fcm = getMessaging();
@@ -28,12 +29,18 @@ for (const doc of snap.docs) {
   await prepare(state.plans || []).catch(() => {});
   const church = CHURCHES.find(c => c.id === state.church);
   const msg = message(state, date, lang, church?.memoryVerses && new Date(date + 'T12:00Z').getUTCDay() === 0 ? await memory(church.memoryVerses) : null);
-  await doc.ref.update({ lastSent: date }); // 하루 한 번까지
-  if (!msg) continue;
+  const replies = (await db.collection('pastorQuestions').where('uid', '==', uid).get()).docs.map(d => ({ id: d.id, ...d.data() }));
+  const fresh = unansweredReplies(replies, Object.fromEntries(replies.map(q => [q.id, prefs.lastReplyAt || 0])));
+  const outgoing = fresh.length ? {
+    title: lang === 'ko' ? '질문에 답변이 달렸습니다' : lang === 'es' ? 'Su pregunta tiene respuesta' : 'Your question has an answer',
+    body: `${fresh.length} ${lang === 'ko' ? '건의 답변' : lang === 'es' ? 'respuestas' : 'answers'}${msg ? ` · ${msg.body}` : ''}`.slice(0, 400),
+  } : msg;
+  if (!outgoing) { await doc.ref.update({ lastSent: date }); continue; }
   const res = await fcm.sendEachForMulticast({
     tokens: prefs.tokens,
-    webpush: { headers: { TTL: '43200', Urgency: 'high' }, data: { ...msg, url: 'https://ilhwan-moon.github.io/bible/' } },
+    webpush: { headers: { TTL: '43200', Urgency: 'high' }, data: { ...outgoing, url: 'https://ilhwan-moon.github.io/bible/' } },
   });
+  if (res.successCount) await doc.ref.update({ lastSent: date, ...(fresh.length ? { lastReplyAt: Math.max(...fresh.map(q => q.repliedAt)) } : {}) });
   const gone = res.responses.flatMap((r, i) => (!r.success && /registration-token-not-registered|invalid-argument/.test(r.error?.code || '') ? [prefs.tokens[i]] : []));
   if (gone.length) await doc.ref.update({ tokens: FieldValue.arrayRemove(...gone) });
   sent += res.successCount;

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>목사님 답변함</title>
+<style>body{font:16px/1.6 system-ui;max-width:760px;margin:2rem auto;padding:0 1rem;color:#243047}button,textarea{font:inherit}button{padding:.55rem .9rem;cursor:pointer}article{border:1px solid #d3dbe7;border-radius:12px;padding:1rem;margin:1rem 0}textarea{width:100%;min-height:7rem;box-sizing:border-box}small{color:#59667a}#counts{font-weight:700}header{display:flex;align-items:center;justify-content:space-between}</style>
+<header><h1>목사님 답변함</h1><button id="login">로그인</button></header>
+<p id="counts">로그인이 필요합니다.</p><main id="list"></main>
+<script type="module">
+import { FIREBASE_CONFIG, OWNER_UID, CHURCHES } from './js/config.js';
+import { pendingQuestions, pendingCounts } from './js/pastor-questions.js';
+const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
+const [{ initializeApp }, a, f] = await Promise.all(['firebase-app.js','firebase-auth.js','firebase-firestore.js'].map(x => import(SDK + x)));
+const app = initializeApp(FIREBASE_CONFIG), auth = a.getAuth(app), db = f.getFirestore(app);
+const login = document.querySelector('#login'), counts = document.querySelector('#counts'), list = document.querySelector('#list');
+let unsubscribe = null, started = false;
+login.onclick = () => auth.currentUser ? a.signOut(auth) : a.signInWithPopup(auth, new a.GoogleAuthProvider());
+a.onAuthStateChanged(auth, async user => {
+  unsubscribe?.(); unsubscribe = null; list.replaceChildren(); started = false;
+  login.textContent = user ? '로그아웃' : '로그인';
+  if (!user) { counts.textContent = '로그인이 필요합니다.'; return; }
+  if (user.uid !== OWNER_UID) { counts.textContent = '답변 권한이 없습니다.'; return; }
+  const church = (await f.getDoc(f.doc(db, 'users', user.uid))).data()?.state?.church || '';
+  unsubscribe = f.onSnapshot(f.collection(db, 'pastorQuestions'), snap => {
+    const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    const ordered = pendingQuestions(all, church), n = pendingCounts(all, church);
+    counts.textContent = `새 질문: 소속 교회 ${n.own}건 · 다른 교회 ${n.other}건 (전체 ${n.own + n.other}건)`;
+    document.title = n.own + n.other ? `(${n.own + n.other}) 목사님 답변함` : '목사님 답변함';
+    if (started && snap.docChanges().some(c => c.type === 'added' && !c.doc.data().reply)) {
+      if (Notification.permission === 'granted') new Notification('새 질문이 왔습니다', { body: counts.textContent });
+    }
+    started = true;
+    list.replaceChildren();
+    for (const q of ordered) {
+      const article = document.createElement('article'), heading = document.createElement('h2'), meta = document.createElement('small');
+      heading.textContent = q.text; meta.textContent = `${CHURCHES.find(c => c.id === q.church)?.name.ko || '교회 없음'} · ${new Date(q.createdAt).toLocaleString('ko-KR')}`;
+      const input = document.createElement('textarea'), button = document.createElement('button');
+      input.placeholder = '답변을 적어 주세요'; button.textContent = '답변 저장';
+      button.onclick = async () => { const reply = input.value.trim(); if (!reply || reply.length > 4000) return; button.disabled = true;
+        try { await f.updateDoc(f.doc(db, 'pastorQuestions', q.id), { reply, repliedAt: Date.now() }); }
+        catch { button.disabled = false; alert('답변을 저장하지 못했습니다.'); }
+      };
+      article.append(heading, meta, input, button); list.append(article);
+    }
+  }, () => { counts.textContent = '질문을 불러오지 못했습니다.'; });
+  if ('Notification' in window && Notification.permission === 'default') Notification.requestPermission();
+});
+</script></html>

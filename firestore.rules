@@ -5,6 +5,22 @@ service cloud.firestore {
     match /users/{uid}/{document=**} {
       allow read, write: if request.auth != null && request.auth.uid == uid;
     }
+    // 성도가 직접 보낸 질문만 공유합니다. 답변은 앱 주인 계정의 목사님 화면에서 작성합니다.
+    match /pastorQuestions/{id} {
+      function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || owner());
+      allow create: if request.auth != null && id.matches(request.auth.uid + '_[a-z0-9]{3,30}')
+        && request.resource.data.keys().hasOnly([
+          'uid', 'questionId', 'church', 'text', 'refs', 'createdAt', 'reply', 'repliedAt'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.church == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.state.church
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+        && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
+        && request.resource.data.createdAt is int && request.resource.data.reply == '' && request.resource.data.repliedAt == 0;
+      allow update: if owner() && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+        && request.resource.data.reply is string && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 4000
+        && request.resource.data.repliedAt is int;
+    }
     // 의견 보내기. 쓴 사람은 새로 쓰고 자기 글만 봅니다. 관리자만 모두 읽고 상태·답변을 고칩니다. 지우기는 막습니다.
     match /feedback/{id} {
       // 앱 주인 계정 (js/config.js 의 OWNER_UID 와 같은 값)
