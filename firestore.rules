@@ -90,7 +90,8 @@ service cloud.firestore {
         && request.resource.data.status == 'waiting';
       allow update: if pastor()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answeredAt'])
-        && request.resource.data.status == 'answered';
+        && request.resource.data.status == 'answered'
+        && request.resource.data.answeredAt is int; // 「답함」 목록은 이 값으로 찾습니다
       match /private/owner {
         allow get: if request.auth != null && resource.data.uid == request.auth.uid;
         // 질문을 처음 보낼 때 함께 한 번만 (남의 질문에 나중에 자기를 붙일 수 없게)

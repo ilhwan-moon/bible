@@ -149,19 +149,30 @@ function card(q, a) {
 }
 
 async function load() {
-  const turn = ++request, a = api();
-  for (const b of $('paTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
-  const note = text => $('paList').replaceChildren(el('p', { class: 'small', role: 'status' }, text));
-  if (!pastor || !a) return note('');
-  note(t('loading'));
-  try {
-    const list = (await within(tab === 'waiting' ? a.waiting() : a.recent())).map(cleanPastorQuestion).filter(q => q.status === tab).sort((x, y) => y.createdAt - x.createdAt);
+  const turn = ++request, a = api(), status = tab;
+  for (const b of $('paTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === status));
+  const note = text => el('p', { class: 'small', role: 'status' }, text);
+  if (!pastor || !a) return $('paList').replaceChildren();
+  $('paList').replaceChildren(note(t('loading')));
+  const cards = [];
+  // 한 쪽씩 받아 아래에 붙입니다. 이미 그린 카드는 그대로 두어 쓰던 답글이 남습니다
+  const more = async after => {
+    const { items, next } = await within(a.page(status, after));
     if (turn !== request) return;
-    if (tab === 'waiting') paintInboxBadge(list.length);
-    if (list.length) $('paList').replaceChildren(...list.map(q => card(q, a))); else note(t('paEmpty'));
-  } catch (e) { if (turn === request) note(failText(e)); }
+    if (status === 'waiting' && !after) paintInboxBadge(items.length);
+    cards.push(...items.map(d => card(cleanPastorQuestion(d), a)));
+    const failed = note('');
+    const button = next && el('button', { type: 'button', class: 'wide', onclick: async () => {
+      button.disabled = true; failed.textContent = t('loading');
+      try { await more(next); }
+      catch (e) { button.disabled = false; failed.textContent = failText(e); }
+    } }, t('paMore'));
+    $('paList').replaceChildren(...(cards.length ? cards : [note(t('paEmpty'))]), ...(button ? [button, failed] : []));
+  };
+  try { await more(null); }
+  catch (e) { if (turn === request) $('paList').replaceChildren(note(failText(e))); }
 }
-const refreshWaiting = () => within(api().waiting()).then(l => { if (pastor) paintInboxBadge(l.length); }).catch(() => {});
+const refreshWaiting = () => within(api().page('waiting')).then(p => { if (pastor) paintInboxBadge(p.items.length); }).catch(() => {});
 
 // ── 앱 주인: 목사님 등록 (관리 화면은 한국어)
 const say = text => { $('paAdminStatus').textContent = text; };

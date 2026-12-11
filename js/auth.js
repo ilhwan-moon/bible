@@ -1,4 +1,5 @@
 import { FIREBASE_CONFIG, VAPID_KEY } from './config.js';
+import { questionPage } from './pastor.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const authReady = Boolean(FIREBASE_CONFIG);
@@ -79,8 +80,7 @@ export async function initAuth(onChange) {
         return batch.commit();
       },
       owns: async (id, uid) => (await f.getDocFromServer(f.doc(db, 'pastorQuestions', id, 'private', 'owner'))).data()?.uid === uid,
-      waiting: async () => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('status', '==', 'waiting'), f.limit(300)))).docs.map(d => ({ ...d.data(), id: d.id })),
-      recent: async () => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.orderBy('createdAt', 'desc'), f.limit(200)))).docs.map(d => ({ ...d.data(), id: d.id })),
+      page: (status, after) => questionPage(f, db, status, after), // 한 쪽씩, 끝까지 이어 받을 수 있게
       replies: async id => (await f.getDocsFromServer(f.collection(db, 'pastorQuestions', id, 'replies'))).docs.map(d => ({ ...d.data(), id: d.id })),
       reply: (id, rid, item) => {
         const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
