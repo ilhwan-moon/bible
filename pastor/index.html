@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>목사님 답변</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>목사님 답변</h1>
+  <p id="account" class="small"></p>
+  <p id="message" role="status">불러오는 중…</p>
+  <div class="row">
+    <button id="login" class="primary" type="button" hidden>구글로 로그인</button>
+    <button id="logout" type="button" hidden>로그아웃</button>
+  </div>
+  <section id="admin" hidden>
+    <h2>목사님 이메일 관리</h2>
+    <ul id="pastorList"></ul>
+    <form id="addForm" class="row" novalidate>
+      <input id="email" type="email" placeholder="목사님 구글 이메일" aria-label="목사님 구글 이메일" autocomplete="off">
+      <button class="primary">추가</button>
+    </form>
+    <p id="adminStatus" class="small" role="status"></p>
+  </section>
+  <section id="inbox" hidden>
+    <h2>받은 질문</h2>
+    <div id="questions"></div>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>
