@@ -19,7 +19,7 @@ service cloud.firestore {
       function owner() { return request.auth != null && request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'; }
       function pastor() { return request.auth != null && exists(/databases/$(database)/documents/pastorMembers/$(request.auth.uid)); }
       function ownChurch() { return pastor() && get(/databases/$(database)/documents/pastorMembers/$(request.auth.uid)).data.church == resource.data.church; }
-      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || owner() || pastor());
+      allow read: if request.auth != null && (resource.data.uid == request.auth.uid || owner() || ownChurch());
       allow create: if request.auth != null && id.matches(request.auth.uid + '_[a-z0-9]{3,30}')
         && request.resource.data.keys().hasOnly([
           'uid', 'questionId', 'church', 'text', 'refs', 'createdAt', 'reply', 'repliedAt'])
@@ -29,8 +29,15 @@ service cloud.firestore {
         && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
         && request.resource.data.createdAt is int && request.resource.data.reply == '' && request.resource.data.repliedAt == 0;
       allow update: if (owner() || ownChurch()) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['reply', 'repliedAt'])
+        && resource.data.reply == '' && resource.data.repliedAt == 0
         && request.resource.data.reply is string && request.resource.data.reply.size() > 0 && request.resource.data.reply.size() <= 4000
         && request.resource.data.repliedAt is int;
+    }
+    // 다른 교회의 질문 내용 없이 미답변 건수만 공유합니다. 숫자는 서버 작업에서 갱신합니다.
+    match /pastorCounts/{id} {
+      allow read: if request.auth != null && (request.auth.uid == '8KqGQJENsKbP3Bog4JYORSQn9qZ2'
+        || exists(/databases/$(database)/documents/pastorMembers/$(request.auth.uid)));
+      allow write: if false;
     }
     // 의견 보내기. 쓴 사람은 새로 쓰고 자기 글만 봅니다. 관리자만 모두 읽고 상태·답변을 고칩니다. 지우기는 막습니다.
     match /feedback/{id} {

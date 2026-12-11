@@ -20,7 +20,8 @@ document.querySelector('#addPastor').onclick = async () => {
   try { await f.setDoc(f.doc(db, 'pastorMembers', uid), { church: pastorChurch.value }); document.querySelector('#manageStatus').textContent = '지정했습니다.'; pastorUid.value = ''; }
   catch { document.querySelector('#manageStatus').textContent = '지정하지 못했습니다.'; }
 };
-let unsubscribe = null, current = null, currentChurch = '', isOwner = false;
+let unsubscribe = null, unsubscribeCounts = null, current = null, currentChurch = '', isOwner = false;
+let latest = [], totals = {};
 const cursorKey = uid => `pastorQuestions.notified.${uid}`;
 function announce(items) {
   if (!current || !('Notification' in window) || Notification.permission !== 'granted') return;
@@ -30,11 +31,10 @@ function announce(items) {
   new Notification('새 질문이 왔습니다', { body: `${currentChurch ? '소속 교회 ' : ''}${fresh.length}건의 새 질문 · ${counts.textContent}` });
   localStorage.setItem(key, String(Math.max(...fresh.map(q => q.createdAt))));
 }
-let latest = [];
 notify.onclick = async () => { if (await Notification.requestPermission() === 'granted') { notify.hidden = true; announce(latest); } };
 login.onclick = () => auth.currentUser ? a.signOut(auth) : a.signInWithPopup(auth, new a.GoogleAuthProvider());
 a.onAuthStateChanged(auth, async user => {
-  unsubscribe?.(); unsubscribe = null; list.replaceChildren(); current = null; latest = [];
+  unsubscribe?.(); unsubscribeCounts?.(); unsubscribe = unsubscribeCounts = null; list.replaceChildren(); current = null; latest = []; totals = {};
   login.textContent = user ? '로그아웃' : '로그인';
   notify.hidden = true;
   manage.hidden = true;
@@ -46,26 +46,30 @@ a.onAuthStateChanged(auth, async user => {
   current = user;
   currentChurch = member?.church || (await f.getDoc(f.doc(db, 'users', user.uid))).data()?.state?.church || '';
   notify.hidden = !('Notification' in window) || Notification.permission !== 'default';
-  unsubscribe = f.onSnapshot(f.collection(db, 'pastorQuestions'), snap => {
-    const all = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-    latest = all;
-    const ordered = pendingQuestions(all, currentChurch), n = pendingCounts(all, currentChurch);
-    counts.textContent = `새 질문: 소속 교회 ${n.own}건 · 다른 교회 ${n.other}건 (전체 ${n.own + n.other}건)`;
-    document.title = n.own + n.other ? `(${n.own + n.other}) 목사님 답변함` : '목사님 답변함';
-    if (!snap.metadata.fromCache) announce(all);
+  const render = () => {
+    const ordered = pendingQuestions(latest, currentChurch), n = pendingCounts(latest, currentChurch);
+    const other = isOwner ? n.other : Object.entries(totals).reduce((sum, [church, count]) => sum + (church === currentChurch ? 0 : count), 0);
+    counts.textContent = `새 질문: 소속 교회 ${n.own}건 · 다른 교회 ${other}건 (전체 ${n.own + other}건)`;
+    document.title = n.own + other ? `(${n.own + other}) 목사님 답변함` : '목사님 답변함';
     list.replaceChildren();
     for (const q of ordered) {
       const article = document.createElement('article'), heading = document.createElement('h2'), meta = document.createElement('small');
       heading.textContent = q.text; meta.textContent = `${CHURCHES.find(c => c.id === q.church)?.name.ko || '교회 없음'} · ${new Date(q.createdAt).toLocaleString('ko-KR')}`;
       const input = document.createElement('textarea'), button = document.createElement('button');
       input.placeholder = '답변을 적어 주세요'; button.textContent = '답변 저장';
-      if (!isOwner && q.church !== currentChurch) { input.disabled = true; button.disabled = true; button.textContent = '다른 교회 질문'; }
       button.onclick = async () => { const reply = input.value.trim(); if (!reply || reply.length > 4000) return; button.disabled = true;
         try { await f.updateDoc(f.doc(db, 'pastorQuestions', q.id), { reply, repliedAt: Date.now() }); }
-        catch { button.disabled = false; alert('답변을 저장하지 못했습니다.'); }
+        catch { button.disabled = false; alert('답변을 저장하지 못했습니다. 이미 답변한 질문인지 확인해 주세요.'); }
       };
       article.append(heading, meta, input, button); list.append(article);
     }
+  };
+  const questions = isOwner ? f.collection(db, 'pastorQuestions') : f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', currentChurch));
+  unsubscribe = f.onSnapshot(questions, snap => {
+    latest = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    render();
+    if (!snap.metadata.fromCache) announce(latest);
   }, () => { counts.textContent = '질문을 불러오지 못했습니다.'; });
+  if (!isOwner) unsubscribeCounts = f.onSnapshot(f.doc(db, 'pastorCounts', 'pending'), snap => { totals = snap.data()?.churches || {}; render(); });
 });
 </script></html>
