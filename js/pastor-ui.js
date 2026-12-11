@@ -15,6 +15,7 @@ let pastor = null; // 목사님으로 등록된 계정이면 { name }
 let owner = '', checkedAt = 0, asking = null, busy = false, tab = 'waiting', request = 0;
 const drafts = new Map(); // 쓰던 답글 { 질문 id: { rid, text } }
 const SEEN = 'dailybible.pastorSeen';
+export const REPLY_POLL_MS = 2 * 60000; // 앱을 열어 둔 동안 답글을 다시 확인하는 간격
 
 const api = () => session().auth?.pastorApi;
 const signed = () => Boolean(session().user && api()) && !DEMO;
@@ -87,7 +88,7 @@ async function send(e) {
   toast(t('paSent'));
 }
 
-/** 보낸 질문에 답글이 달렸는지 확인해 내 질문에 넣습니다 (로그인·앱으로 돌아올 때, 1분에 한 번까지) */
+/** 보낸 질문에 답글이 달렸는지 확인해 내 질문에 넣습니다 (로그인·앱으로 돌아올 때·열어 둔 동안, 1분에 한 번까지) */
 export async function checkReplies(force = false) {
   if (!signed() || (!force && Date.now() - checkedAt < 60000)) return;
   const { user } = session(), a = api();
@@ -224,5 +225,7 @@ export function initPastor(opts) {
   };
   $('openSettings').addEventListener('click', () => { refreshPastor(); });
   onQuestions(paintNew);
+  // 계속 보고 있으면 로그인·복귀 같은 계기가 없으므로 주기적으로 확인 (화면에 안 보이거나 끊겼으면 쉼)
+  setInterval(() => { if (document.visibilityState === 'visible' && navigator.onLine) checkReplies(); }, REPLY_POLL_MS);
   paintNew();
 }

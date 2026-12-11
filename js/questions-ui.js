@@ -232,7 +232,7 @@ export function initQuestions(api) {
   addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
   onQuestions(() => {
     repaint();
-    if (!$('questionsPane').hidden) renderQuestions();
+    if (isView('mine') && !$('questionsPane').hidden) renderQuestions(); // 다른 화면을 볼 때 답이 와도 목록 도구가 뜨지 않게
     if ($('qPeek').open && peekRef) peek(peekRef);
   });
 }
