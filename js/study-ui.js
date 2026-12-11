@@ -24,6 +24,7 @@ import { bookName, refLabel, save, state, t } from './store.js';
 import { isView, showView, onView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
 import { chapterQuestions, initQuestions, newQuestion, peek as peekQuestions, questionTag, renderQuestions } from './questions-ui.js';
+import { renderQna } from './qna-ui.js';
 import { initListBar, pickGroup, setListBar, COMPACT } from './listbar.js';
 import { periodName, periods, sinceDay, sinceMs } from './period.js';
 
@@ -450,6 +451,7 @@ function renderNotes() {
   $('marksPane').hidden = tab !== 'marks';
   $('wordsPane').hidden = tab !== 'words';
   $('questionsPane').hidden = tab !== 'questions';
+  $('qnaPane').hidden = tab !== 'qna';
   $('reviewPane').hidden = tab !== 'review';
   $('inkPane').hidden = tab !== 'ink';
   $('bookmarksPane').hidden = tab !== 'bookmarks';
@@ -457,6 +459,7 @@ function renderNotes() {
   if (tab === 'bookmarks') { renderBookmarks(); return; }
   if (tab === 'marks') { renderMarks(); return; }
   if (tab === 'questions') { renderQuestions(); return; }
+  if (tab === 'qna') { renderQna(); return; }
   if (tab === 'review') { renderReview(go); return; }
   if (tab === 'ink') { renderInkPane(); return; }
   if (tab === 'words') { renderWordPane(); return; }

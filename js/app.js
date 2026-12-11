@@ -23,6 +23,7 @@ import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
+import { initQna, refreshQna } from './qna-ui.js';
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
 import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
@@ -404,6 +405,7 @@ initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
+initQna(() => ({ user, auth }), { go, toast });
 initTovAdmin(() => ({ user, auth }));
 setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 
@@ -443,6 +445,7 @@ onSave(() => {
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
+  refreshQna();
   refreshTovAdmin();
   loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {});
   if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
