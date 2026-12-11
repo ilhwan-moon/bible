@@ -5,6 +5,8 @@ import { icon } from './icons.js';
 import { parseRef } from './ref.js';
 import { A_MAX, ANSWERS_MAX, Q_MAX, Q_STATUS, answersOf, editQuestion, listQuestions, putAnswer, questionsIn, removeAnswer } from './questions.js';
 import { deleteQuestion, onQuestions, putQuestion, questions } from './questions-store.js';
+import { pastorBox, seeReplies, unseenOf } from './pastor-ui.js';
+import { isView } from './views.js';
 import { bookName, refLabel, state, t } from './store.js';
 import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
@@ -17,7 +19,7 @@ const fill = (s, vars) => Object.entries(vars).reduce((x, [k, v]) => x.replaceAl
 const when = ms => new Date(ms).toLocaleString(state.lang, { year: 'numeric', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const dayText = d => (d ? new Date(d + 'T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'short', day: 'numeric' }) : '');
 const badge = n => el('span', { class: `badge q-${n.status}` }, t('qs_' + n.status));
-const whoOf = a => [a.by, a.src, dayText(a.d)].filter(Boolean).join(' · ');
+const whoOf = a => [a.by, a.pastor && t('paFrom'), a.src, dayText(a.d)].filter(Boolean).join(' · ');
 const goRef = r => () => { if ($('qPeek').open) $('qPeek').close(); go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
 
 // ── 질문 하나의 전체 내용 (목록에서 펼칠 때, 읽는 화면의 ? 창에서)
@@ -32,8 +34,9 @@ function body(n) {
       whoOf(a) ? el('div', { class: 'q-who' }, whoOf(a)) : null,
       el('p', {}, a.x),
       el('div', { class: 'q-a-acts' },
-        el('button', { type: 'button', class: 'link', onclick: () => openEditor('answer', n, a) }, t('qFix')),
+        a.pastor ? null : el('button', { type: 'button', class: 'link', onclick: () => openEditor('answer', n, a) }, t('qFix')), // 목사님 답글은 고치지 않음
         el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(t('qAnswerDeleteAsk'))) { putQuestion(removeAnswer(n, a.id)); toast(t('qDeleted')); } } }, t('noteDelete')))))) : null,
+    pastorBox(n),
     answers.length < ANSWERS_MAX ? el('button', { type: 'button', class: 'primary q-add', onclick: () => openEditor('answer', n) }, icon('plus', 16, 2), t(answers.length ? 'qAnswerMore' : 'qAnswerAdd')) : null,
     n.hist.length ? history(n) : null,
     el('div', { class: 'nl-acts' },
@@ -62,7 +65,8 @@ function row(n) {
       el('span', { class: 'nl-date' }, el('b', {}, d.toLocaleDateString(state.lang, { month: 'short', day: 'numeric' })),
         el('small', {}, thisYear ? d.toLocaleDateString(state.lang, { weekday: 'short' }) : String(d.getFullYear()))),
       el('span', { class: 'nl-main' },
-        el('span', { class: 'nl-top' }, where ? el('b', { class: 'nl-ref' }, where) : null, badge(n), count ? el('span', { class: 'nl-nb' }, fill(t('qCount'), { n: count })) : null),
+        el('span', { class: 'nl-top' }, where ? el('b', { class: 'nl-ref' }, where) : null, badge(n), count ? el('span', { class: 'nl-nb' }, fill(t('qCount'), { n: count })) : null,
+          unseenOf(n).length ? el('span', { class: 'badge pa-new' }, t('paNew')) : null),
         el('span', { class: 'nl-title' }, n.q.split('\n')[0]),
         count ? el('span', { class: 'nl-first' }, answersOf(n).at(-1).x.split('\n')[0]) : null),
       icon('down', 16)),
@@ -114,6 +118,7 @@ export function renderQuestions() {
     }
     rows.push(row(n));
   }
+  if (isView('mine')) for (const n of list) if (opened.has(n.id)) seeReplies(n);
   $('qList').replaceChildren(...(rows.length ? rows : [el('div', { class: 'empty-state' }, el('p', {}, t(narrowed ? 'qNone' : 'qEmpty')))]));
 }
 
@@ -134,6 +139,7 @@ export function peek(ref) {
   $('qPeekTitle').textContent = `${t('qTab')} · ${refLabel(ref)}`;
   $('qPeekList').replaceChildren(...list.sort((a, b) => b.created - a.created).map(n => el('article', { class: 'q-card' }, el('div', { class: 'nl-top' }, badge(n), el('span', { class: 'small' }, dayText(localDay(n.created)))), body(n))));
   if (!$('qPeek').open) $('qPeek').showModal();
+  list.forEach(seeReplies);
 }
 const localDay = ms => new Date(ms - new Date(ms).getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 
@@ -226,7 +232,7 @@ export function initQuestions(api) {
   addEventListener('beforeunload', e => { if (dirty()) e.preventDefault(); });
   onQuestions(() => {
     repaint();
-    if (!$('questionsPane').hidden) renderQuestions();
+    if (isView('mine') && !$('questionsPane').hidden) renderQuestions(); // 다른 화면을 볼 때 답이 와도 목록 도구가 뜨지 않게
     if ($('qPeek').open && peekRef) peek(peekRef);
   });
 }

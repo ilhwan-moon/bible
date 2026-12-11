@@ -40,6 +40,14 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 목사님께 묻기
+- 궁금한 말씀의 질문에서 「목사님께 보내기」(로그인 필요, 익명 선택). 목사님은 설정 → 「목사님 질문함」에서 답글, 질문자 앱에는 그 질문의 답으로 들어오고 「내 기록」에 새 답변 숫자 표시 (앱을 열거나 돌아올 때, 열어 둔 동안은 2분마다 확인. 푸시 알림은 없음)
+- 목사님 등록: 앱 주인 계정의 설정 → 「목사님 권한 관리」(`pastors/{구글 이메일}`). 질문 목록은 등록된 계정만 읽음. 앱 주인도 등록하지 않으면 앱에서는 못 읽음(Firebase 콘솔에서는 보임)
+- 질문함은 100개씩 「더 보기」로 끝까지 불러옴. 답 기다림은 오래된 것부터, 답함은 최근 답글부터
+- 저장: `pastorQuestions/{id}`(보낸 사람 정보 없음, 이름은 익명이 아닐 때만) · `{id}/private/owner`(보낸 사람 본인 확인) · `{id}/replies/{rid}`
+- `firestore.rules` 의 `pastors`·`pastorQuestions` 부분을 콘솔에 게시해야 켜짐
+- 코드: `js/pastor.js`, `js/pastor-ui.js`
+
 ## 목록 도구 (노트 · 궁금한 말씀 · 단어장)
 - 좁은 화면: 제목 줄의 돋보기·걸러내기, 아래에서 올라오는 창, 적용 중일 때만 한 줄 표시, 내리면 제목 줄 숨김
 - 넓은 화면: 목록 위에 펼친 모양. 기준은 `js/listbar.js` 의 `COMPACT` 와 `design.css` 의 같은 조건
@@ -59,7 +67,7 @@
 
 ## 개발
 - 앱 이름·로고·색·테마·글꼴: `js/brand.js` 수정 후 `node scripts/build.mjs`
-- 시험: `node --test tests/app.test.mjs`
+- 시험: `node --test tests/*.test.mjs`
 - 로컬 실행: `python3 -m http.server 8000`
 - 화면 파일을 바꾸면 `sw.js` 의 `CACHE` 번호를 올립니다
 

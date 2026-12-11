@@ -66,6 +66,49 @@ service cloud.firestore {
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
         && request.resource.data.at is int;
     }
+    // 목사님 승인 목록: 앱 주인만 고치고, 본인은 자기가 목사님으로 등록됐는지만 확인합니다
+    match /pastors/{email} {
+      allow read, write: if owner();
+      allow get: if request.auth != null && request.auth.token.email.lower() == email;
+    }
+    // 목사님께 묻기. 질문 목록은 등록된 목사님만 읽습니다. 질문 문서에는 보낸 사람의 uid 를 두지 않아 익명이 지켜지고,
+    // 보낸 사람은 private/owner 로 확인해 자기 질문의 답글만 받습니다. 지우기는 막습니다.
+    function pastorDoc() { return /databases/$(database)/documents/pastors/$(request.auth.token.email.lower()); }
+    function pastor() { return request.auth != null && request.auth.token.email_verified == true && exists(pastorDoc()); }
+    match /pastorQuestions/{qid} {
+      function question() { return /databases/$(database)/documents/pastorQuestions/$(qid); }
+      function sender() { return /databases/$(database)/documents/pastorQuestions/$(qid)/private/owner; }
+      allow read: if pastor();
+      allow create: if request.auth != null && qid.matches('[a-z0-9]{3,30}')
+        && existsAfter(sender()) && getAfter(sender()).data.uid == request.auth.uid
+        && request.resource.data.keys().hasOnly(['text', 'refs', 'name', 'createdAt', 'status'])
+        && request.resource.data.keys().hasAll(['text', 'refs', 'name', 'createdAt', 'status'])
+        && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+        && request.resource.data.refs is list && request.resource.data.refs.size() <= 10
+        && (request.resource.data.name == '' || request.resource.data.name == request.auth.token.get('name', ''))
+        && request.resource.data.createdAt is int
+        && request.resource.data.status == 'waiting';
+      allow update: if pastor()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'answeredAt'])
+        && request.resource.data.status == 'answered'
+        && request.resource.data.answeredAt is int; // 「답함」 목록은 이 값으로 찾습니다
+      match /private/owner {
+        allow get: if request.auth != null && resource.data.uid == request.auth.uid;
+        // 질문을 처음 보낼 때 함께 한 번만 (남의 질문에 나중에 자기를 붙일 수 없게)
+        allow create: if request.auth != null && request.resource.data.keys().hasOnly(['uid'])
+          && request.resource.data.uid == request.auth.uid
+          && !exists(question()) && existsAfter(question());
+      }
+      match /replies/{rid} {
+        allow read: if pastor() || (request.auth != null && get(sender()).data.uid == request.auth.uid);
+        allow create: if pastor() && exists(question()) && rid.matches('[a-z0-9]{3,30}')
+          && request.resource.data.keys().hasOnly(['by', 'text', 'createdAt'])
+          && request.resource.data.keys().hasAll(['by', 'text', 'createdAt'])
+          && request.resource.data.by == get(pastorDoc()).data.name
+          && request.resource.data.text is string && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 4000
+          && request.resource.data.createdAt is int;
+      }
+    }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {
       function marker() { return /databases/$(database)/documents/churches/$(church)/days/$(day)/readers/$(request.auth.uid); }

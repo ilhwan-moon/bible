@@ -1,4 +1,5 @@
 import { FIREBASE_CONFIG, VAPID_KEY } from './config.js';
+import { questionPage } from './pastor.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const authReady = Boolean(FIREBASE_CONFIG);
@@ -65,6 +66,28 @@ export async function initAuth(onChange) {
       // 어디까지 읽었는지: users/{uid}/seen/feedback (본인만 읽고 씀, 다른 기기와 함께)
       seen: async uid => (await f.getDoc(f.doc(db, 'users', uid, 'seen', 'feedback'))).data() || {},
       markSeen: (uid, patch) => f.setDoc(f.doc(db, 'users', uid, 'seen', 'feedback'), patch, { merge: true }),
+    },
+    // 목사님께 묻기: pastorQuestions/{id} 는 목사님만 읽고, 보낸 사람 확인은 {id}/private/owner 에 따로 둡니다 (firestore.rules)
+    pastorApi: {
+      me: async email => (await f.getDocFromServer(f.doc(db, 'pastors', String(email).toLowerCase()))).data() || null,
+      members: async () => (await f.getDocsFromServer(f.collection(db, 'pastors'))).docs.map(d => ({ ...d.data(), email: d.id })),
+      addMember: (email, name) => f.setDoc(f.doc(db, 'pastors', email), { name, at: Date.now() }),
+      removeMember: email => f.deleteDoc(f.doc(db, 'pastors', email)),
+      send: (id, uid, item) => {
+        const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
+        batch.set(doc, item);
+        batch.set(f.doc(doc, 'private', 'owner'), { uid });
+        return batch.commit();
+      },
+      owns: async (id, uid) => (await f.getDocFromServer(f.doc(db, 'pastorQuestions', id, 'private', 'owner'))).data()?.uid === uid,
+      page: (status, after) => questionPage(f, db, status, after), // 한 쪽씩, 끝까지 이어 받을 수 있게
+      replies: async id => (await f.getDocsFromServer(f.collection(db, 'pastorQuestions', id, 'replies'))).docs.map(d => ({ ...d.data(), id: d.id })),
+      reply: (id, rid, item) => {
+        const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
+        batch.set(f.doc(doc, 'replies', rid), item);
+        batch.update(doc, { status: 'answered', answeredAt: item.createdAt });
+        return batch.commit();
+      },
     },
     // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
     tovApi: {
