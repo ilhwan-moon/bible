@@ -154,60 +154,166 @@ function renderResume() {
       nbIcon(n.nb, 15), el('span', { class: 'rn-label' }, t('npResume')), el('b', { class: 'rn-title' }, noteLabel(n, t('noteUntitled')))),
     el('button', { type: 'button', class: 'rn-x', 'aria-label': t('npHide'), onclick: () => { setLast({ ...last, hide: true }); renderResume(); } }, icon('close', 14)));
 }
-/** 커서를 노트 맨 끝 새 줄에 (마지막 줄에 글이 있으면 빈 줄을 하나 더해서) */
-function caretEnd() {
-  const ed = $('noteBody'), blank = () => { const d = document.createElement('div'); d.append(document.createElement('br')); return d; };
-  // 설교 노트 끝의 「■ 이 설교에 나온 구절」 목록은 그대로 두고 그 위에서 이어 씀
+// ── 읽기 화면에 노트 붙이기: 노트 창을 모달이 아닌 창으로 (넓은 화면은 오른쪽, 휴대폰은 아래)
+//  읽기 화면(형광펜·메모·장 넘김)은 그대로 쓰고, 절을 고르면 「노트에 넣기」로 커서 자리에 인용이 들어갑니다.
+const DOCK_H = 'dailybible.dockH', PHONE_DOCK = '(max-width: 699px)';
+let docked = false, dockTimer = 0, dockSaved = false, caretBlock = null, autoSave = () => {};
+export const isDocked = () => docked;
+const dockH = () => { const v = Number(localStorage.getItem(DOCK_H)); return v >= 72 ? Math.min(v, innerHeight * 0.85) : Math.round(innerHeight * 0.46); };
+function setDockH(h) {
+  const v = Math.round(Math.min(innerHeight * 0.85, Math.max(72, h)));
+  document.body.style.setProperty('--dock-h', v + 'px');
+  $('noteDlg').classList.toggle('dock-min', v < 140);
+  return v;
+}
+function setDock(on) {
+  docked = on;
+  const dlg = $('noteDlg');
+  dlg.classList.toggle('docked', on);
+  document.body.classList.toggle('note-docked', on);
+  clearInterval(dockTimer);
+  if (on) { setDockH(dockH()); dockSaved = false; dockTimer = setInterval(() => { if (autoSave()) dockSaved = true; }, 5000); }
+  else { dlg.classList.remove('typing', 'dock-min'); }
+  $('noteCancel').dataset.t = on ? 'dockClose' : 'noteCancel'; // 장을 넘길 때 다시 번역해도 그대로
+  $('noteCancel').textContent = t($('noteCancel').dataset.t);
+  renderDockBtn();
+}
+function renderDockBtn() {
+  const b = $('dockBtn');
+  if (!b) return;
+  b.hidden = !docked && !(passage && isView('read'));
+  b.replaceChildren(icon(docked ? 'fit' : 'columns', 18), el('span', {}, t(docked ? 'dockBig' : 'dockBtn')));
+  b.title = t(docked ? 'dockBig' : 'dockBtn');
+}
+/** 모달 ↔ 읽기 화면에 붙이기 */
+function toggleDock() {
+  const dlg = $('noteDlg'), want = !docked;
+  if (want && !(passage && isView('read'))) return;
+  sermon.close();
+  dlg.close();
+  setDock(want);
+  if (want) dlg.show(); else dlg.showModal();
+  if (want && caretBlock) requestAnimationFrame(() => caretBlock?.scrollIntoView({ block: 'center' }));
+}
+/** 휴대폰: 글을 쓰는 동안(키보드) 노트가 보이는 화면을 다 쓰게, 끝나면 원래 높이로 */
+function fitTyping() {
+  const dlg = $('noteDlg'), a = document.activeElement;
+  const vv = window.visualViewport, keyboard = vv ? vv.height < innerHeight - 120 : true; // 키보드가 올라와 보이는 화면이 줄었을 때만
+  const on = docked && keyboard && matchMedia(PHONE_DOCK).matches && matchMedia('(pointer: coarse)').matches && dlg.contains(a) && (a.isContentEditable || /INPUT|TEXTAREA|SELECT/.test(a.tagName));
+  dlg.classList.toggle('typing', on);
+  if (on) { dlg.style.setProperty('--vv-top', (vv?.offsetTop || 0) + 'px'); dlg.style.setProperty('--vv-h', (vv?.height || innerHeight) + 'px'); }
+}
+function initDock() {
+  const dlg = $('noteDlg'), grip = $('dockGrip');
+  $('dockBtn').onclick = toggleDock;
+  // 커서가 있던 줄 기억 (본문의 절을 누르면 노트에서 초점이 빠지므로)
+  document.addEventListener('selectionchange', () => {
+    const s = getSelection(), ed = $('noteBody');
+    if (!s.rangeCount || !ed.contains(s.anchorNode)) return;
+    let b = s.anchorNode;
+    while (b && b.parentNode !== ed) b = b.parentNode;
+    caretBlock = b?.nodeType === 1 ? b : b ? null : caretBlock;
+  });
+  dlg.addEventListener('close', () => { if (!dlg.open && docked) { setDock(false); paintStudy(); } }); // 크게↔붙이기로 바로 다시 연 때는 그대로 (close 는 늦게 옴)
+  dlg.addEventListener('focusin', () => setTimeout(fitTyping, 0));
+  dlg.addEventListener('focusout', () => setTimeout(fitTyping, 120));
+  window.visualViewport?.addEventListener('resize', fitTyping);
+  window.visualViewport?.addEventListener('scroll', fitTyping);
+  // 노트 높이: 손잡이를 끌어 조절, 누르면 접기·펴기
+  let y0 = 0, h0 = 0, moved = false;
+  grip.onpointerdown = e => { y0 = e.clientY; h0 = dlg.offsetHeight; moved = false; grip.setPointerCapture(e.pointerId); };
+  grip.onpointermove = e => { if (grip.hasPointerCapture(e.pointerId) && Math.abs(e.clientY - y0) > 4) { moved = true; setDockH(h0 + (y0 - e.clientY)); } };
+  grip.onpointerup = e => {
+    if (!grip.hasPointerCapture(e.pointerId)) return;
+    grip.releasePointerCapture(e.pointerId);
+    if (!moved) setDockH(dlg.classList.contains('dock-min') ? Math.max(dockH(), innerHeight * 0.4) : 72);
+    else localStorage.setItem(DOCK_H, String(dlg.offsetHeight));
+  };
+  grip.onkeydown = e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); localStorage.setItem(DOCK_H, String(setDockH(dlg.offsetHeight + (e.key === 'ArrowUp' ? 48 : -48)))); } };
+  // 붙인 노트 글 속 주소를 누르면 읽기 화면을 그 구절로
+  $('noteBody').addEventListener('click', () => {
+    if (!docked) return;
+    const s = getSelection();
+    if (!s.rangeCount || !s.isCollapsed || s.anchorNode?.nodeType !== 3) return;
+    const at = s.anchorOffset, hit = findRefs(s.anchorNode.nodeValue).find(f => at >= f.start && at <= f.end);
+    if (hit) go({ book: hit.ref.book, chapter: hit.ref.chapter, verse: hit.ref.verse || null });
+  });
+  onView(v => { if (v !== 'read' && docked) closeEditor(); else renderDockBtn(); });
+}
+
+const blank = () => { const d = document.createElement('div'); d.append(document.createElement('br')); return d; };
+/** 노트 맨 끝 새 줄 (마지막 줄에 글이 있으면 빈 줄을 더함). 설교 노트 「■ 이 설교에 나온 구절」 목록은 그대로 두고 그 위 */
+function endLine() {
+  const ed = $('noteBody');
   const list = [...ed.children].find(c => isListHead(c.textContent));
-  let end;
   if (list) {
     let prev = list.previousElementSibling;
     while (prev && !prev.textContent.trim() && !prev.querySelector('img,table,hr')) { const p = prev.previousElementSibling; prev.remove(); prev = p; }
-    end = blank(); list.before(end, blank());
-  } else {
-    const lastEl = ed.lastElementChild;
-    if (!lastEl || lastEl.textContent.trim() || lastEl.matches('blockquote,table,ul,ol,img,hr')) ed.append(blank());
-    end = ed.lastElementChild;
+    const end = blank(); list.before(end, blank()); return end;
   }
-  const r = document.createRange();
-  r.setStart(end, 0); r.collapse(true);
-  ed.focus({ preventScroll: true });
-  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-  return end;
+  const lastEl = ed.lastElementChild;
+  if (!lastEl || lastEl.textContent.trim() || lastEl.matches('blockquote,table,ul,ol,img,hr')) ed.append(blank());
+  return ed.lastElementChild;
+}
+/** 그 줄에 커서. focus: 키보드를 띄워도 될 때(마우스·넓은 화면) */
+function setCaret(line, focus) {
+  caretBlock = line;
+  if (focus) $('noteBody').focus({ preventScroll: true });
+  if (focus || document.activeElement === $('noteBody')) { const r = document.createRange(); r.setStart(line, 0); r.collapse(true); const s = getSelection(); s.removeAllRanges(); s.addRange(r); }
+  requestAnimationFrame(() => line.scrollIntoView({ block: 'center' }));
+}
+const canFocus = () => !matchMedia('(pointer: coarse)').matches || matchMedia(sermon.WIDE_NOTE).matches;
+/**
+ * 지금 읽는 장의 고른 구절을 노트에 인용으로: 커서가 있던 줄 다음(빈 줄이면 그 자리), 없으면 맨 끝.
+ * 노트의 연결 말씀에도 더함 → 인용 아래 빈 줄(다음 커서 자리)을 돌려줌
+ */
+function putVerses(refs) {
+  const ed = $('noteBody');
+  if (!refs.length || !passage || !refs.every(r => r.book === passage.book && r.chapter === passage.chapter)) return null;
+  let spot = caretBlock && caretBlock.parentNode === ed ? caretBlock : null, end;
+  if (spot && isListHead(spot.textContent)) spot = null;
+  if (spot) { if (!spot.textContent.trim() && !spot.querySelector('img,table,hr')) end = spot; else { end = blank(); spot.after(end); } }
+  else end = endLine();
+  // 편집 명령(insertHTML)은 빈 줄 안에 인용을 납작하게 넣어 버려서 직접 끼움
+  const html = quoteHtml({ bookLabel: bookName(passage.book), chapter: passage.chapter, ranges: refs.map(r => ({ verse: r.verse, ...(r.to ? { to: r.to } : {}) })),
+    verses: passage.shown[0].verses, version: VERSIONS[passage.shown[0].v].short });
+  const box = document.createElement('div'); box.innerHTML = sanitizeHtml(html);
+  if (!box.lastElementChild || box.lastElementChild.textContent.trim()) box.append(blank());
+  const nodes = [...box.childNodes];
+  end.replaceWith(...nodes);
+  ed.dispatchEvent(new Event('input', { bubbles: true }));
+  const add = newRefs(editing.refs, refs);
+  if (add.length) { editing.refs.push(...add.map(r => ({ ...r }))); renderEditor(); }
+  renderStatus();
+  return nodes.filter(x => x.nodeType === 1).at(-1);
 }
 /**
- * 기존 노트를 열어 끝에서 이어 씁니다. refs: 읽기 화면에서 고른 구절(있으면 노트 끝에 인용으로 넣고 연결),
- * at: 성경 창에 띄울 곳 (넓은 화면은 성경을 옆에, 휴대폰은 내려 두고 바로 글쓰기)
+ * 기존 노트를 열어 끝에서 이어 씁니다. 읽기 화면이면 노트를 화면에 붙이고(성경은 읽기 화면 그대로),
+ * 아니면 노트 창 + 성경 창. refs: 고른 구절(노트 끝에 인용으로 넣고 연결)
  */
 function continueNote(n, refs = [], at = null) {
   if ($('noteDlg').open && !closeEditor()) return;
   $('notePick').close(); $('notePeek').close();
   if (sel.size) clearSel();
-  editNote(n);
-  const wide = matchMedia(sermon.WIDE_NOTE).matches, spot = refs[0] || at;
-  if (spot) sermon.openAt(spot, { down: !wide });
-  let end = caretEnd();
-  if (refs.length && passage && refs.every(r => r.book === passage.book && r.chapter === passage.chapter)) {
-    // 맨 끝 빈 줄 자리에 인용을 넣고, 그 아래 빈 줄에 커서 (편집 명령은 빈 줄 안에 인용을 납작하게 넣어 버림)
-    const html = quoteHtml({ bookLabel: bookName(passage.book), chapter: passage.chapter, ranges: refs.map(r => ({ verse: r.verse, ...(r.to ? { to: r.to } : {}) })),
-      verses: passage.shown[0].verses, version: VERSIONS[passage.shown[0].v].short });
-    const box = document.createElement('div'); box.innerHTML = sanitizeHtml(html);
-    if (!box.lastElementChild || box.lastElementChild.textContent.trim()) box.append(Object.assign(document.createElement('div'), { innerHTML: '<br>' }));
-    const nodes = [...box.childNodes];
-    end.replaceWith(...nodes);
-    end = nodes.filter(x => x.nodeType === 1).at(-1);
-    const r = document.createRange(); r.setStart(end, 0); r.collapse(true);
-    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
-    $('noteBody').dispatchEvent(new Event('input', { bubbles: true }));
-    const add = newRefs(editing.refs, refs);
-    if (add.length) { editing.refs.push(...add.map(r => ({ ...r }))); renderEditor(); }
-  }
-  requestAnimationFrame(() => end.scrollIntoView({ block: 'center' }));
-  renderStatus();
+  const dock = Boolean(passage && isView('read'));
+  editNote(n, { dock });
+  if (!dock) { const spot = refs[0] || at; if (spot) sermon.openAt(spot, { down: !matchMedia(sermon.WIDE_NOTE).matches }); }
+  const line = (refs.length && putVerses(refs)) || endLine();
+  setCaret(line, canFocus());
   toast(fill(t(refs.length ? 'npAdded' : 'npContinued'), { t: noteLabel(n, t('noteUntitled')) }));
 }
-/** 고른 절 → 「노트에 담기」: 새 노트 또는 기존 노트 끝에 이어 쓰기 */
+/** 붙인 노트에 지금 고른 절 넣기 (절 고르기 막대 「노트에 넣기」) */
+function putSelected() {
+  const refs = rangesOf(passage, sel);
+  clearSel();
+  const line = putVerses(refs);
+  if (!line) return;
+  setCaret(line, canFocus());
+  toast(fill(t('dockPut'), { r: refs.map(r => rangeLabel(r)).join(' · ') }));
+}
+/** 고른 절 → 「노트에 담기」: 새 노트 또는 기존 노트 끝에 이어 쓰기 (노트를 붙여 두었으면 바로 그 노트에) */
 function openPick(refs) {
+  if (docked) { putSelected(); return; }
   const list = pickNotes(notes, { lastId: lastNote()?.id, ...here() });
   if (!list.length) { newFromReading(refs); return; }
   $('npRef').textContent = refs.map(r => rangeLabel(r)).join(' · ');
@@ -231,11 +337,10 @@ function openPick(refs) {
   draw();
   $('notePick').showModal();
 }
-/** 읽다가 새 노트: 넓은 화면이면 읽던 장을 성경 창에 함께 */
+/** 읽다가 새 노트: 읽기 화면에 붙여서 */
 function newFromReading(refs) {
   if (sel.size) clearSel();
-  newNote(refs);
-  if (matchMedia(sermon.WIDE_NOTE).matches && passage && !sermon.isOpen()) sermon.openAt(refs[0] || here());
+  newNote(refs, { dock: Boolean(passage && isView('read')) });
 }
 
 /** 노트 보기: 지금 읽는 화면 위에 띄워 보고 닫습니다 (내 기록으로 넘어가지 않음) */
@@ -281,6 +386,9 @@ function renderBar() {
   bar.hidden = !sel.size;
   document.body.classList.toggle('selecting', Boolean(sel.size));
   if (!sel.size) return;
+  $('selPut').hidden = !docked;
+  $('selMore').hidden = !docked;
+  if (!docked) bar.classList.remove('more');
   $('selRef').textContent = part ? `${selLabel()} · “${part.text.length > 24 ? part.text.slice(0, 24) + '…' : part.text}”` : selLabel();
   const marks = marksIn(state.hl, passage.book, passage.chapter);
   const colors = new Set([...sel].map(v => marks[v]?.c || ''));
@@ -547,7 +655,7 @@ export function openNotes(f = {}) {
   showView('mine');
   renderNotes();
 }
-const openRef = r => () => { if ($('noteDlg').open && !closeEditor()) return; go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
+const openRef = r => () => { if ($('noteDlg').open && !docked && !closeEditor()) return; go({ book: r.book, chapter: r.chapter, verse: r.verse || null }); };
 const when = ms => new Date(ms).toLocaleDateString(state.lang, { year: 'numeric', month: 'short', day: 'numeric' });
 
 function renderNotes() {
@@ -1014,8 +1122,9 @@ function renderMarks() {
 
 // ── 노트 쓰기
 let editing = null, rich = null, template = null; // template: 새 노트에 넣어 둔 양식 (손대지 않았으면 노트북을 바꿀 때 함께 바꿈)
-export function editNote(n) {
+export function editNote(n, { dock = false } = {}) {
   editing = structuredClone(n);
+  caretBlock = null; dockSaved = false;
   $('noteTitle').value = n.title || '';
   template = null;
   if (isForm(editing.nb) && !editing.one) {
@@ -1035,12 +1144,15 @@ export function editNote(n) {
   $('noteArchive').hidden = !n.id;
   $('noteArchive').replaceChildren(icon(n.archived ? 'undo' : 'archive', 18), el('span', {}, t(n.archived ? 'noteUnarchive' : 'noteArchive')));
   $('noteTagInput').value = ''; $('noteRefInput').value = ''; $('noteRefErr').hidden = true; $('prayLogText').value = '';
-  $('noteDlg').showModal();
-  sermon.onEditorOpen(editing.nb, !n.id);
+  const dlg = $('noteDlg');
+  if (dlg.open && docked !== dock) dlg.close();
+  if (docked !== dock) setDock(dock); else renderDockBtn();
+  if (!dlg.open) { if (dock) dlg.show(); else dlg.showModal(); }
+  if (dock) sermon.close(); else sermon.onEditorOpen(editing.nb, !n.id);
   if (template !== null) template = $('noteBody').value; // 창이 보여야 줄바꿈까지 읽힙니다
   renderMeet();
   $('noteDlg').style.setProperty('--dh', $('noteDlg').querySelector('.dialog-head').offsetHeight + 'px'); // 도구 막대가 머리 아래에 붙도록
-  if (!n.id) $('noteTitle').focus();
+  if (!n.id && (!dock || canFocus())) $('noteTitle').focus(); // 붙인 노트는 휴대폰에서 키보드를 바로 띄우지 않음
   $('noteDlg').scrollTop = 0;
   opening = signature();
   renderStatus();
@@ -1067,6 +1179,12 @@ function renderStatus() {
 }
 /** 닫기: 저장 안 한 내용이 있으면 한 번 묻습니다 → 닫았으면 true */
 function closeEditor() {
+  // 붙인 노트: 묻지 않고 저장하고 닫음 (쓰는 동안 자동 저장도 하므로)
+  if (docked) {
+    const empty = !$('noteTitle').value.trim() && !$('noteBody').value.trim();
+    if (!empty && (dirty() || dockSaved)) $('noteForm').requestSubmit(); else $('noteDlg').close();
+    return true;
+  }
   if (dirty() && !confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) return false;
   $('noteDlg').close();
   if (isView('mine')) renderNotes();
@@ -1199,6 +1317,7 @@ function pruneEditor(ed) {
 }
 // 도구 막대 「말씀」: 적은 구절의 본문을 가져옵니다 (처음 값은 연결한 말씀)
 async function pickVerse() {
+  if (docked) { toast(t('dockHowPut')); return null; } // 붙인 노트: 읽기 화면에서 절을 골라 「노트에 넣기」
   if ($('noteDlg').open) { sermon.isOpen() ? sermon.focusFind() : sermon.openPane(); return null; } // 성경 창에서 고르기 (커서 위치에 넣음)
   const linked = editing.refs.find(r => r.verse);
   const raw = (prompt(t('rtVerseAsk'), linked ? rangeLabel(linked) : '') || '').trim();
@@ -1292,7 +1411,7 @@ function addPrayLog() {
   $('prayLogText').value = '';
   renderPrayLog();
 }
-function newNote(refs = []) { editNote({ nb: filter.nb || 'qt', title: '', body: '', refs, status: '', f: filter.tags && filter.nb ? Object.fromEntries(Object.entries(filter.tags).filter(([k, v]) => v && k !== 'who')) : {} }); }
+function newNote(refs = [], opts = {}) { editNote({ nb: filter.nb || 'qt', title: '', body: '', refs, status: '', f: filter.tags && filter.nb ? Object.fromEntries(Object.entries(filter.tags).filter(([k, v]) => v && k !== 'who')) : {} }, opts); }
 
 // ── 마이홈 기록 가져오기 (마이홈 '성경 기록 내보내기' 파일)
 async function importFile(file) {
@@ -1377,6 +1496,10 @@ export function initStudy(goTo) {
   sermon.initSermon({ rich, notes, toast, rangeLabel, passage: () => passage, editing: () => editing,
     addRef: r => { editing.refs.push(r); renderEditor(); renderStatus(); }, renderStatus,
     commit: auto => { if (!editing || !dirty() || (!$('noteTitle').value.trim() && !$('noteBody').value.trim())) return; commitNote(auto); } });
+  autoSave = () => { if (!editing || !dirty() || (!$('noteTitle').value.trim() && !$('noteBody').value.trim())) return false; return Boolean(commitNote(true)); };
+  initDock();
+  $('selPut').onclick = putSelected;
+  $('selMore').onclick = () => $('selbar').classList.toggle('more'); // 붙인 노트(휴대폰): 다른 기능 펼치기
   document.addEventListener('editnote', e => editNote(e.detail)); // 서식 있는 구절 메모
   let brTimer = 0;
   $('noteForm').addEventListener('input', () => { clearTimeout(brTimer); brTimer = setTimeout(() => editing && renderBodyRefs(), 400); });

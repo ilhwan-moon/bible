@@ -1449,3 +1449,47 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .peek-note .row .primary{display:inline-flex;align-items:center;gap:6px;padding:0 16px}
 .peek-note .note-top{display:flex;align-items:center;gap:8px}
 .peek-note .peek-go{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;height:36px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);background:var(--card);width:auto;margin-bottom:0}
+
+/* ── 읽기 화면에 붙인 노트 (study-ui setDock): 넓은 화면은 오른쪽 칸, 휴대폰은 아래 칸 */
+.dock-grip{display:none}
+.sel-put{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:40px;height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
+.sel-put[hidden]{display:none}
+.sel-put i{display:inline-flex}
+#noteDlg.docked{--dock-w:clamp(340px,42vw,620px);position:fixed;inset:0 0 0 auto;margin:0;width:var(--dock-w);max-width:none;height:100dvh;max-height:none;border-radius:0;z-index:45;overflow:auto;overscroll-behavior:contain;box-shadow:-12px 0 32px -16px rgba(0,0,0,.28);border-left:1px solid var(--line);animation:none}
+#noteDlg.docked .ne-head{padding-top:calc(8px + env(safe-area-inset-top))}
+#noteDlg.docked #sermonBtn{display:none}
+.ne-dock[hidden]{display:none}
+body.note-docked{--dock-w:clamp(340px,42vw,620px)}
+@media (min-width:700px){
+  body.note-docked{padding-right:var(--dock-w)}
+  body.note-docked .tabbar,body.note-docked .selbar{right:var(--dock-w)}
+  body.note-docked .toast{left:calc((100vw - var(--dock-w)) / 2)}
+  body.note-docked #noteDlg.docked{padding-left:22px;padding-right:22px}
+  body.note-docked #noteDlg.docked .ne-head{margin-left:-22px;margin-right:-22px;padding-left:22px;padding-right:22px}
+}
+@media (max-width:699px){
+  #noteDlg.docked{inset:auto 0 0 0;width:auto;height:var(--dock-h,46dvh);border-radius:20px 20px 0 0;border-left:0;border-top:1px solid var(--line);box-shadow:0 -10px 30px -12px rgba(0,0,0,.35);padding-top:0}
+  #noteDlg.docked .dock-grip{display:flex;justify-content:center;position:sticky;top:0;z-index:3;margin:0 -16px;padding:9px 0 5px;background:var(--bg);touch-action:none;cursor:ns-resize}
+  #noteDlg.docked .dock-grip span{width:44px;height:5px;border-radius:3px;background:var(--line-2)}
+  #noteDlg.docked .ne-head{padding-top:2px;top:22px}
+  #noteDlg.docked.typing{top:var(--vv-top,0);bottom:auto;height:var(--vv-h,100dvh);border-radius:0}
+  #noteDlg.docked.typing .dock-grip{display:none}
+  #noteDlg.docked.dock-min{overflow:hidden}
+  body.note-docked{padding-bottom:var(--dock-h,46dvh)}
+  body.note-docked .tabbar{display:none}
+  body.note-docked .selbar{bottom:var(--dock-h,46dvh);max-height:calc(100dvh - var(--dock-h,46dvh) - 60px);overflow:auto;padding-bottom:10px;box-shadow:0 -6px 18px -8px rgba(0,0,0,.3)}
+  body.note-docked .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
+  .ne-dock span:last-child{display:none}
+}
+.sel-more[hidden]{display:none}
+@media (min-width:700px){.sel-more{display:none}}
+@media (max-width:699px){
+  /* 붙인 노트가 있으면 절 고르기 막대를 한 줄로: 고른 곳 · 노트에 넣기 · 색 (나머지는 ⋯) */
+  body.note-docked .selbar:not(.more) .selbar-actions{display:none}
+  body.note-docked .selbar:not(.more) #selColors{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:6px 0 2px;padding:2px 2px 6px;border-bottom:0}
+  body.note-docked .selbar:not(.more) #selColors .swatch{flex:none;width:34px;height:34px;min-height:34px}
+  body.note-docked .selbar .grab{display:none}
+  body.note-docked .selbar-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+  body.note-docked .sel-put{padding:0 12px}
+  #noteDlg.docked:not(.typing) .rt-bar{top:calc(var(--dh,72px) + 22px)}
+}

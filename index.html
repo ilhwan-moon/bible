@@ -95,7 +95,7 @@
 
 <div id="selbar" class="selbar" hidden>
   <div class="grab"></div>
-  <div class="selbar-head"><strong id="selRef"></strong><button id="selClose" type="button" class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></div>
+  <div class="selbar-head"><strong id="selRef"></strong><button id="selPut" type="button" class="primary sel-put" hidden><i data-icon="plus"></i><span data-t="selPut">노트에 넣기</span></button><button id="selMore" type="button" class="x-btn sel-more" data-label="selMore" hidden>⋯</button><button id="selClose" type="button" class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></div>
   <div id="selColors" class="swatches"></div>
   <div class="selbar-actions">
     <button id="selIcon" type="button" class="act"><i data-icon="sparkle"></i><span data-t="icon">아이콘</span></button>
@@ -278,12 +278,13 @@
 </dialog>
 
 <dialog id="noteDlg" class="full">
+  <div id="dockGrip" class="dock-grip" role="separator" tabindex="0" aria-label="노트 높이" data-label="dockGrip"><span></span></div>
   <form id="noteForm">
     <div class="dialog-head ne-head">
       <div class="ne-bar">
         <button id="noteCancel" type="button" class="ne-cancel" data-t="noteCancel">취소</button>
-        <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle" data-t="editNote">노트 고치기</h2></div>
-        <span class="ne-right"><button id="sermonBtn" type="button" class="ne-bible" aria-pressed="false"><span data-icon="book" data-icon-size="18"></span><span data-t="spBtn">성경 같이 보기</span></button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button><button type="button" class="help-q" data-help="notes">?</button></span>
+        <div class="note-dlg-title"><span id="noteDlgIcon"></span><h2 id="noteDlgTitle">노트 고치기</h2></div>
+        <span class="ne-right"><button id="dockBtn" type="button" class="ne-bible ne-dock" hidden></button><button id="sermonBtn" type="button" class="ne-bible" aria-pressed="false"><span data-icon="book" data-icon-size="18"></span><span data-t="spBtn">성경 같이 보기</span></button><button class="primary" data-t="noteSave" data-icon="check" data-icon-size="18">저장</button><button type="button" class="help-q" data-help="notes">?</button></span>
       </div>
       <div class="ne-status"><span id="noteState" class="ne-state" role="status"></span><span id="noteCount" class="ne-count"></span></div>
     </div>
