@@ -172,7 +172,7 @@ function setDock(on) {
   dlg.classList.toggle('docked', on);
   document.body.classList.toggle('note-docked', on);
   clearInterval(dockTimer);
-  if (on) { setDockH(dockH()); dockSaved = false; dockTimer = setInterval(() => { if (autoSave()) dockSaved = true; }, 5000); }
+  if (on) { setDockH(dockH()); layoutDock(); dockSaved = false; dockTimer = setInterval(() => { if (autoSave()) dockSaved = true; }, 5000); }
   else { dlg.classList.remove('typing', 'dock-min'); }
   $('noteCancel').dataset.t = on ? 'dockClose' : 'noteCancel'; // 장을 넘길 때 다시 번역해도 그대로
   $('noteCancel').textContent = t($('noteCancel').dataset.t);
@@ -194,6 +194,22 @@ function toggleDock() {
   setDock(want);
   if (want) dlg.show(); else dlg.showModal();
   if (want && caretBlock) requestAnimationFrame(() => caretBlock?.scrollIntoView({ block: 'center' }));
+}
+/** 넓은 화면: 함께 보기 두 칸처럼 — 읽기 칸 오른쪽 절반에 노트를 맞춤 (위쪽 읽기 막대 아래, 아래 탭 위) */
+let layoutRaf = 0;
+function layoutDock() {
+  cancelAnimationFrame(layoutRaf);
+  layoutRaf = requestAnimationFrame(() => {
+    if (!docked || matchMedia(PHONE_DOCK).matches) return;
+    const main = $('reader'), r = main.getBoundingClientRect(), cs = getComputedStyle(main);
+    const left = r.left + parseFloat(cs.paddingLeft), width = r.width - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight), gap = 28;
+    const half = Math.floor((width - gap) / 2), top = Math.max(0, document.querySelector('header').getBoundingClientRect().bottom);
+    const st = document.body.style;
+    st.setProperty('--dock-left', Math.round(left + half + gap) + 'px');
+    st.setProperty('--dock-w', Math.round(width - half - gap + parseFloat(cs.paddingRight)) + 'px');
+    st.setProperty('--dock-top', Math.round(top) + 'px');
+    st.setProperty('--sel-left', Math.round(left) + 'px'); st.setProperty('--sel-w', half + 'px');
+  });
 }
 /** 휴대폰: 글을 쓰는 동안(키보드) 노트가 보이는 화면을 다 쓰게, 끝나면 원래 높이로 */
 function fitTyping() {
@@ -218,6 +234,9 @@ function initDock() {
   dlg.addEventListener('focusin', () => setTimeout(fitTyping, 0));
   dlg.addEventListener('focusout', () => setTimeout(fitTyping, 120));
   window.visualViewport?.addEventListener('resize', fitTyping);
+  addEventListener('resize', layoutDock);
+  addEventListener('scroll', () => { if (docked) layoutDock(); }, { passive: true });
+  onView(() => layoutDock());
   window.visualViewport?.addEventListener('scroll', fitTyping);
   // 노트 높이: 손잡이를 끌어 조절, 누르면 접기·펴기
   let y0 = 0, h0 = 0, moved = false;

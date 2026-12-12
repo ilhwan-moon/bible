@@ -1455,17 +1455,20 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .sel-put{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:40px;height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
 .sel-put[hidden]{display:none}
 .sel-put i{display:inline-flex}
-#noteDlg.docked{--dock-w:clamp(340px,42vw,620px);position:fixed;inset:0 0 0 auto;margin:0;width:var(--dock-w);max-width:none;height:100dvh;max-height:none;border-radius:0;z-index:45;overflow:auto;overscroll-behavior:contain;box-shadow:-12px 0 32px -16px rgba(0,0,0,.28);border-left:1px solid var(--line);animation:none}
-#noteDlg.docked .ne-head{padding-top:calc(8px + env(safe-area-inset-top))}
+#noteDlg.docked{position:fixed;margin:0;max-width:none;max-height:none;border-radius:0;z-index:45;overflow:auto;overscroll-behavior:contain;animation:none}
 #noteDlg.docked #sermonBtn{display:none}
 .ne-dock[hidden]{display:none}
-body.note-docked{--dock-w:clamp(340px,42vw,620px)}
+/* 넓은 화면: 함께 보기 두 칸처럼 — 왼쪽 성경 | 오른쪽 노트, 같은 바탕·가는 세로줄, 위쪽 읽기 막대는 두 칸이 같이 씀 */
 @media (min-width:700px){
-  body.note-docked{padding-right:var(--dock-w)}
-  body.note-docked .tabbar,body.note-docked .selbar{right:var(--dock-w)}
-  body.note-docked .toast{left:calc((100vw - var(--dock-w)) / 2)}
-  body.note-docked #noteDlg.docked{padding-left:22px;padding-right:22px}
-  body.note-docked #noteDlg.docked .ne-head{margin-left:-22px;margin-right:-22px;padding-left:22px;padding-right:22px}
+  body.note-docked #reader .reader-cols{display:block;width:calc(50% - 14px)}
+  body.note-docked #reader .chapter-title,body.note-docked #reader #guideTop,body.note-docked #reader #inkPeek{max-width:calc(50% - 14px)}
+  body.note-docked .side-pane{display:none!important}
+  body.note-docked #text{max-width:none;margin:0}
+  #noteDlg.docked{top:var(--dock-top,0);left:var(--dock-left,55vw);width:var(--dock-w,45vw);bottom:calc(var(--tab-h,64px) + env(safe-area-inset-bottom));height:auto;padding:0 18px 24px 22px;background:var(--bg);box-shadow:none;border:0;border-left:1px solid var(--line-2)}
+  #noteDlg.docked .ne-head{margin:0 -18px 4px -22px;padding:8px 18px 8px 22px;background:var(--bg)}
+  #noteDlg.docked .ne-title input{font-size:20px}
+  #noteDlg.docked #noteBody{font-size:var(--size,18px);line-height:var(--leading,1.8)}
+  body.note-docked .selbar{width:var(--sel-w,50vw);max-width:none;left:var(--sel-left,0);right:auto;margin:0;bottom:calc(var(--tab-h,64px) + env(safe-area-inset-bottom));box-sizing:border-box}
 }
 @media (max-width:699px){
   #noteDlg.docked{inset:auto 0 0 0;width:auto;height:var(--dock-h,46dvh);border-radius:20px 20px 0 0;border-left:0;border-top:1px solid var(--line);box-shadow:0 -10px 30px -12px rgba(0,0,0,.35);padding-top:0}
@@ -1482,14 +1485,20 @@ body.note-docked{--dock-w:clamp(340px,42vw,620px)}
   .ne-dock span:last-child{display:none}
 }
 .sel-more[hidden]{display:none}
-@media (min-width:700px){.sel-more{display:none}}
 @media (max-width:699px){
-  /* 붙인 노트가 있으면 절 고르기 막대를 한 줄로: 고른 곳 · 노트에 넣기 · 색 (나머지는 ⋯) */
-  body.note-docked .selbar:not(.more) .selbar-actions{display:none}
-  body.note-docked .selbar:not(.more) #selColors{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:6px 0 2px;padding:2px 2px 6px;border-bottom:0}
-  body.note-docked .selbar:not(.more) #selColors .swatch{flex:none;width:34px;height:34px;min-height:34px}
-  body.note-docked .selbar .grab{display:none}
-  body.note-docked .selbar-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
-  body.note-docked .sel-put{padding:0 12px}
   #noteDlg.docked:not(.typing) .rt-bar{top:calc(var(--dh,72px) + 22px)}
 }
+
+/* 붙인 노트가 있으면 절 고르기 막대를 한 줄로: 고른 곳 · 노트에 넣기 · 색 (나머지는 ⋯) — 고른 절이 가리지 않게 */
+body.note-docked .selbar:not(.more) .selbar-actions{display:none}
+body.note-docked .selbar:not(.more) #selColors{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:6px 0 2px;padding:2px 2px 6px;border-bottom:0}
+body.note-docked .selbar:not(.more) #selColors .swatch{flex:none;width:34px;height:34px;min-height:34px}
+body.note-docked .selbar .grab{display:none}
+body.note-docked .selbar-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+body.note-docked .sel-put{padding:0 12px}
+#noteDlg.docked .note-dlg-title{min-width:0}
+#noteDlg.docked .note-dlg-title h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:700px){
+  body.note-docked .toast{left:calc(var(--sel-left,0px) + var(--sel-w,50vw) / 2);max-width:calc(var(--sel-w,50vw) - 24px)}
+}
+@media (min-width:700px) and (max-width:899px){#noteDlg.docked #noteDlgIcon{display:none}#noteDlg.docked .ne-dock span:last-child{display:none}}
