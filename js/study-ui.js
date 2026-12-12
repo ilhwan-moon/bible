@@ -1,4 +1,5 @@
 import { syncPane } from './sidepane.js';
+import * as sermon from './sermon-mode.js';
 // 절 고르기 막대(형광펜·아이콘·책갈피·복사·공유·말씀 이미지)와 노트 화면
 import { VERSIONS, loadBook } from './data.js';
 import { icon } from './icons.js';
@@ -930,6 +931,7 @@ export function editNote(n) {
   $('noteArchive').replaceChildren(icon(n.archived ? 'undo' : 'archive', 18), el('span', {}, t(n.archived ? 'noteUnarchive' : 'noteArchive')));
   $('noteTagInput').value = ''; $('noteRefInput').value = ''; $('noteRefErr').hidden = true; $('prayLogText').value = '';
   $('noteDlg').showModal();
+  sermon.onEditorOpen(editing.nb, !n.id);
   if (template !== null) template = $('noteBody').value; // 창이 보여야 줄바꿈까지 읽힙니다
   renderMeet();
   $('noteDlg').style.setProperty('--dh', $('noteDlg').querySelector('.dialog-head').offsetHeight + 'px'); // 도구 막대가 머리 아래에 붙도록
@@ -953,7 +955,8 @@ function renderStatus() {
   const changed = signature() !== opening, n = [...$('noteBody').value].length, over = $('noteBody').value.length > BODY_MAX;
   const at = editing.updated ? new Date(editing.updated).toLocaleString(state.lang, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '';
   $('noteState').className = 'ne-state ' + (changed ? 'dirty' : editing.id ? 'saved' : 'new');
-  $('noteState').textContent = changed ? t('neUnsaved') : editing.id ? `${t('neSaved')}${at ? ' · ' + at : ''}` : t('neNew');
+  const off = navigator.onLine === false ? ' · ' + t('spOffline') : '';
+  $('noteState').textContent = (changed ? t('neUnsaved') : editing.id ? `${t('neSaved')}${at ? ' · ' + at : ''}` : t('neNew')) + off;
   $('noteCount').classList.toggle('over', over);
   $('noteCount').textContent = fill(t(over ? 'neOver' : 'neCount'), { n: n.toLocaleString(state.lang), max: BODY_MAX.toLocaleString(state.lang) });
 }
@@ -1023,7 +1026,7 @@ function renderBodyRefs() {
   $('noteBodyRefs').hidden = !found.length;
   $('noteBodyRefs').replaceChildren(el('span', { class: 'small' }, icon('link', 13), t('bodyRefs')),
     ...found.slice(0, 12).map(r => el('span', { class: 'chip body-ref' + (linked(r) ? ' on' : '') },
-      el('button', { type: 'button', class: 'link', onclick: openRef(r) }, icon('book', 14), rangeLabel(r)),
+      el('button', { type: 'button', class: 'link', onclick: () => (sermon.isOpen() ? sermon.show(r) : openRef(r)()) }, icon('book', 14), rangeLabel(r)),
       linked(r) ? el('span', { class: 'br-ok', title: t('bodyRefLinked') }, icon('check', 13, 2.4))
         : el('button', { type: 'button', class: 'link br-add', title: t('bodyRefAdd'), 'aria-label': t('bodyRefAdd'), onclick: () => { editing.refs.push({ ...r }); renderEditor(); } }, icon('plus', 14, 2.2)))));
 }
@@ -1091,6 +1094,7 @@ function pruneEditor(ed) {
 }
 // 도구 막대 「말씀」: 적은 구절의 본문을 가져옵니다 (처음 값은 연결한 말씀)
 async function pickVerse() {
+  if ($('noteDlg').open) { sermon.isOpen() ? sermon.focusFind() : sermon.openPane(); return null; } // 성경 창에서 고르기 (커서 위치에 넣음)
   const linked = editing.refs.find(r => r.verse);
   const raw = (prompt(t('rtVerseAsk'), linked ? rangeLabel(linked) : '') || '').trim();
   if (!raw) return null;
@@ -1264,6 +1268,9 @@ export function initStudy(goTo) {
   $('prayLogText').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addPrayLog(); } };
   rich = initRich($('noteBody'), $('noteBar'), { t, toast, lang: () => state.lang, pickVerse });
   rich.lang = state.lang;
+  sermon.initSermon({ rich, notes, toast, rangeLabel, passage: () => passage, editing: () => editing,
+    addRef: r => { editing.refs.push(r); renderEditor(); renderStatus(); }, renderStatus,
+    commit: auto => { if (!editing || !dirty() || (!$('noteTitle').value.trim() && !$('noteBody').value.trim())) return; commitNote(auto); } });
   document.addEventListener('editnote', e => editNote(e.detail)); // 서식 있는 구절 메모
   let brTimer = 0;
   $('noteForm').addEventListener('input', () => { clearTimeout(brTimer); brTimer = setTimeout(() => editing && renderBodyRefs(), 400); });
@@ -1281,22 +1288,23 @@ export function initStudy(goTo) {
   $('noteTagAdd').onclick = addTags;
   $('noteTagInput').onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); addTags(); } };
   $('noteTagInput').oninput = e => { if (/[,，]/.test(e.target.value) && !e.isComposing) addTags(); };
-  $('noteForm').onsubmit = e => {
-    e.preventDefault();
-    if ($('noteBody').value.length > BODY_MAX) { alert(fill(t('neOver'), { n: $('noteBody').value.length.toLocaleString(state.lang), max: BODY_MAX.toLocaleString(state.lang) })); return; }
-    addTags();
+  // 저장 (auto: 쓰는 도중 몇 초마다 — 글을 다듬거나 창을 닫지 않음). 저장한 노트를 돌려줌
+  const commitNote = auto => {
+    if ($('noteBody').value.length > BODY_MAX) { (auto ? () => {} : alert)(fill(t('neOver'), { n: $('noteBody').value.length.toLocaleString(state.lang), max: BODY_MAX.toLocaleString(state.lang) })); return null; }
+    if (!auto) addTags();
     const prayer = editing.nb === 'prayer';
-    if (prayer) {
+    if (prayer && !auto) {
       if ($('prayLogText').value.trim()) addPrayLog(); // 이력 칸에 써 두고 저장만 눌렀을 때
       if (!editing.id && !editing.pray.log.length) editing.pray.log.push({ d: today(), x: t('prayLogStart') });
     }
-    if ($('noteRefInput').value.trim()) addRefFromInput();
+    if (!auto && $('noteRefInput').value.trim()) addRefFromInput();
     const { pray, f, acts, one, ...rest } = editing;
     const form = isForm(editing.nb);
     let body = $('noteBody').value, styled = richHtml(), read = { f: f || {}, acts: [] };
+    if (form && editing.nb === 'sermon' && !auto && !$('sermonPane').hidden) { sermon.refreshList(true); body = $('noteBody').value; styled = richHtml(); }
     if (form) {
       // 빈 항목을 지우고, 날짜·장소·할 일은 본문에서 읽습니다
-      if (styled.html) { pruneEditor($('noteBody')); body = $('noteBody').value; styled = richHtml(); }
+      if (auto) { /* 쓰는 도중에는 글을 건드리지 않음 */ } else if (styled.html) { pruneEditor($('noteBody')); body = $('noteBody').value; styled = richHtml(); }
       else body = pruneForm(body);
       read = readForm(body, editing.nb, { f, acts }, today());
       if (!editing.id) read.f.date ||= today();
@@ -1305,6 +1313,12 @@ export function initStudy(goTo) {
     const meet = read.acts.length ? { acts: cleanActs(read.acts) } : {};
     const fields = cleanFields(read.f);
     const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body, ...styled, ...(form ? { one: 1 } : {}), status: prayer ? editing.status || 'praying' : '' });
+    if (auto) { editing.id = note.id; editing.created = note.created; editing.updated = note.updated; opening = signature(); $('noteDelete').hidden = false; $('noteArchive').hidden = false; renderStatus(); }
+    return note;
+  };
+  $('noteForm').onsubmit = e => {
+    e.preventDefault();
+    if (!commitNote(false)) return;
     $('noteDlg').close();
     if (sel.size) clearSel();
     if (isView('mine')) renderNotes(); else paintStudy(); // 읽던 화면에 그대로

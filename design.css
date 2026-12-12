@@ -1359,3 +1359,59 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .tov-lead { font-size: 1.05rem; }
 .tov-sub { display: inline-block; margin-bottom: .15rem; color: #2e8b57; }
 .dc-ref { color: var(--accent, #2a6fdb); font-weight: 600; white-space: nowrap; }
+
+/* ── 설교 모드: 노트 창 안의 성경 창 (js/sermon-mode.js) */
+.ne-bible{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:6px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:14px;white-space:nowrap}
+.ne-bible[aria-pressed=true]{border-color:var(--accent,#2f6f5e);color:var(--accent,#2f6f5e);font-weight:700}
+.sermon-pane{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);min-height:0;box-sizing:border-box}
+.sermon-pane[hidden]{display:none}
+.sp-grip{display:none;justify-content:center;padding:10px 0 6px;touch-action:none;cursor:ns-resize}
+.sp-grip span{width:48px;height:5px;border-radius:3px;background:var(--line,#ccc)}
+.sp-top{display:flex;gap:6px;align-items:center;padding:8px 10px 4px}
+.sp-top input{flex:1;min-width:0;min-height:44px;font-size:16px}
+.sp-top select{min-height:44px;max-width:7.5em}
+.sp-x{width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+.sp-chips,.sp-suggest{display:flex;gap:6px;padding:2px 10px;overflow-x:auto;flex:none;align-items:center}
+.sp-chips .chip,.sp-suggest .chip{flex:none;white-space:nowrap;min-height:40px}
+.sp-nav{display:flex;gap:6px;padding:4px 10px;flex:none}
+.sp-nav button{min-height:44px;padding:0 14px}
+.sp-nav .sp-nb{flex:1;font-weight:700}
+.sp-nav .sp-nb.on,.sp-grid .on{background:var(--accent,#2f6f5e);color:#fff;border-color:transparent}
+.sp-step{width:44px;padding:0;font-size:22px}
+.sp-body{flex:1;min-height:0;overflow:auto;padding:4px 10px;-webkit-overflow-scrolling:touch}
+.sp-v{display:flex;gap:8px;padding:9px 6px;border-radius:10px;cursor:pointer;line-height:1.65;font-size:17px;border:2px solid transparent}
+.sp-v b{flex:none;min-width:1.6em;color:var(--muted,#777);font-size:13px;padding-top:.25em}
+.sp-v.on{background:color-mix(in srgb,var(--accent,#2f6f5e) 16%,transparent);border-color:var(--accent,#2f6f5e)}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;padding:6px 0}
+.sp-grid button{min-height:48px;margin:0;padding:0 4px;font-size:16px}
+.sp-grid.books{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+.sp-act{flex:none;display:grid;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.sp-sel{font-size:14px;color:var(--muted,#666);min-height:1.3em}
+.sp-btns{display:flex;gap:8px}
+.sp-btns button{min-height:52px;margin:0;font-size:16px;flex:none}
+.sp-btns .primary{flex:1.6}
+.sp-btns button:disabled{opacity:.45}
+::highlight(sermon-ref){color:var(--accent,#2f6f5e);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+
+/* 넓은 화면(아이패드·PC): 왼쪽 성경 · 오른쪽 노트 */
+@media (min-width:700px){
+  #noteDlg.sermon-on{width:100%;max-width:none;display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,1.1fr);column-gap:20px;align-items:start;padding-left:0}
+  #noteDlg.sermon-on>.sermon-pane{grid-column:1;grid-row:1;position:sticky;top:0;height:100dvh;border-right:1px solid var(--line)}
+  #noteDlg.sermon-on>form{grid-column:2;grid-row:1;min-width:0}
+}
+/* 휴대폰: 노트 위에 아래에서 반쯤 올라오는 창 */
+@media (max-width:699px){
+  .sermon-pane{position:fixed;left:0;right:0;bottom:0;z-index:40;height:var(--sp-h,48dvh);border-radius:18px 18px 0 0;border:1px solid var(--line);box-shadow:0 -8px 24px -10px rgba(0,0,0,.35);transition:transform .18s}
+  .sermon-pane.down{transform:translateY(105%);pointer-events:none}
+  .sp-grip{display:flex}
+  #noteDlg.sermon-on{padding-bottom:calc(var(--sp-h,48dvh) + 16px)}
+  .ne-bible span:last-child{display:none}
+}
+@media (prefers-reduced-motion:reduce){.sermon-pane{transition:none}}
+.sermon-pane button{width:auto;margin-bottom:0}
+.sermon-pane .sp-grid button{width:100%}
+.sermon-pane .sp-nav .sp-nb{flex:1;width:auto}
+.sermon-pane .sp-btns .primary{flex:1.6;white-space:nowrap}
+.sermon-pane .sp-btns button{flex:1;padding:0 12px}
+.sermon-pane .sp-btns .ghost{flex:none}
+@media (max-width:1100px){#noteDlg.sermon-on .ne-bible span:last-child{display:none}}
