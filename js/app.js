@@ -415,7 +415,7 @@ initPane(editNote);
 initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
-initPastor(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')), enablePastorPush);
+initPastor(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')), enablePastorPush, church => update({ church }, false));
 initTovAdmin(() => ({ user, auth }));
 setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 

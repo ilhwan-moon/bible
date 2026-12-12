@@ -2,7 +2,7 @@
 import { churchOf } from './church.js';
 import { CHURCHES } from './config.js';
 import { DEMO } from './demo-boot.js';
-import { $, el } from './dom.js';
+import { $, el, options } from './dom.js';
 import { PQ_ANSWER_MAX, PQ_THREAD_MAX, askChurchName, askShareText, askState, canAskPastor, makeAsk, makeMessage } from './pastor.js';
 import { state, t } from './store.js';
 import { OWNER_UID } from './config.js';
@@ -11,6 +11,7 @@ let session = () => ({}); // { user, auth }
 let enablePush = async () => '';
 let tab = 'ask', visibility = 'private', passage = '', message = '', busy = false, request = 0, check = 0, owner = '';
 let askStatus = 'unknown'; // 'approved' | 'pending' | 'none' | 'unknown'
+let requestingApproval = false;
 let pastorChurch = ''; // 로그인한 계정이 목사님으로 등록된 교회
 const drafts = new Map(); // 쓰는 중인 추가 질문
 
@@ -27,6 +28,7 @@ function paintButtons() {
 
 function paint() {
   const { user, auth } = session(), signed = Boolean(user && auth) && !DEMO;
+  $('pqChurch').textContent = churchOf(church())?.name?.[state.lang] || '';
   $('pqInboxTab').hidden = !pastorChurch;
   if (tab === 'inbox' && !pastorChurch) tab = 'ask';
   for (const b of $('pqTabs').querySelectorAll('button')) b.setAttribute('aria-pressed', String(b.dataset.tab === tab));
@@ -45,7 +47,10 @@ function paint() {
   const gate = signed && tab === 'ask' && askEnabled() && askStatus !== 'approved';
   $('pqApproval').hidden = !gate || askStatus === 'unknown';
   $('pqApprovalText').textContent = t(askStatus === 'pending' ? 'pqPending' : 'pqNeedApproval');
-  $('pqIntro').hidden = $('pqRequest').hidden = askStatus === 'pending';
+  $('pqRequestFields').hidden = askStatus === 'pending';
+  const select = $('pqRequestChurch');
+  options(select, [['', t('pqChooseChurch')], ...CHURCHES.filter(c => c.askPastor).map(c => [c.id, c.name[state.lang]])], select.value);
+  select.disabled = $('pqIntro').disabled = $('pqRequest').disabled = requestingApproval;
   $('pqForm').hidden = tab !== 'ask' || (signed && askEnabled() && askStatus !== 'approved');
   $('pqSend').disabled = !signed || busy || !askEnabled() || askStatus !== 'approved';
   $('pqStatus').textContent = message || (askEnabled() ? '' : t('pqNoChurch'));
@@ -122,11 +127,17 @@ async function loadApproval() {
   const { user, auth } = session();
   if (!user || !auth || DEMO) return;
   const turn = check;
+  const currentChurch = state.church;
   try {
     const ok = await within(auth.pastorApi.approved(user.uid));
     if (turn !== check) return;
-    askStatus = ok && ok.church === state.church ? 'approved' : (await within(auth.pastorApi.myAskRequest(user.uid))) ? 'pending' : 'none';
-  } catch { askStatus = 'unknown'; }
+    const status = ok && ok.church === currentChurch ? 'approved' : (await within(auth.pastorApi.myAskRequest(user.uid))) ? 'pending' : 'none';
+    if (turn !== check || currentChurch !== state.church || requestingApproval) return;
+    askStatus = status;
+  } catch {
+    if (turn !== check || currentChurch !== state.church || requestingApproval) return;
+    askStatus = 'unknown';
+  }
   paint();
   if (user.uid === OWNER_UID) loadAdmin();
 }
@@ -148,6 +159,8 @@ export async function refreshPastor() {
   const { user, auth } = session(), uid = user?.uid || '';
   if (owner !== uid) {
     owner = uid; check++; request++; pastorChurch = ''; askStatus = 'unknown'; message = ''; passage = ''; drafts.clear();
+    requestingApproval = false;
+    $('pqRequestChurch').value = $('pqIntro').value = '';
     $('pqText').value = ''; $('pqList').replaceChildren();
   }
   paintButtons();
@@ -165,14 +178,13 @@ export async function refreshPastor() {
 export function openPastor(start = 'mine', draft = null) {
   tab = start; message = ''; $('pqSentNote').textContent = '';
   if (draft) { $('pqText').value = draft.text; passage = draft.passage; visibility = 'private'; }
-  $('pqChurch').textContent = churchOf(church())?.name?.[state.lang] || '';
   paint();
   if (!$('pqDlg').open) $('pqDlg').showModal();
   $('pqDlg').scrollTop = 0;
   load();
 }
 
-export function initPastor(getSession, login, push) {
+export function initPastor(getSession, login, push, setChurch) {
   session = getSession;
   enablePush = push;
   $('openPastor').onclick = () => openPastor(pastorChurch ? 'inbox' : 'ask');
@@ -202,8 +214,25 @@ export function initPastor(getSession, login, push) {
   };
   $('pqRequest').onclick = async () => {
     const { user, auth } = session(), intro = $('pqIntro').value.trim().slice(0, 200);
-    if (!user || !auth || DEMO || !intro || !askEnabled()) { message = t('qNeedText'); paint(); return; }
-    try { await within(auth.pastorApi.requestAsk(user.uid, { church: state.church, intro, at: Date.now() })); $('pqIntro').value = ''; askStatus = 'pending'; message = ''; } catch (e) { message = failText(e); }
+    if (requestingApproval || askStatus !== 'none' || !user || !auth || DEMO || !askEnabled()) return;
+    const select = $('pqRequestChurch'), selectedChurch = select.value;
+    if (!select.reportValidity() || !canAskPastor(selectedChurch)) return;
+    if (!intro) { message = t('qNeedText'); paint(); return; }
+    const turn = check;
+    requestingApproval = true;
+    paint();
+    try {
+      await within(auth.pastorApi.requestAsk(user.uid, { church: selectedChurch, intro, at: Date.now() }));
+      if (turn !== check) return;
+      $('pqIntro').value = '';
+      askStatus = 'pending';
+      message = '';
+      if (selectedChurch !== state.church) setChurch(selectedChurch);
+    } catch (e) {
+      if (turn !== check) return;
+      message = failText(e);
+    }
+    requestingApproval = false;
     paint();
   };
   paintButtons();
