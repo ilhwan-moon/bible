@@ -1415,3 +1415,37 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .sermon-pane .sp-btns button{flex:1;padding:0 12px}
 .sermon-pane .sp-btns .ghost{flex:none}
 @media (max-width:1100px){#noteDlg.sermon-on .ne-bible span:last-child{display:none}}
+
+/* ── 읽다가 노트 이어 쓰기: 「노트에 담기」 창·이어 쓰기 칩 (js/note-pick.js, study-ui continueNote) */
+.note-pick .np-head{min-width:0}
+.note-pick .np-head h2{margin:0}
+.np-ref{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
+.np-ref[hidden]{display:none}
+.note-pick .np-new{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);background:var(--card);margin:4px 0 0}
+.np-or{margin:14px 2px 6px;font-size:13px}
+.note-pick #npQ{width:100%;min-height:44px;font-size:16px;margin:0 0 8px;box-sizing:border-box}
+.np-list{display:grid;gap:8px;padding-bottom:6px}
+.np-row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;min-height:64px;margin:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.np-row .nb-ico{width:38px;height:38px}
+.np-main{flex:1;min-width:0;display:grid;gap:2px}
+.np-top{display:flex;align-items:center;gap:6px;min-width:0}
+.np-top b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-main small{font-size:12.5px;color:var(--ink-3)}
+.np-last{font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-last::before{content:'… '}
+.np-why{flex:none;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.np-why.here{background:color-mix(in srgb,var(--gold) 22%,transparent);color:color-mix(in srgb,var(--gold) 60%,var(--fg))}
+.np-go{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.np-empty{text-align:center;padding:18px 0}
+.resume-note{display:inline-flex;align-items:center;max-width:100%;margin:12px 6px 8px 0;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);vertical-align:middle}
+.resume-note[hidden]{display:none}
+.resume-note button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:40px}
+.resume-note .rn-go{padding:0 4px 0 6px;min-width:0;color:var(--fg);font-size:14px}
+.resume-note .nb-ico{width:28px;height:28px;border-radius:50%}
+.resume-note .rn-label{color:var(--accent);font-weight:700;white-space:nowrap}
+.resume-note .rn-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44vw}
+.resume-note .rn-x{width:36px;justify-content:center;color:var(--ink-3)}
+.resume-note button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:999px}
+.peek-note .row .primary{display:inline-flex;align-items:center;gap:6px;padding:0 16px}
+.peek-note .note-top{display:flex;align-items:center;gap:8px}
+.peek-note .peek-go{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;height:36px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);background:var(--card);width:auto;margin-bottom:0}

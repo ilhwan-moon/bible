@@ -46,7 +46,8 @@ export function initSermon(d) {
   host.addEventListener('mousedown', e => { if (!e.target.closest('input,select')) e.preventDefault(); });
   $('spVer').onchange = e => { pos.v = e.target.value; savePos(); renderBody(); };
   $('spClose').onclick = close;
-  $('sermonBtn').onclick = () => (open() ? close() : openPane());
+  // 휴대폰에서 글을 쓰느라 내려 둔 성경 창은 닫지 않고 다시 올림
+  $('sermonBtn').onclick = () => (!open() ? openPane() : host.classList.contains('down') ? raise() : close());
   $('spInsert').onclick = () => put(false);
   $('spAddr').onclick = () => put(true);
   $('spList').onclick = refreshList;
@@ -71,7 +72,7 @@ let markTimer = 0;
 export const isOpen = open;
 
 // ── 열기·닫기
-export function openPane(ref) {
+export function openPane(ref, { pick = true } = {}) {
   const dlg = $('noteDlg'), host = $('sermonPane');
   if (!dlg.open) return;
   const e = deps.editing(), first = e.refs.find(r => r.chapter);
@@ -90,7 +91,7 @@ export function openPane(ref) {
   $('spVer').value = pos.v;
   sel = new Set(); mode = 'verses'; firstVerse = null;
   renderChips();
-  load(start.verse ? { verse: start.verse, to: start.to } : null);
+  load(start.verse ? { verse: start.verse, to: start.to } : null, pick);
   renderSuggest();
   keepAwake();
   clearInterval(autoTimer);
@@ -119,7 +120,14 @@ export function show(ref) {
   else { pos.book = ref.book; pos.chapter = ref.chapter; $('sermonPane').classList.remove('down'); load(ref.verse ? { verse: ref.verse, to: ref.to } : null); }
   remember(ref);
 }
+/** 읽던 곳에서 노트 이어 쓰기: 그 장을 성경 창에 띄움 (이미 넣은 구절은 고르지 않고 그 자리로만). down: 휴대폰은 내려 두고 글부터 */
+export function openAt(ref, { down = false } = {}) {
+  if (!$('noteDlg').open || !ref) return;
+  openPane(ref, { pick: false });
+  if (down) $('sermonPane').classList.add('down');
+}
 export const focusFind = () => { $('sermonPane').classList.remove('down'); if (document.activeElement === $('noteBody')) $('noteBody').blur(); };
+function raise() { const a = document.activeElement; if (a === $('noteBody') || a === $('noteTitle')) a.blur(); $('sermonPane').classList.remove('down'); }
 
 async function keepAwake() {
   try { if (navigator.wakeLock && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener?.('release', () => { wake = null; }); } } catch { wake = null; }
@@ -146,7 +154,7 @@ function dragHeight(grip) {
 
 // ── 성경 보기
 const savePos = () => lsSet(POS, { v: pos.v, book: pos.book, chapter: pos.chapter });
-async function load(mark) {
+async function load(mark, pick = true) {
   const mine = ++seq;
   savePos();
   mode = 'verses';
@@ -155,7 +163,7 @@ async function load(mark) {
   $('spBody').replaceChildren(el('p', { class: 'small' }, '…'));
   try { verses = (await loadBook(ver(), pos.book))[pos.chapter - 1] || []; } catch { verses = []; }
   if (mine !== seq) return;
-  if (mark?.verse) for (let n = mark.verse; n <= Math.min(mark.to || mark.verse, verses.length, mark.verse + 29); n++) sel.add(n);
+  if (mark?.verse && pick) for (let n = mark.verse; n <= Math.min(mark.to || mark.verse, verses.length, mark.verse + 29); n++) sel.add(n);
   renderBody(mark?.verse);
 }
 function renderBody(scrollTo) {

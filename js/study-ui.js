@@ -1,5 +1,7 @@
 import { syncPane } from './sidepane.js';
 import * as sermon from './sermon-mode.js';
+import { lastLine, newRefs, pickNotes, resumable } from './note-pick.js';
+import { insertHtml as quoteHtml, isListHead } from './sermon-logic.js';
 // 절 고르기 막대(형광펜·아이콘·책갈피·복사·공유·말씀 이미지)와 노트 화면
 import { VERSIONS, loadBook } from './data.js';
 import { icon } from './icons.js';
@@ -132,6 +134,108 @@ export function paintStudy() {
   const chapterNotes = noted[0] || [];
   $('chapterNotes').hidden = !chapterNotes.length;
   $('chapterNotes').textContent = `📝 ${fill(t('notesFor'), { ref: refLabel(passage) })} · ${chapterNotes.length}`;
+  renderResume();
+}
+
+// ── 말씀 읽다가 기존 노트 이어 쓰기
+const LAST = 'dailybible.lastNote';
+const lastNote = () => { try { return JSON.parse(localStorage.getItem(LAST)) || null; } catch { return null; } };
+const setLast = v => { try { localStorage.setItem(LAST, JSON.stringify(v)); } catch {} };
+const here = () => (passage ? { book: passage.book, chapter: passage.chapter } : null);
+/** 읽기 화면 위 「이어 쓰기」 칩: 최근 3일 안에 쓴 노트 (✕ 로 감춤) */
+function renderResume() {
+  const box = $('resumeNote');
+  if (!box) return;
+  const last = lastNote(), n = last?.hide ? null : resumable(notes, last);
+  box.hidden = !n || $('noteDlg').open;
+  if (!n) { box.replaceChildren(); return; }
+  box.replaceChildren(
+    el('button', { type: 'button', class: 'rn-go', onclick: () => continueNote(n, [], here()) },
+      nbIcon(n.nb, 15), el('span', { class: 'rn-label' }, t('npResume')), el('b', { class: 'rn-title' }, noteLabel(n, t('noteUntitled')))),
+    el('button', { type: 'button', class: 'rn-x', 'aria-label': t('npHide'), onclick: () => { setLast({ ...last, hide: true }); renderResume(); } }, icon('close', 14)));
+}
+/** 커서를 노트 맨 끝 새 줄에 (마지막 줄에 글이 있으면 빈 줄을 하나 더해서) */
+function caretEnd() {
+  const ed = $('noteBody'), blank = () => { const d = document.createElement('div'); d.append(document.createElement('br')); return d; };
+  // 설교 노트 끝의 「■ 이 설교에 나온 구절」 목록은 그대로 두고 그 위에서 이어 씀
+  const list = [...ed.children].find(c => isListHead(c.textContent));
+  let end;
+  if (list) {
+    let prev = list.previousElementSibling;
+    while (prev && !prev.textContent.trim() && !prev.querySelector('img,table,hr')) { const p = prev.previousElementSibling; prev.remove(); prev = p; }
+    end = blank(); list.before(end, blank());
+  } else {
+    const lastEl = ed.lastElementChild;
+    if (!lastEl || lastEl.textContent.trim() || lastEl.matches('blockquote,table,ul,ol,img,hr')) ed.append(blank());
+    end = ed.lastElementChild;
+  }
+  const r = document.createRange();
+  r.setStart(end, 0); r.collapse(true);
+  ed.focus({ preventScroll: true });
+  const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  return end;
+}
+/**
+ * 기존 노트를 열어 끝에서 이어 씁니다. refs: 읽기 화면에서 고른 구절(있으면 노트 끝에 인용으로 넣고 연결),
+ * at: 성경 창에 띄울 곳 (넓은 화면은 성경을 옆에, 휴대폰은 내려 두고 바로 글쓰기)
+ */
+function continueNote(n, refs = [], at = null) {
+  if ($('noteDlg').open && !closeEditor()) return;
+  $('notePick').close(); $('notePeek').close();
+  if (sel.size) clearSel();
+  editNote(n);
+  const wide = matchMedia(sermon.WIDE_NOTE).matches, spot = refs[0] || at;
+  if (spot) sermon.openAt(spot, { down: !wide });
+  let end = caretEnd();
+  if (refs.length && passage && refs.every(r => r.book === passage.book && r.chapter === passage.chapter)) {
+    // 맨 끝 빈 줄 자리에 인용을 넣고, 그 아래 빈 줄에 커서 (편집 명령은 빈 줄 안에 인용을 납작하게 넣어 버림)
+    const html = quoteHtml({ bookLabel: bookName(passage.book), chapter: passage.chapter, ranges: refs.map(r => ({ verse: r.verse, ...(r.to ? { to: r.to } : {}) })),
+      verses: passage.shown[0].verses, version: VERSIONS[passage.shown[0].v].short });
+    const box = document.createElement('div'); box.innerHTML = sanitizeHtml(html);
+    if (!box.lastElementChild || box.lastElementChild.textContent.trim()) box.append(Object.assign(document.createElement('div'), { innerHTML: '<br>' }));
+    const nodes = [...box.childNodes];
+    end.replaceWith(...nodes);
+    end = nodes.filter(x => x.nodeType === 1).at(-1);
+    const r = document.createRange(); r.setStart(end, 0); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+    $('noteBody').dispatchEvent(new Event('input', { bubbles: true }));
+    const add = newRefs(editing.refs, refs);
+    if (add.length) { editing.refs.push(...add.map(r => ({ ...r }))); renderEditor(); }
+  }
+  requestAnimationFrame(() => end.scrollIntoView({ block: 'center' }));
+  renderStatus();
+  toast(fill(t(refs.length ? 'npAdded' : 'npContinued'), { t: noteLabel(n, t('noteUntitled')) }));
+}
+/** 고른 절 → 「노트에 담기」: 새 노트 또는 기존 노트 끝에 이어 쓰기 */
+function openPick(refs) {
+  const list = pickNotes(notes, { lastId: lastNote()?.id, ...here() });
+  if (!list.length) { newFromReading(refs); return; }
+  $('npRef').textContent = refs.map(r => rangeLabel(r)).join(' · ');
+  $('npRef').hidden = !refs.length;
+  $('npQ').value = ''; $('npQ').placeholder = t('npQ');
+  const draw = () => {
+    const q = $('npQ').value, rows = q.trim() ? pickNotes(notes, { lastId: lastNote()?.id, ...here(), q }) : list;
+    $('npList').replaceChildren(...(rows.length ? rows.map(({ n, why }) => {
+      const line = lastLine(n);
+      return el('button', { type: 'button', class: 'np-row', onclick: () => continueNote(n, refs, here()) },
+        nbIcon(n.nb, 18),
+        el('span', { class: 'np-main' },
+          el('span', { class: 'np-top' }, el('b', {}, noteLabel(n, t('noteUntitled'))), why !== 'recent' ? el('span', { class: 'np-why ' + why }, t(why === 'last' ? 'npWhyLast' : 'npWhyHere')) : null),
+          el('small', {}, `${nbName(n.nb)} · ${when(n.updated)}`),
+          line ? el('span', { class: 'np-last' }, line) : null),
+        el('span', { class: 'np-go' }, icon('plus', 16, 2.2)));
+    }) : [el('p', { class: 'small np-empty' }, t('npEmpty'))]));
+  };
+  $('npQ').oninput = draw;
+  $('npNew').onclick = () => { $('notePick').close(); newFromReading(refs); };
+  draw();
+  $('notePick').showModal();
+}
+/** 읽다가 새 노트: 넓은 화면이면 읽던 장을 성경 창에 함께 */
+function newFromReading(refs) {
+  if (sel.size) clearSel();
+  newNote(refs);
+  if (matchMedia(sermon.WIDE_NOTE).matches && passage && !sermon.isOpen()) sermon.openAt(refs[0] || here());
 }
 
 /** 노트 보기: 지금 읽는 화면 위에 띄워 보고 닫습니다 (내 기록으로 넘어가지 않음) */
@@ -140,11 +244,12 @@ export function peekNotes(list, ref) {
   peekRef = ref;
   $('peekTitle').textContent = ref.verse ? refLabel(ref) : fill(t('notesFor'), { ref: refLabel(ref) });
   $('peekList').replaceChildren(...list.map(n => el('article', { class: 'peek-note' },
-    el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null),
+    el('div', { class: 'note-top' }, el('span', { class: 'small' }, `${nbName(n.nb)} · ${when(n.updated)}`), n.status ? el('span', { class: `badge ${n.status}` }, t(n.status)) : null,
+      el('button', { type: 'button', class: 'peek-go', onclick: () => continueNote(n, [], peekRef) }, icon('pen', 15), t('npResume'))),
     el('h3', {}, noteLabel(n, t('noteUntitled'))),
     n.refs.length ? el('p', { class: 'small' }, n.refs.map(r => rangeLabel(r)).join(' · ')) : null,
     bodyView(n),
-    el('div', { class: 'row' }, el('button', { type: 'button', onclick: () => { $('notePeek').close(); editNote(n); } }, '✎ ' + t('editNote'))))));
+    el('div', { class: 'row' }, el('button', { type: 'button', class: 'primary', onclick: () => continueNote(n, [], peekRef) }, icon('pen', 16), t('npResume'))))));
   if (!$('notePeek').open) $('notePeek').showModal();
 }
 function refreshPeek() {
@@ -1219,7 +1324,7 @@ export function initStudy(goTo) {
     el('button', { type: 'button', class: 'swatch clear', 'aria-label': t('hlClear'), onclick: () => mark({ c: null }) }, '✕'));
   $('selClose').onclick = clearSel;
   $('selIcon').onclick = openIcons;
-  $('selNote').onclick = () => newNote(rangesOf(passage, sel));
+  $('selNote').onclick = () => openPick(rangesOf(passage, sel));
   $('selMemo').onclick = () => { const refs = rangesOf(passage, sel), v = refs[0]?.verse; const old = v ? memosAt(notes, passage.book, passage.chapter, v)[0] : null; clearSel(); openMemo(old ? old.refs : refs, old); };
   $('selBookmark').onclick = bookmark;
   $('selCopy').onclick = copy;
@@ -1247,7 +1352,8 @@ export function initStudy(goTo) {
   $('imageSave').onclick = saveImage;
   $('imageShare').onclick = shareImage;
   $('chapterNotes').onclick = () => peekNotes(notesIn(notes, passage.book, passage.chapter)[0] || [], { book: passage.book, chapter: passage.chapter, verse: null });
-  $('peekNew').onclick = () => { $('notePeek').close(); newNote([peekRef]); };
+  $('peekNew').onclick = () => { $('notePeek').close(); newFromReading([peekRef]); };
+  $('noteDlg').addEventListener('close', () => setTimeout(renderResume)); // 저장·닫은 뒤 「이어 쓰기」 칩 다시
   for (const b of $('notesTabs').querySelectorAll('button')) b.onclick = () => { tab = b.dataset.tab; renderNotes(); };
   $('notesQ').oninput = e => { filter.q = e.target.value; renderNotes(); };
   $('noteNew').onclick = () => newNote(filter.ref ? [filter.ref] : []);
@@ -1313,6 +1419,7 @@ export function initStudy(goTo) {
     const meet = read.acts.length ? { acts: cleanActs(read.acts) } : {};
     const fields = cleanFields(read.f);
     const note = putNote({ ...rest, ...meet, ...(prayer ? { pray } : {}), ...(Object.keys(fields).length ? { f: fields } : {}), title: $('noteTitle').value.trim(), body, ...styled, ...(form ? { one: 1 } : {}), status: prayer ? editing.status || 'praying' : '' });
+    if (note?.id) setLast({ id: note.id, at: Date.now() });
     if (auto) { editing.id = note.id; editing.created = note.created; editing.updated = note.updated; opening = signature(); $('noteDelete').hidden = false; $('noteArchive').hidden = false; renderStatus(); }
     return note;
   };

@@ -73,6 +73,7 @@
   <p id="status" role="status"></p>
   <button id="chapterNotes" type="button" class="chip chapter-notes" hidden></button>
   <button id="chapterAsk" type="button" class="chip chapter-notes" hidden></button>
+  <span id="resumeNote" class="resume-note" hidden></span>
   <div id="chapTitle" class="chapter-title"></div>
   <div id="guideTop" class="guide-top" hidden></div>
   <section id="inkPeek" class="card ink-peek" hidden></section>
@@ -233,6 +234,17 @@
   </div>
   <div id="peekList"></div>
   <button id="peekNew" type="button" class="wide" data-t="noteNew" data-icon="plus" data-icon-size="18">새 노트</button>
+</dialog>
+
+<dialog id="notePick" class="peek note-pick">
+  <div class="dialog-head">
+    <div class="np-head"><h2 data-t="npTitle">노트에 담기</h2><p id="npRef" class="np-ref"></p></div>
+    <form method="dialog"><button class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></form>
+  </div>
+  <button id="npNew" type="button" class="wide np-new" data-t="npNew" data-icon="plus" data-icon-size="18">새 노트로 쓰기</button>
+  <p class="np-or small" data-t="npOr">또는 쓰던 노트 끝에 넣고 이어 쓰기</p>
+  <input id="npQ" type="search" autocomplete="off" enterkeyhint="search" placeholder="노트 찾기 (제목·내용·#태그)">
+  <div id="npList" class="np-list"></div>
 </dialog>
 
 <dialog id="qPeek" class="peek">
