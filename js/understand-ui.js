@@ -19,8 +19,12 @@ const section = (title, ...kids) => el('section', { class: 'card' }, el('h3', {}
 export async function openUnderstand(p) {
   const my = ++req, lang = state.lang, s = L[lang] || L.ko, out = $('understandOut');
   const sel = [...p.selected].sort((a, b) => a - b);
-  const first = sel[0], last = sel[sel.length - 1];
-  const ref = { book: p.book, chapter: p.chapter, verse: first, to: last > first ? last : undefined };
+  if (!sel.length) return;
+  const first = sel[0];
+  const groups = [];
+  for (const n of sel) { const g = groups[groups.length - 1]; if (g && n === (g.to || g.verse) + 1) g.to = n; else groups.push({ book: p.book, chapter: p.chapter, verse: n }); }
+  const tail = g => `${g.verse}${g.to ? '–' + g.to : ''}${lang === 'ko' ? '절' : ''}`;
+  const title = [label(groups[0]), ...groups.slice(1).map(tail)].join(', ');
   const { before, after } = contextOf(p.verses, sel);
   const verseLine = v => el('p', { class: 'dc-verse', lang: p.lang }, el('sup', {}, String(v.n)), ' ', v.text);
   const ctx = [];
@@ -29,7 +33,7 @@ export async function openUnderstand(p) {
   const relBox = el('div', {}, el('p', { class: 'small', role: 'status' }, '…'));
   const bgBox = el('div', {});
   out.replaceChildren(
-    el('h3', {}, label(ref)),
+    el('h3', {}, title),
     section(s.sel, ...sel.map(n => verseLine({ n, text: p.verses[n - 1] || '' }))),
     section(s.ctx, ...(ctx.length ? ctx : [el('p', { class: 'small' }, s.none)]), el('button', { type: 'button', class: 'btn', onclick: () => { $('understandDlg').close(); go({ book: p.book, chapter: p.chapter, verse: first }); } }, s.read)),
     section(s.kind, el('p', {}, genreTip(p.book, lang))),
@@ -38,7 +42,7 @@ export async function openUnderstand(p) {
     el('p', { class: 'small' }, s.limit));
   $('understandDlg').showModal();
   try {
-    background ||= json('data/guide/background.json').catch(() => ({ books: {} }));
+    background ||= json('data/guide/background.json').catch(e => { background = null; throw e; });
     const b = backgroundFor(await background, p.book);
     if (my !== req) return;
     bgBox.replaceChildren(b ? el('p', {}, b[lang] || b.ko || b.summary) : el('p', { class: 'small' }, s.bgHeld),
