@@ -394,7 +394,8 @@ $('fontUp').onclick = () => update({ size: Math.min(SIZES.length - 1, state.size
 document.addEventListener('marks', paintMarks);
 $('openSettings').onclick = openSettings;
 // 읽기 화면은 위쪽 막대가 없으므로 앞뒤 장 줄의 톱니바퀴가 같은 설정 창(과 그 안의 연결)을 엽니다. 창은 겹쳐 열려 읽던 자리는 그대로입니다
-$('openSettingsRead').onclick = () => $('openSettings').click();
+// 구버전 화면(HTML)이 저장돼 있어도 읽기 화면이 비지 않게, 없는 버튼은 건너뜁니다 (P0 252)
+if ($('openSettingsRead')) $('openSettingsRead').onclick = () => $('openSettings').click();
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 // 읽기 ↔ 필기 전환: 지금 화면에 보이던 절을 기억했다가 바뀐 화면에서 같은 절로 갑니다 (장은 그대로)
