@@ -2,7 +2,7 @@
 유튜브 채널 RSS(키 필요 없음)에서 설교로 보이는 영상만 골라 최근 8개를 담습니다. 라이브(주일 예배 중계)도 RSS 에 들어 있습니다.
 GitHub Actions(church-events.yml)가 3시간마다 돌리고 바뀌었을 때만 올립니다.
 사용: python3 scripts/church/youtube.py"""
-import datetime as dt, json, pathlib, re, urllib.request, xml.etree.ElementTree as ET
+import datetime as dt, json, pathlib, re, sys, time, urllib.request, xml.etree.ElementTree as ET
 from zoneinfo import ZoneInfo
 
 root = pathlib.Path(__file__).resolve().parent.parent.parent
@@ -12,11 +12,24 @@ NS = {'a': 'http://www.w3.org/2005/Atom', 'yt': 'http://www.youtube.com/xml/sche
 SERMON = re.compile(r'(pastor|p\.\s|목사|전도사|sermon|설교|말씀|predica|serm[oó]n)', re.I)
 NOT = re.compile(r'(promo|praise night|찬양의 밤|recap|trailer|teaser|shorts)', re.I)
 
-def one(cid, channel, tz):
+def fetch_feed(channel, tries=3, wait=5):
+    """RSS 를 받아 파싱. 일시 오류는 제한된 횟수(기본 3번, 5·10초 간격)만 다시 시도하고, 끝내 안 되면 예외를 던집니다."""
     url = 'https://www.youtube.com/feeds/videos.xml?channel_id=' + channel
     req = urllib.request.Request(url, headers={'User-Agent': 'Mozilla/5.0'})
-    with urllib.request.urlopen(req, timeout=60) as r:
-        feed = ET.fromstring(r.read())
+    for n in range(1, tries + 1):
+        try:
+            with urllib.request.urlopen(req, timeout=60) as r:
+                feed = ET.fromstring(r.read())
+            if not feed.findall('a:entry', NS):
+                raise ValueError('feed has no entries')  # 빈 응답을 정상으로 착각하지 않게
+            return feed
+        except Exception:
+            if n == tries:
+                raise
+            time.sleep(wait * n)
+
+def one(cid, channel, tz):
+    feed = fetch_feed(channel)
     items = []
     for e in feed.findall('a:entry', NS):
         vid = e.findtext('yt:videoId', '', NS)
@@ -36,8 +49,15 @@ def one(cid, channel, tz):
     out.write_text(json.dumps({'channel': channel, 'updated': dt.datetime.now(dt.timezone.utc).strftime('%Y-%m-%dT%H:%MZ'), 'videos': items}, ensure_ascii=False, indent=1) + '\n')
     print(cid, 'saved', len(items))
 
-for cid, (channel, tz) in CHANNELS.items():
-    try:
-        one(cid, channel, tz)
-    except Exception as err:  # 한 교회가 안 돼도 나머지는 계속
-        print(cid, 'failed', err)
+def main():
+    failed = 0
+    for cid, (channel, tz) in CHANNELS.items():
+        try:
+            one(cid, channel, tz)
+        except Exception as err:  # 한 교회가 안 돼도 나머지는 계속하되, 하나라도 실패하면 실행을 실패로 표시(알림)
+            failed += 1
+            print(cid, 'failed', err, file=sys.stderr)
+    return 1 if failed else 0
+
+if __name__ == '__main__':
+    sys.exit(main())
