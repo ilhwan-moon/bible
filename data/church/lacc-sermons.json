@@ -1,7 +1,14 @@
 {
  "channel": "UC3g04WOzL8r_g45tASh3xFw",
- "updated": "2026-12-07T22:51Z",
+ "updated": "2026-12-13T23:02Z",
  "videos": [
+  {
+   "id": "WDR03qVAdMI",
+   "title": "Cuando mi fe crece - P.  Jacob Jeong",
+   "date": "2026-12-13",
+   "at": "2026-12-13T10:14",
+   "sun": true
+  },
   {
    "id": "p6wLvr25TIE",
    "title": "La sustenta y la cuida - pastor Ezra Lee",
@@ -49,13 +56,6 @@
    "title": "[Christian Life Sermon] El corazón con la gracia - P. Lee Jeong Kuk 이정국 목사",
    "date": "2026-11-26",
    "at": "2026-11-26T09:48",
-   "sun": false
-  },
-  {
-   "id": "Acwr7-3z5LI",
-   "title": "Guerrero - P. Jonas Kim",
-   "date": "2026-11-23",
-   "at": "2026-11-23T01:23",
    "sun": false
   }
  ]
