@@ -547,3 +547,17 @@ test('notes: archive hides from lists, archive view shows them, restore brings b
   assert.deepEqual(listNotes(db, { nb: 'prayer', archived: true }).map(n => n.id), ['bbbb2']);
   assert.equal(cleanNote(setArchived(arc, '')).archived, undefined);
 });
+
+test('memory verse: 주보가 한 주 건너뛴 뒤 새 기준 주(anchors)를 따라 주차·구절이 맞는다 (2026-12 실제 사례)', async () => {
+  const { memoryWeek } = await import('../js/memory.js');
+  const entries = Array.from({ length: 8 }, (_, i) => ({ c: ['', '', ''], r: [`r${i}`, `r${i}`, `r${i}`], v: [] }));
+  // 11-22 = 4 (요 1:1), 추수감사절 주(11-29)에는 주보가 없어 다음 주(12-06)가 5, 12-13 = 6
+  const before = { anchors: [{ week: '2026-11-22', index: 4 }], entries };
+  assert.equal(memoryWeek(before, '2026-12-06').index, 6); // 기준 주 갱신 전: 한 주 밀림(실제로 겪은 증상)
+  const after = { anchors: [{ week: '2026-11-22', index: 4 }, { week: '2026-12-06', index: 5 }], entries };
+  assert.equal(memoryWeek(after, '2026-12-06').index, 5);
+  assert.equal(memoryWeek(after, '2026-12-12').index, 5); // 토요일은 같은 주
+  assert.equal(memoryWeek(after, '2026-12-13').index, 6);
+  assert.equal(memoryWeek(after, '2026-11-29').index, 5); // 지난 주도 앞 기준 주로 계산
+  assert.equal(memoryWeek(after, '2026-11-22').index, 4);
+});
