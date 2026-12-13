@@ -28,6 +28,8 @@ await set(owner,'askMembers/V',{church:'lacc',at:1});
 ok('미승인 계정 질문 등록 거절', st(await create(U,'U','u1',q))!==200);
 ok('비로그인 질문 등록 거절', st(await create(null,'U','u2',q))!==200);
 ok('이메일 미인증(승인됨) 거절', st(await create(unv,'V','v1',q))!==200);
+const call2=await call(tok('p2','pastor@example.com',false),'GET',`${B}/pastors/pastor@example.com`);
+ok('이메일 미인증 계정은 목사 등록 문서 조회 거절', st(call2)!==200);
 ok('승인 교회와 다른 교회로 등록 거절', st(await create(O,'O','o1',q))!==200);
 ok('승인된 계정 비공개 질문 등록', st(await create(A,'A','p1',q))===200);
 ok('승인된 계정 공개(이름 비동의) 등록', st(await create(A,'A','pub1',{...q,visibility:'public'}))===200);

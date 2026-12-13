@@ -147,6 +147,7 @@ async function loadAdmin() {
   const { auth } = session(), box = $('pqAdmin');
   try {
     const list = await within(auth.pastorApi.askRequests());
+    if (session().user?.uid !== OWNER_UID) return; // 조회 중 로그아웃·계정 전환이면 채우지 않음
     box.hidden = !list.length || tab !== 'ask';
     box.replaceChildren(...list.map(r => el('li', { class: 'tov-card' }, el('b', {}, askChurchName(r, state.lang)), el('p', { class: 'small' }, r.intro),
       el('button', { type: 'button', class: 'primary', onclick: async () => { await auth.pastorApi.approveAsk(r); loadAdmin(); } }, t('pqApprove')),
@@ -160,6 +161,7 @@ export async function refreshPastor() {
   if (owner !== uid) {
     owner = uid; check++; request++; pastorChurch = ''; askStatus = 'unknown'; message = ''; passage = ''; drafts.clear();
     requestingApproval = false;
+    $('pqAdmin').replaceChildren(); $('pqAdmin').hidden = true;
     $('pqRequestChurch').value = $('pqIntro').value = '';
     $('pqText').value = ''; $('pqList').replaceChildren();
   }
@@ -207,7 +209,7 @@ export function initPastor(getSession, login, push, setChurch) {
     busy = true; message = t('fbSending'); paint();
     try {
       await within(auth.pastorApi.send(item, user.uid));
-      $('pqText').value = ''; passage = ''; busy = false;
+      $('pqText').value = ''; passage = ''; busy = false; $('pqShowName').checked = false; // 실명 공개는 질문마다 다시 동의
       openPastor('mine');
       $('pqSentNote').textContent = t('pqSent');
     } catch (err) { busy = false; message = failText(err); paint(); } // 쓴 글은 그대로 둡니다
