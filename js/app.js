@@ -28,6 +28,7 @@ import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
 import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
+import { passageFromSearch } from './deep-link.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
@@ -259,7 +260,7 @@ matchMedia(WIDE).addEventListener('change', () => { if (!inkOn()) renderPane(sta
 function go({ book, chapter, verse = null, day = null }) {
   setGuideDay(day);
   showView('read');
-  for (const d of document.querySelectorAll('dialog[open]')) d.close();
+  for (const d of document.querySelectorAll('dialog[open]:not(.docked)')) d.close(); // 읽기 화면에 붙인 노트는 그대로
   if (book !== state.book || (chapter || 1) !== state.chapter) remember(state, 'opens', `${book}.${chapter || 1}`, today());
   Object.assign(state, { book, chapter: chapter || 1, verse: verse || 1 });
   state.recent = [{ book, chapter: state.chapter, verse }, ...state.recent.filter(r => r.book !== book || r.chapter !== state.chapter)].slice(0, 12);
@@ -290,7 +291,7 @@ let scrollTimer = 0;
 addEventListener('scroll', () => {
   clearTimeout(scrollTimer);
   scrollTimer = setTimeout(() => {
-    if (!isView('read') || document.querySelector('dialog[open]')) return;
+    if (!isView('read') || document.querySelector('dialog[open]:not(.docked)')) return;
     const top = document.querySelector('header').getBoundingClientRect().bottom;
     const row = [...$('text').querySelectorAll('.verse')].find(r => r.getBoundingClientRect().bottom > top + 10);
     if (row) { state.verse = scrollY < 20 ? 1 : Number(row.dataset.v); save({ touch: false }); }
@@ -312,7 +313,7 @@ $('reader').addEventListener('touchend', e => {
   swipe = null;
 }, { passive: true });
 addEventListener('keydown', e => {
-  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !isView('read') || document.querySelector('dialog[open]') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || !isView('read') || document.querySelector('dialog[open]:not(.docked)') || /INPUT|SELECT|TEXTAREA/.test(e.target.tagName) || e.target.isContentEditable || e.target.closest?.('#noteDlg')) return;
   if (e.key === 'ArrowLeft') step(-1);
   if (e.key === 'ArrowRight') step(1);
 });
@@ -451,6 +452,7 @@ async function signedIn(u) {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
     Object.assign(state, clean(reconcile(state, remote, u.uid)));
+    if (linkedPassage) Object.assign(state, linkedPassage);
     seenAt = remote?.updatedAt || 0;
     save({ touch: false });
     renderUI(); renderText();
@@ -505,7 +507,9 @@ if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
   $('demoLeave').onclick = leaveDemo;
   if (!demoSeeded()) { const { seedDemo } = await import('./demo.js'); await seedDemo(); }
 }
-showView(new URLSearchParams(location.search).get('view') || 'today');
+const linkedPassage = passageFromSearch(location.search);
+if (linkedPassage) Object.assign(state, linkedPassage);
+showView(linkedPassage ? 'read' : new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
 initHelp();

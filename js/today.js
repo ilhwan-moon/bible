@@ -65,7 +65,9 @@ export async function renderToday() {
   const label = rangeLabel(r);
   const recommended = card('recommendation');
   const churchConfig = state.churchEvents ? churchOf(state.church) : null;
+  let recRun = 0;
   const renderRecommendation = () => {
+    const run = ++recRun;
     const plan = state.plans.flatMap(p => p.start <= now && planEnd(p) >= now ? day(state, p, now) : []);
     const rec = recommendation(now, verseOfDay(now), { plan });
     // 읽기표가 없으면 위의 오늘의 말씀과 같은 본문을 다시 보여주지 않는다.
@@ -78,7 +80,7 @@ export async function renderToday() {
       churchConfig.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
       churchConfig.sermons ? loadSermons(churchConfig).catch(() => null) : null,
     ]).then(([memoryData, sermonData]) => {
-      if (!recommended.isConnected || !state.churchEvents) return;
+      if (run !== recRun || !recommended.isConnected || !state.churchEvents) return;
       const memory = memoryData && memoryWeek(memoryData, now);
       const extra = recommendation(now, verseOfDay(now), { plan, memory, sermons: sermonData?.videos });
       const links = [];

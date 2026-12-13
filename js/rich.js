@@ -393,5 +393,5 @@ export function initRich(ed, bar, { t, toast, lang, pickVerse }) {
     if (k === 'k') { e.preventDefault(); linkFn(); }
   });
   ping();
-  return { syncBar, build, closePop: () => { pop.hidden = true; range = null; picture = null; syncBar(); place(); } };
+  return { syncBar, build, insertHtml: insert, closePop: () => { pop.hidden = true; range = null; picture = null; syncBar(); place(); } };
 }
