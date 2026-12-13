@@ -1483,7 +1483,7 @@ export function initStudy(goTo, pastor) {
   };
   $('selDict').onclick = () => openDict({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
     verses: [...sel].sort((a, b) => a - b).map(n => ({ n, text: verseText(n) })) });
-  $('selUnderstand').onclick = () => openUnderstand({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
+  if ($('selUnderstand') && $('understandDlg') && $('understandOut')) $('selUnderstand').onclick = () => openUnderstand({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
     verses: passage.shown[0].verses, selected: [...sel] });
   $('wordsQ').oninput = e => { wordFind.q = e.target.value; renderWordPane(); };
   $('wordList').addEventListener('words', renderWordPane); // 낱말을 지운 뒤 개수·고를 권 다시
