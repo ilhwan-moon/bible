@@ -40,6 +40,11 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 목사님께 질문
+- 비공개(익명)·공개로 보내고, 목사님이 답변. 새 질문은 목사님 기기에 푸시. 설계·켜는 순서: [docs/PASTOR_QA.md](docs/PASTOR_QA.md)
+- `firestore.rules` 게시와 목사님 계정 등록을 해야 켜짐
+- 코드: `js/pastor.js`, `js/pastor-ui.js`
+
 ## 목록 도구 (노트 · 궁금한 말씀 · 단어장)
 - 좁은 화면: 제목 줄의 돋보기·걸러내기, 아래에서 올라오는 창, 적용 중일 때만 한 줄 표시, 내리면 제목 줄 숨김
 - 넓은 화면: 목록 위에 펼친 모양. 기준은 `js/listbar.js` 의 `COMPACT` 와 `design.css` 의 같은 조건
@@ -77,3 +82,10 @@ Reina-Valera 1909 는 일부 장(민 12–13, 욥 38–41, 욘 1–2 등)의 절
 2. Authentication → 로그인 방법 → Google 사용 설정, 설정 → 승인된 도메인에 `ilhwan-moon.github.io` 추가
 3. Firestore 데이터베이스 만들기(지역은 나중에 못 바꿈), 규칙에 `firestore.rules` 내용 게시. `storage.rules` 는 4단계(Storage)에서
 4. 웹 설정값을 `js/config.js` 의 `FIREBASE_CONFIG` 에 붙여 넣기
+
+## 말씀 이해 가이드 (T-0035, v104)
+- 절을 고른 뒤 「말씀 이해」: 고른 말씀·앞뒤 문맥(같은 장 앞뒤 2절)·책 갈래별 읽기 안내·`data/church/lacc-topics.json` 의 같은 주제 구절·책 배경. 코드 `js/understand.js`(계산, 시험 `tests/understand.test.mjs`), `js/understand-ui.js`(창).
+- 새 해석을 만들지 않는다: 앞 네 가지는 앱 안 본문·목록에서만 나온다. 신학 문서 미확인 상태라 특정 교단 교리를 추정하지 않고 화면에 해석의 한계를 적는다.
+- 책 배경(저자·시기·상황)은 `data/guide/background.json` 의 항목에 `reviewed: true` 가 있어야만 공개된다. 지금은 검토 완료 0건 → 「검토 후 공개」 안내만 보인다. 66권 모두 같은 구조로 채운다.
+- 실시간 AI 생성은 쓰지 않는다(정확성 보장 불가, 키 노출·비용 위험). 선생성한 해설을 사람 검토 후 이 JSON에 넣는 방식이 기본이다.
+- 롤백: 이 PR 병합을 되돌리면 된다(`git revert`). 서버·DB 변경 없음.
