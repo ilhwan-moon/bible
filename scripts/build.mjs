@@ -11,7 +11,9 @@ for (const lang of Object.keys(BRAND.name)) {
   write(lang === BRAND.defaultLang ? 'manifest.webmanifest' : `manifest.${lang}.webmanifest`, JSON.stringify({
     id: './', name: BRAND.name[lang], short_name: BRAND.shortName[lang], description: BRAND.description[lang], lang,
     start_url: './', scope: './', display: 'standalone', background_color: BRAND.background, theme_color: BRAND.color,
-    icons: [192, 512].map(n => ({ src: BRAND.logo[n], sizes: `${n}x${n}`, type: 'image/png', purpose: 'any maskable' })),
+    categories: ['books', 'education', 'lifestyle'],
+    icons: [192, 512].flatMap(n => ['any', 'maskable'].map(purpose => ({ src: BRAND.logo[n], sizes: `${n}x${n}`, type: 'image/png', purpose }))),
+    screenshots: [['wide', '1280x720'], ['narrow', '540x960']].map(([form_factor, sizes]) => ({ src: BRAND.screenshots[form_factor], sizes, type: 'image/jpeg', form_factor, label: BRAND.name[lang] })),
   }, null, 2) + '\n');
 }
 
