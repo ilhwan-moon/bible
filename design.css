@@ -1359,3 +1359,146 @@ dialog.tour[open]{display:flex;flex-direction:column;gap:12px;width:min(94vw,480
 .tov-lead { font-size: 1.05rem; }
 .tov-sub { display: inline-block; margin-bottom: .15rem; color: #2e8b57; }
 .dc-ref { color: var(--accent, #2a6fdb); font-weight: 600; white-space: nowrap; }
+
+/* ── 설교 모드: 노트 창 안의 성경 창 (js/sermon-mode.js) */
+.ne-bible{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin-right:6px;padding:0 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;font-size:14px;white-space:nowrap}
+.ne-bible[aria-pressed=true]{border-color:var(--accent,#2f6f5e);color:var(--accent,#2f6f5e);font-weight:700}
+.sermon-pane{display:flex;flex-direction:column;background:var(--bg);color:var(--fg);min-height:0;box-sizing:border-box}
+.sermon-pane[hidden]{display:none}
+.sp-grip{display:none;justify-content:center;padding:10px 0 6px;touch-action:none;cursor:ns-resize}
+.sp-grip span{width:48px;height:5px;border-radius:3px;background:var(--line,#ccc)}
+.sp-top{display:flex;gap:6px;align-items:center;padding:8px 10px 4px}
+.sp-top input{flex:1;min-width:0;min-height:44px;font-size:16px}
+.sp-top select{min-height:44px;max-width:7.5em}
+.sp-x{width:44px;min-height:44px;padding:0;display:grid;place-items:center}
+.sp-chips,.sp-suggest{display:flex;gap:6px;padding:2px 10px;overflow-x:auto;flex:none;align-items:center}
+.sp-chips .chip,.sp-suggest .chip{flex:none;white-space:nowrap;min-height:40px}
+.sp-nav{display:flex;gap:6px;padding:4px 10px;flex:none}
+.sp-nav button{min-height:44px;padding:0 14px}
+.sp-nav .sp-nb{flex:1;font-weight:700}
+.sp-nav .sp-nb.on,.sp-grid .on{background:var(--accent,#2f6f5e);color:#fff;border-color:transparent}
+.sp-step{width:44px;padding:0;font-size:22px}
+.sp-body{flex:1;min-height:0;overflow:auto;padding:4px 10px;-webkit-overflow-scrolling:touch}
+.sp-v{display:flex;gap:8px;padding:9px 6px;border-radius:10px;cursor:pointer;line-height:1.65;font-size:17px;border:2px solid transparent}
+.sp-v b{flex:none;min-width:1.6em;color:var(--muted,#777);font-size:13px;padding-top:.25em}
+.sp-v.on{background:color-mix(in srgb,var(--accent,#2f6f5e) 16%,transparent);border-color:var(--accent,#2f6f5e)}
+.sp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(64px,1fr));gap:8px;padding:6px 0}
+.sp-grid button{min-height:48px;margin:0;padding:0 4px;font-size:16px}
+.sp-grid.books{grid-template-columns:repeat(auto-fill,minmax(56px,1fr))}
+.sp-act{flex:none;display:grid;gap:6px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));border-top:1px solid var(--line);background:var(--bg)}
+.sp-sel{font-size:14px;color:var(--muted,#666);min-height:1.3em}
+.sp-btns{display:flex;gap:8px}
+.sp-btns button{min-height:52px;margin:0;font-size:16px;flex:none}
+.sp-btns .primary{flex:1.6}
+.sp-btns button:disabled{opacity:.45}
+::highlight(sermon-ref){color:var(--accent,#2f6f5e);text-decoration:underline;text-decoration-style:dotted;text-underline-offset:3px}
+
+/* 넓은 화면(아이패드·PC): 왼쪽 성경 · 오른쪽 노트 */
+@media (min-width:700px){
+  #noteDlg.sermon-on{width:100%;max-width:none;display:grid;grid-template-columns:minmax(320px,1fr) minmax(0,1.1fr);column-gap:20px;align-items:start;padding-left:0}
+  #noteDlg.sermon-on>.sermon-pane{grid-column:1;grid-row:1;position:sticky;top:0;height:100dvh;border-right:1px solid var(--line)}
+  #noteDlg.sermon-on>form{grid-column:2;grid-row:1;min-width:0}
+}
+/* 휴대폰: 노트 위에 아래에서 반쯤 올라오는 창 */
+@media (max-width:699px){
+  .sermon-pane{position:fixed;left:0;right:0;bottom:0;z-index:40;height:var(--sp-h,48dvh);border-radius:18px 18px 0 0;border:1px solid var(--line);box-shadow:0 -8px 24px -10px rgba(0,0,0,.35);transition:transform .18s}
+  .sermon-pane.down{transform:translateY(105%);pointer-events:none}
+  .sp-grip{display:flex}
+  #noteDlg.sermon-on{padding-bottom:calc(var(--sp-h,48dvh) + 16px)}
+  .ne-bible span:last-child{display:none}
+}
+@media (prefers-reduced-motion:reduce){.sermon-pane{transition:none}}
+.sermon-pane button{width:auto;margin-bottom:0}
+.sermon-pane .sp-grid button{width:100%}
+.sermon-pane .sp-nav .sp-nb{flex:1;width:auto}
+.sermon-pane .sp-btns .primary{flex:1.6;white-space:nowrap}
+.sermon-pane .sp-btns button{flex:1;padding:0 12px}
+.sermon-pane .sp-btns .ghost{flex:none}
+@media (max-width:1100px){#noteDlg.sermon-on .ne-bible span:last-child{display:none}}
+
+/* ── 읽다가 노트 이어 쓰기: 「노트에 담기」 창·이어 쓰기 칩 (js/note-pick.js, study-ui continueNote) */
+.note-pick .np-head{min-width:0}
+.note-pick .np-head h2{margin:0}
+.np-ref{margin:2px 0 0;font-size:14px;font-weight:600;color:var(--accent)}
+.np-ref[hidden]{display:none}
+.note-pick .np-new{width:100%;min-height:52px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:700;border-radius:14px;box-shadow:inset 0 0 0 1.5px var(--accent);color:var(--accent);background:var(--card);margin:4px 0 0}
+.np-or{margin:14px 2px 6px;font-size:13px}
+.note-pick #npQ{width:100%;min-height:44px;font-size:16px;margin:0 0 8px;box-sizing:border-box}
+.np-list{display:grid;gap:8px;padding-bottom:6px}
+.np-row{width:100%;display:flex;align-items:center;gap:12px;text-align:left;padding:10px 12px;min-height:64px;margin:0;border-radius:16px;background:var(--card);box-shadow:var(--shadow)}
+.np-row .nb-ico{width:38px;height:38px}
+.np-main{flex:1;min-width:0;display:grid;gap:2px}
+.np-top{display:flex;align-items:center;gap:6px;min-width:0}
+.np-top b{font-size:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-main small{font-size:12.5px;color:var(--ink-3)}
+.np-last{font-size:13.5px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.np-last::before{content:'… '}
+.np-why{flex:none;font-size:11.5px;font-weight:700;padding:2px 7px;border-radius:999px;background:color-mix(in srgb,var(--accent) 14%,transparent);color:var(--accent)}
+.np-why.here{background:color-mix(in srgb,var(--gold) 22%,transparent);color:color-mix(in srgb,var(--gold) 60%,var(--fg))}
+.np-go{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent)}
+.np-empty{text-align:center;padding:18px 0}
+.resume-note{display:inline-flex;align-items:center;max-width:100%;margin:12px 6px 8px 0;border-radius:999px;background:var(--card);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);vertical-align:middle}
+.resume-note[hidden]{display:none}
+.resume-note button{all:unset;box-sizing:border-box;cursor:pointer;display:inline-flex;align-items:center;gap:7px;min-height:40px}
+.resume-note .rn-go{padding:0 4px 0 6px;min-width:0;color:var(--fg);font-size:14px}
+.resume-note .nb-ico{width:28px;height:28px;border-radius:50%}
+.resume-note .rn-label{color:var(--accent);font-weight:700;white-space:nowrap}
+.resume-note .rn-title{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:44vw}
+.resume-note .rn-x{width:36px;justify-content:center;color:var(--ink-3)}
+.resume-note button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:999px}
+.peek-note .row .primary{display:inline-flex;align-items:center;gap:6px;padding:0 16px}
+.peek-note .note-top{display:flex;align-items:center;gap:8px}
+.peek-note .peek-go{margin-left:auto;flex:none;display:inline-flex;align-items:center;gap:5px;min-height:36px;height:36px;padding:0 12px;border-radius:999px;font-size:13.5px;font-weight:700;color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);background:var(--card);width:auto;margin-bottom:0}
+
+/* ── 읽기 화면에 붙인 노트 (study-ui setDock): 넓은 화면은 오른쪽 칸, 휴대폰은 아래 칸 */
+.dock-grip{display:none}
+.sel-put{display:inline-flex;align-items:center;gap:6px;margin-left:auto;min-height:40px;height:40px;padding:0 16px;font-size:15px;white-space:nowrap}
+.sel-put[hidden]{display:none}
+.sel-put i{display:inline-flex}
+#noteDlg.docked{position:fixed;margin:0;max-width:none;max-height:none;border-radius:0;z-index:45;overflow:auto;overscroll-behavior:contain;animation:none}
+#noteDlg.docked #sermonBtn{display:none}
+.ne-dock[hidden]{display:none}
+/* 넓은 화면: 함께 보기 두 칸처럼 — 왼쪽 성경 | 오른쪽 노트, 같은 바탕·가는 세로줄, 위쪽 읽기 막대는 두 칸이 같이 씀 */
+@media (min-width:700px){
+  body.note-docked #reader .reader-cols{display:block;width:calc(50% - 14px)}
+  body.note-docked #reader .chapter-title,body.note-docked #reader #guideTop,body.note-docked #reader #inkPeek{max-width:calc(50% - 14px)}
+  body.note-docked .side-pane{display:none!important}
+  body.note-docked #text{max-width:none;margin:0}
+  #noteDlg.docked{top:var(--dock-top,0);left:var(--dock-left,55vw);width:var(--dock-w,45vw);bottom:calc(var(--tab-h,64px) + env(safe-area-inset-bottom));height:auto;padding:0 18px 24px 22px;background:var(--bg);box-shadow:none;border:0;border-left:1px solid var(--line-2)}
+  #noteDlg.docked .ne-head{margin:0 -18px 4px -22px;padding:8px 18px 8px 22px;background:var(--bg)}
+  #noteDlg.docked .ne-title input{font-size:20px}
+  #noteDlg.docked #noteBody{font-size:var(--size,18px);line-height:var(--leading,1.8)}
+  body.note-docked .selbar{width:var(--sel-w,50vw);max-width:none;left:var(--sel-left,0);right:auto;margin:0;bottom:calc(var(--tab-h,64px) + env(safe-area-inset-bottom));box-sizing:border-box}
+}
+@media (max-width:699px){
+  #noteDlg.docked{inset:auto 0 0 0;width:auto;height:var(--dock-h,46dvh);border-radius:20px 20px 0 0;border-left:0;border-top:1px solid var(--line);box-shadow:0 -10px 30px -12px rgba(0,0,0,.35);padding-top:0}
+  #noteDlg.docked .dock-grip{display:flex;justify-content:center;position:sticky;top:0;z-index:3;margin:0 -16px;padding:9px 0 5px;background:var(--bg);touch-action:none;cursor:ns-resize}
+  #noteDlg.docked .dock-grip span{width:44px;height:5px;border-radius:3px;background:var(--line-2)}
+  #noteDlg.docked .ne-head{padding-top:2px;top:22px}
+  #noteDlg.docked.typing{top:var(--vv-top,0);bottom:auto;height:var(--vv-h,100dvh);border-radius:0}
+  #noteDlg.docked.typing .dock-grip{display:none}
+  #noteDlg.docked.dock-min{overflow:hidden}
+  body.note-docked{padding-bottom:var(--dock-h,46dvh)}
+  body.note-docked .tabbar{display:none}
+  body.note-docked .selbar{bottom:var(--dock-h,46dvh);max-height:calc(100dvh - var(--dock-h,46dvh) - 60px);overflow:auto;padding-bottom:10px;box-shadow:0 -6px 18px -8px rgba(0,0,0,.3)}
+  body.note-docked .toast{bottom:auto;top:calc(env(safe-area-inset-top) + 64px)}
+  .ne-dock span:last-child{display:none}
+}
+.sel-more[hidden]{display:none}
+@media (max-width:699px){
+  #noteDlg.docked:not(.typing) .rt-bar{top:calc(var(--dh,72px) + 22px)}
+}
+
+/* 붙인 노트가 있으면 절 고르기 막대를 한 줄로: 고른 곳 · 노트에 넣기 · 색 (나머지는 ⋯) — 고른 절이 가리지 않게 */
+body.note-docked .selbar:not(.more) .selbar-actions{display:none}
+body.note-docked .selbar:not(.more) #selColors{display:flex;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;gap:8px;margin:6px 0 2px;padding:2px 2px 6px;border-bottom:0}
+body.note-docked .selbar:not(.more) #selColors .swatch{flex:none;width:34px;height:34px;min-height:34px}
+body.note-docked .selbar .grab{display:none}
+body.note-docked .selbar-head strong{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14px}
+body.note-docked .sel-put{padding:0 12px}
+#noteDlg.docked .note-dlg-title{min-width:0}
+#noteDlg.docked .note-dlg-title h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:700px){
+  body.note-docked .toast{left:calc(var(--sel-left,0px) + var(--sel-w,50vw) / 2);max-width:calc(var(--sel-w,50vw) - 24px)}
+}
+@media (min-width:700px) and (max-width:899px){#noteDlg.docked #noteDlgIcon{display:none}#noteDlg.docked .ne-dock span:last-child{display:none}}
