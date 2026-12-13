@@ -12,7 +12,7 @@ let unread = { all: [], mine: [] }, checks = 0, checkedAt = 0;
 // 숫자 배지: 설정 아이콘, 설정의 「의견 관리」·「의견 보내기」, 창의 탭 (CSS 가 data-count 를 그립니다)
 function paintBadges() {
   const { all, mine } = unread;
-  for (const [node, n] of [[$('openSettings'), all.length + mine.length], [$('openFbAdmin'), all.length], [$('openFeedback'), mine.length], [$('fbAdminTab'), all.length], [$('fbTabs').querySelector('[data-tab=mine]'), mine.length]]) {
+  for (const [node, n] of [[$('openSettings'), all.length + mine.length], [$('openSettingsRead'), all.length + mine.length], [$('openFbAdmin'), all.length], [$('openFeedback'), mine.length], [$('fbAdminTab'), all.length], [$('fbTabs').querySelector('[data-tab=mine]'), mine.length]]) {
     if (n) { node.dataset.count = n > 99 ? '99+' : String(n); node.setAttribute('aria-description', t('fbUnread').replace('{n}', n)); }
     else { delete node.dataset.count; node.removeAttribute('aria-description'); }
   }
