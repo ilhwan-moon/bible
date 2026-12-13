@@ -8,6 +8,7 @@ export const BRAND = {
   defaultLang: 'ko',
   color: '#1f5492',
   background: '#f6f5f1',
+  screenshots: { wide: 'img/install/wide.jpg', narrow: 'img/install/narrow.jpg' }, // 설치 창용 화면 (1280x720, 540x960)
   logo: { 180: 'icons/icon-180.png', 192: 'icons/icon-192.png', 512: 'icons/icon-512.png' },
 };
 

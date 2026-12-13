@@ -93,12 +93,15 @@ export function initSettings(update) {
   };
 
   let installEvent = null;
+  let justInstalled = false;
   addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvent = e; });
+  addEventListener('appinstalled', () => { justInstalled = true; installEvent = null; });
   $('install').onclick = () => {
     if (installEvent) { installEvent.prompt(); installEvent = null; return; }
     const ua = navigator.userAgent;
-    const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+    const standalone = justInstalled || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
     const ios = /iphone|ipad|ipod/i.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const mobile = ios || /Android|Mobi/i.test(ua);
     const kakao = /KAKAOTALK/i.test(ua);
     // 카카오톡·인스타그램·페이스북·라인·네이버 같은 앱 안 브라우저에서는 홈 화면에 추가할 수 없습니다
     const inApp = kakao || /Instagram|FBAN|FBAV|FB_IAB|Line\/|NAVER|DaumApps|everytimeApp|; wv\)/i.test(ua);
@@ -107,7 +110,8 @@ export function initSettings(update) {
     const steps = standalone ? [t('installed')]
       : inApp ? [t(ios ? 'inst_inapp_ios' : 'inst_inapp_and'), t(ios ? 'inst_ios1' : 'inst_and1'), t(ios ? 'inst_ios2' : 'inst_and2')]
       : ios ? [t(iosOther ? 'inst_ios_other' : 'inst_ios1'), t('inst_ios2'), t('inst_ios3')]
-      : [t('inst_and1'), t('inst_and2')];
+      : mobile ? [t('inst_and1'), t('inst_and2')]
+      : [t('inst_desk1'), t('inst_desk2')]; // Windows·Mac·Linux 의 Edge·Chrome
     const open = () => {
       if (kakao) location.href = 'kakaotalk://web/openExternal?url=' + encodeURIComponent(url);
       else if (!ios) location.href = `intent://${url.replace(/^https?:\/\//, '')}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(url)};end`;
