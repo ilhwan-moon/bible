@@ -34,6 +34,7 @@ import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './find
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
+import { anchorLine, anchorVerse } from './view-anchor.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
 let auth = null, user = null, request = 0;
@@ -394,8 +395,16 @@ document.addEventListener('marks', paintMarks);
 $('openSettings').onclick = openSettings;
 $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
-$('inkToggle').onclick = () => setInk(!inkOn());
-document.addEventListener('inkmode', () => { paintMarks(); renderText(); });
+// 읽기 ↔ 필기 전환: 지금 화면에 보이던 절을 기억했다가 바뀐 화면에서 같은 절로 갑니다 (장은 그대로)
+let carryVerse = 0;
+function viewVerse() {
+  const rows = [...document.querySelectorAll(inkOn() ? '#inkPage .iv[data-v]' : '#text .verse[data-v]')].map(n => {
+    const r = n.getBoundingClientRect(); return { v: +n.dataset.v, top: r.top, bottom: r.bottom };
+  });
+  return anchorVerse(rows, anchorLine(document.querySelector('header')?.offsetHeight || 0, innerHeight), scrollY < 8);
+}
+$('inkToggle').onclick = () => { carryVerse = viewVerse(); setInk(!inkOn()); };
+document.addEventListener('inkmode', () => { const v = carryVerse; carryVerse = 0; paintMarks(); renderText(v || undefined); });
 $('readMark').onclick = () => {
   if (readOn(state, state, today())) {
     if (!confirm(t('readUndoAsk'))) return;
