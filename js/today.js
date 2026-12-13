@@ -9,6 +9,9 @@ import { topicsCard } from './topics.js';
 import { schoolCard } from './school.js';
 import { churchCard } from './church.js';
 import { meditationsCard } from './meditations.js';
+import { churchOf, loadMemory, loadSermons } from './church.js';
+import { memoryWeek, memoryText } from './memory.js';
+import { recommendation } from './recommend.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes, noteLabel } from './study.js';
@@ -60,6 +63,37 @@ function miniRing(v) {
 export async function renderToday() {
   const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(state.versions, state.lang);
   const label = rangeLabel(r);
+  const recommended = card('recommendation');
+  const churchConfig = state.churchEvents ? churchOf(state.church) : null;
+  let recRun = 0;
+  const renderRecommendation = () => {
+    const run = ++recRun;
+    const plan = state.plans.flatMap(p => p.start <= now && planEnd(p) >= now ? day(state, p, now).map(it => ({ ...it, done: it.done || readOn(state, it, now) })) : []);
+    const rec = recommendation(now, verseOfDay(now), { plan });
+    // 읽기표가 없으면 위의 오늘의 말씀과 같은 본문을 다시 보여주지 않는다.
+    if (rec?.kind !== 'plan') { recommended.hidden = true; return; }
+    recommended.hidden = false;
+    recommended.replaceChildren(el('h3', {}, t('recTitle')), el('p', {}, t(rec.reasonKey)),
+      el('button', { type: 'button', class: 'link', onclick: () => go(rec.ref) }, `${rangeLabel(rec.ref)} · ${t('recRead')}`));
+    if (!churchConfig) return;
+    Promise.all([
+      churchConfig.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
+      churchConfig.sermons ? loadSermons(churchConfig).catch(() => null) : null,
+    ]).then(([memoryData, sermonData]) => {
+      if (run !== recRun || !recommended.isConnected || !state.churchEvents) return;
+      const memory = memoryData && memoryWeek(memoryData, now);
+      const extra = recommendation(now, verseOfDay(now), { plan, memory, sermons: sermonData?.videos });
+      const links = [];
+      if (extra?.memory && churchConfig.memoryApp) {
+        const m = memoryText(extra.memory, state.lang);
+        links.push(el('a', { href: `${churchConfig.memoryApp}?lang=${state.lang}#${memory.week}`, target: '_blank', rel: 'noopener' }, `${t('recMemory')}: ${m.ref} ↗`));
+      }
+      if (extra?.sermon) links.push(el('a', { href: `https://www.youtube.com/watch?v=${extra.sermon.id}`, target: '_blank', rel: 'noopener' }, `${t('recSermon')}: ${extra.sermon.title} ↗`));
+      if (links.length) recommended.append(...links, el('small', {}, t('recSeparate')));
+    }).catch(() => {});
+  };
+  renderRecommendation();
+  if (state.plans.some(p => p.id.startsWith('church:'))) prepare(state.plans).then(renderRecommendation, () => {});
   const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
   const share = async () => {
     const body = `${text.textContent}\n— ${label} (${VERSIONS[v1].short})`;
@@ -173,7 +207,7 @@ export async function renderToday() {
 
   const school = state.church === 'lacc' ? schoolCard() : null; // 미주 교회학교 이번 주 공과
   const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
-  $('todayBox').replaceChildren(...[votd, ...(chosen.length ? [verses] : []), resume, church, week, mine, feed, meditationsCard(), school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
+  $('todayBox').replaceChildren(...[votd, recommended, ...(chosen.length ? [verses] : []), resume, church, week, mine, feed, meditationsCard(), school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
 }
 
 export function initToday(goTo) { go = goTo; }
