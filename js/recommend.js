@@ -3,8 +3,8 @@ import { weekday } from './plans.js';
 
 export function recommendation(date, daily, { memory, plan = [], sermons = [] } = {}) {
   const valid = r => Number.isInteger(r?.book) && r.book >= 0 && r.book < 66 && Number.isInteger(r.chapter) && r.chapter > 0;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !valid(daily)) return null;
-  const reading = plan.find(r => valid(r) && !r.done) || plan.find(valid);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T12:00:00Z`)) || !valid(daily)) return null;
+  const reading = plan.find(r => valid(r) && !r.done); // 모두 읽었으면 읽은 장을 다시 추천하지 않는다.
   // 읽기표의 본문은 장 전체를 제시하여 짧은 구절만 떼어 문맥을 단정하지 않는다.
   const ref = reading ? { book: reading.book, chapter: reading.chapter } : daily;
   const weeklyMemory = weekday(date) === 0 && memory?.entry ? memory.entry : null;

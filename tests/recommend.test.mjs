@@ -37,3 +37,7 @@ test('동기 추천 시간 측정', () => {
   console.log(`추천 10000회: ${ms.toFixed(2)} ms`);
   assert.ok(ms < 1000);
 });
+test('모두 읽은 읽기표는 다시 추천하지 않고, 없는 날짜는 null', () => {
+  assert.equal(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, done: true }] }).kind, 'daily');
+  assert.equal(recommendation('2026-13-45', daily, { sermons: [{ id: 'abcdefghijk', date: '2026-12-06', sun: true }] }), null);
+});
