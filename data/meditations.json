@@ -1,7 +1,14 @@
 {
   "source": "https://jbch.org/ko/mcontent/list.php?cId=437",
-  "updated": "2026-12-12T08:51:20.583Z",
+  "updated": "2026-12-13T06:54:42.967Z",
   "items": [
+    {
+      "id": "5095079",
+      "title": "<생로병사의 여정>",
+      "date": "2026-12-13",
+      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13209.jpg",
+      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5095079&cId=437"
+    },
     {
       "id": "5093469",
       "title": "<고난이 주는 유익>",
@@ -71,13 +78,6 @@
       "date": "2026-10-04",
       "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13111.jpeg",
       "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5064846&cId=437"
-    },
-    {
-      "id": "5061467",
-      "title": "<더러워진 안경으로 세상을 보면>",
-      "date": "2026-09-27",
-      "image": "",
-      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5061467&cId=437"
     }
   ]
 }
