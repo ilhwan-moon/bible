@@ -9,8 +9,7 @@ import { topicsCard } from './topics.js';
 import { schoolCard } from './school.js';
 import { churchCard } from './church.js';
 import { meditationsCard } from './meditations.js';
-import { churchOf, loadMemory, loadSermons } from './church.js';
-import { memoryWeek, memoryText } from './memory.js';
+import { churchOf, loadSermons } from './church.js';
 import { recommendation } from './recommend.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
@@ -77,17 +76,11 @@ export async function renderToday() {
       el('button', { type: 'button', class: 'link', onclick: () => go(rec.ref) }, `${rangeLabel(rec.ref)} · ${t('recRead')}`));
     if (!churchConfig) return;
     Promise.all([
-      churchConfig.memoryVerses ? loadMemory(churchConfig).catch(() => null) : null,
       churchConfig.sermons ? loadSermons(churchConfig).catch(() => null) : null,
-    ]).then(([memoryData, sermonData]) => {
+    ]).then(([sermonData]) => {
       if (run !== recRun || !recommended.isConnected || !state.churchEvents) return;
-      const memory = memoryData && memoryWeek(memoryData, now);
-      const extra = recommendation(now, verseOfDay(now), { plan, memory, sermons: sermonData?.videos });
+      const extra = recommendation(now, verseOfDay(now), { plan, sermons: sermonData?.videos });
       const links = [];
-      if (extra?.memory && churchConfig.memoryApp) {
-        const m = memoryText(extra.memory, state.lang);
-        links.push(el('a', { href: `${churchConfig.memoryApp}?lang=${state.lang}#${memory.week}`, target: '_blank', rel: 'noopener' }, `${t('recMemory')}: ${m.ref} ↗`));
-      }
       if (extra?.sermon) links.push(el('a', { href: `https://www.youtube.com/watch?v=${extra.sermon.id}`, target: '_blank', rel: 'noopener' }, `${t('recSermon')}: ${extra.sermon.title} ↗`));
       if (links.length) recommended.append(...links, el('small', {}, t('recSeparate')));
     }).catch(() => {});
