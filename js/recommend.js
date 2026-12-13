@@ -19,6 +19,7 @@ function dateMinus(date, n) {
 }
 
 function realDate(date) {
-  const [y, m, d] = date.split('-').map(Number), x = new Date(Date.UTC(y, m - 1, d, 12));
+  const [y, m, d] = date.split('-').map(Number), x = new Date(Date.UTC(2000, 0, 1, 12));
+  x.setUTCFullYear(y, m - 1, d);
   return x.getUTCFullYear() === y && x.getUTCMonth() === m - 1 && x.getUTCDate() === d;
 }
