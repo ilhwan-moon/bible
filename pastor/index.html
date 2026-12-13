@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>목사님 답변</title>
+<link rel="icon" href="../icons/icon-192.png">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <h1>목사님 답변</h1>
+  <p id="account" class="small"></p>
+  <p id="message" role="status">불러오는 중…</p>
+  <div class="row">
+    <button id="login" class="primary" type="button" hidden>구글로 로그인</button>
+    <button id="logout" type="button" hidden>로그아웃</button>
+  </div>
+  <section id="inbox" hidden>
+    <h2>받은 질문</h2>
+    <select id="church" aria-label="교회"></select>
+    <div id="tabs" class="row tabs">
+      <button type="button" data-tab="waiting">답 기다림 <span></span></button>
+      <button type="button" data-tab="answered">답변 완료 <span></span></button>
+      <button type="button" data-tab="star">★ 즐겨찾기 <span></span></button>
+      <button type="button" data-tab="all">전체 <span></span></button>
+    </div>
+    <button id="copyAll" type="button" hidden>즐겨찾기 모두 복사</button>
+    <p id="inboxStatus" class="small" role="status"></p>
+    <div id="questions"></div>
+  </section>
+  <section id="admin" hidden>
+    <h2>목사님 관리</h2>
+    <ul id="pastorList"></ul>
+    <form id="addForm" class="row" novalidate>
+      <input id="name" placeholder="목사님 이름" aria-label="목사님 이름" maxlength="50" autocomplete="off">
+      <input id="email" type="email" placeholder="목사님 구글 이메일" aria-label="목사님 구글 이메일" autocomplete="off">
+      <select id="memberChurch" aria-label="소속 교회"></select>
+      <button class="primary">저장</button>
+    </form>
+    <p id="adminStatus" class="small" role="status"></p>
+  </section>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

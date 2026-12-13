@@ -10,6 +10,7 @@ import { today } from './plans.js';
 import { pickGroup, setListBar } from './listbar.js';
 import { periodName, periods, sinceMs } from './period.js';
 
+let canAsk = () => false, askPastor = () => {}; // 목사님께 질문 (pastor-ui.js)
 let go = () => {}, toast = () => {}, rangeLabel = r => refLabel(r), repaint = () => {};
 const filter = { q: '', book: null, status: '', sort: 'date', period: '' };
 const opened = new Set(), histOpen = new Set();
@@ -36,6 +37,7 @@ function body(n) {
         el('button', { type: 'button', class: 'link danger', onclick: () => { if (confirm(t('qAnswerDeleteAsk'))) { putQuestion(removeAnswer(n, a.id)); toast(t('qDeleted')); } } }, t('noteDelete')))))) : null,
     answers.length < ANSWERS_MAX ? el('button', { type: 'button', class: 'primary q-add', onclick: () => openEditor('answer', n) }, icon('plus', 16, 2), t(answers.length ? 'qAnswerMore' : 'qAnswerAdd')) : null,
     n.hist.length ? history(n) : null,
+    canAsk() ? el('button', { type: 'button', class: 'help-again', onclick: () => askPastor(n.q, n.refs.map(rangeLabel).join(', ')) }, t('pqTitle')) : null,
     el('div', { class: 'nl-acts' },
       el('button', { type: 'button', class: 'ghost danger', onclick: () => { if (!confirm(t('qDeleteAsk'))) return; deleteQuestion(n.id); toast(t('qDeleted')); } }, icon('trash', 16), t('noteDelete')),
       el('button', { type: 'button', onclick: () => openEditor('question', n) }, icon('pen', 16), t('qEdit'))));
@@ -150,6 +152,7 @@ export function openEditor(mode, item = null, answer = null, refs = []) {
   $('qAsked').textContent = isAnswer ? item.q : '';
   $('qAnswerBox').hidden = !isAnswer;
   $('qRefBox').hidden = isAnswer;
+  $('qToPastor').hidden = isAnswer || !canAsk();
   $('qInputLbl').textContent = t(isAnswer ? 'qAnswerText' : 'qText');
   $('qInput').maxLength = isAnswer ? A_MAX : Q_MAX;
   $('qInput').placeholder = t(isAnswer ? 'qAnswerPh' : 'qPh');
@@ -197,22 +200,33 @@ function addRef() {
 function cancel() { if (!dirty() || confirm(t(editing.id ? 'neDiscardEdit' : 'neDiscardNew'))) { $('qDlg').close(); editing = null; } }
 function submit(e) {
   e.preventDefault();
+  save();
+}
+/** 쓰기 창의 글을 이 앱의 노트에 저장. 저장했으면 true */
+function save() {
   const text = $('qInput').value.trim();
-  if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return; }
+  if (!text) { $('qInput').focus(); toast(t(editing.mode === 'answer' ? 'qNeedAnswer' : 'qNeedText')); return false; }
   const old = editing.id ? questions[editing.id] : null;
-  if (editing.id && (!old || old.deleted)) { toast(t('qGone')); return; } // 다른 기기에서 지운 질문. 글은 창에 그대로
+  if (editing.id && (!old || old.deleted)) { toast(t('qGone')); return false; } // 다른 기기에서 지운 질문. 글은 창에 그대로
   if (editing.mode === 'answer') putQuestion(putAnswer(old, editing.aid, { x: text, by: $('qBy').value, src: $('qSrc').value, d: $('qDay').value }));
   else {
-    if (!addRef()) return;
+    if (!addRef()) return false;
     putQuestion(old ? { ...editQuestion(old, text), refs: editing.refs } : { q: text, refs: editing.refs, status: 'waiting', answers: [], hist: [] });
   }
   $('qDlg').close();
   editing = null;
   toast(t('qSaved'));
+  return true;
+}
+// 저장한 뒤 「여쭙기」 창에 옮겨 담습니다. 보내기는 거기서 비공개·공개를 고르고 누릅니다
+function saveAndAsk() {
+  const text = $('qInput').value.trim(), { refs } = editing;
+  if (save()) askPastor(text, refs.map(rangeLabel).join(', '));
 }
 
 export function initQuestions(api) {
-  ({ go, toast, rangeLabel, repaint } = api);
+  ({ go, toast, rangeLabel, repaint, canAsk = canAsk, askPastor = askPastor } = api);
+  $('qToPastor').onclick = saveAndAsk;
   $('qSearch').oninput = e => { filter.q = e.target.value; renderQuestions(); };
   $('qNewBtn').onclick = () => newQuestion();
   $('qForm').onsubmit = submit;

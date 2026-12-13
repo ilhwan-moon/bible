@@ -10,20 +10,20 @@ jobs:
   send:
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    env:
-      FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
     steps:
-      - name: 비밀값이 없으면 건너뜀
-        if: env.FIREBASE_SERVICE_ACCOUNT == ''
-        run: echo "FIREBASE_SERVICE_ACCOUNT 비밀값이 아직 없습니다."
       - uses: actions/checkout@v4
-        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
-        if: env.FIREBASE_SERVICE_ACCOUNT != ''
         with:
           node-version: 22
+      # 의존성 설치에는 비밀키를 주지 않습니다. 버전 고정 + 설치 스크립트 실행 안 함
+      - name: 의존성 설치 (비밀값 없음)
+        run: npm install --no-save --no-audit --no-fund --ignore-scripts --save-exact firebase-admin@13.0.2
+      # 비밀키는 이 단계에서만 전달합니다
       - name: 보내기
-        if: env.FIREBASE_SERVICE_ACCOUNT != ''
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
         run: |
-          npm install --no-save --no-audit --no-fund firebase-admin@13
+          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "FIREBASE_SERVICE_ACCOUNT 비밀값이 아직 없습니다."; exit 0; fi
           node scripts/notify.mjs

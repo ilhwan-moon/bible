@@ -40,6 +40,11 @@
 - 저장: 이 기기 `dailybible.questions`, 로그인하면 `users/{uid}/questions/{id}` (기존 `firestore.rules` 의 본인 전용 규칙 안)
 - 규칙은 `js/questions.js`, 저장 `js/questions-store.js`, 화면 `js/questions-ui.js`
 
+## 목사님께 질문
+- 비공개(익명)·공개로 보내고, 목사님이 답변. 새 질문은 목사님 기기에 푸시. 설계·켜는 순서: [docs/PASTOR_QA.md](docs/PASTOR_QA.md)
+- `firestore.rules` 게시와 목사님 계정 등록을 해야 켜짐
+- 코드: `js/pastor.js`, `js/pastor-ui.js`
+
 ## 목록 도구 (노트 · 궁금한 말씀 · 단어장)
 - 좁은 화면: 제목 줄의 돋보기·걸러내기, 아래에서 올라오는 창, 적용 중일 때만 한 줄 표시, 내리면 제목 줄 숨김
 - 넓은 화면: 목록 위에 펼친 모양. 기준은 `js/listbar.js` 의 `COMPACT` 와 `design.css` 의 같은 조건

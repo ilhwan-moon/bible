@@ -20,6 +20,7 @@ export const OWNER_UID = '8KqGQJENsKbP3Bog4JYORSQn9qZ2';
 export const CHURCHES = [
   {
     id: 'lacc',
+    askPastor: true, // 「목사님께 질문」. 목사님 계정 등록은 docs/PASTOR_QA.md
     name: { ko: 'LA 중앙교회', en: 'LA Central Church', es: 'Iglesia Central de LA' },
     readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
     memoryVerses: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/data.json', // 성구암송 앱 자료: 오늘 화면 「이번 주 성구암송」, 일요일 알림
