@@ -41,3 +41,11 @@ test('모두 읽은 읽기표는 다시 추천하지 않고, 없는 날짜는 nu
   assert.equal(recommendation('2026-12-10', daily, { plan: [{ book: 18, chapter: 23, done: true }] }).kind, 'daily');
   assert.equal(recommendation('2026-13-45', daily, { sermons: [{ id: 'abcdefghijk', date: '2026-12-06', sun: true }] }), null);
 });
+test('존재하지 않는 날짜는 추천하지 않는다', () => {
+  for (const d of ['2026-02-30', '2026-13-01', '2026-00-10']) assert.equal(recommendation(d, daily, {}), null);
+  assert.ok(recommendation('2028-02-29', daily, {}));
+});
+test('오늘 읽음 기록으로 완료된 장은 읽기표 추천에서 제외한다', () => {
+  const src = readFileSync(new URL('../js/today.js', import.meta.url), 'utf8');
+  assert.match(src, /done: it\.done \|\| readOn\(state, it, now\)/);
+});

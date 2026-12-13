@@ -68,7 +68,7 @@ export async function renderToday() {
   let recRun = 0;
   const renderRecommendation = () => {
     const run = ++recRun;
-    const plan = state.plans.flatMap(p => p.start <= now && planEnd(p) >= now ? day(state, p, now) : []);
+    const plan = state.plans.flatMap(p => p.start <= now && planEnd(p) >= now ? day(state, p, now).map(it => ({ ...it, done: it.done || readOn(state, it, now) })) : []);
     const rec = recommendation(now, verseOfDay(now), { plan });
     // 읽기표가 없으면 위의 오늘의 말씀과 같은 본문을 다시 보여주지 않는다.
     if (rec?.kind !== 'plan') { recommended.hidden = true; return; }
