@@ -116,7 +116,7 @@ export function initSettings(update) {
     $('installHelp').replaceChildren(
       el('strong', { class: 'inst-title' }, t(standalone ? 'install' : inApp ? 'inst_inapp_title' : 'inst_title')),
       el('ol', { class: 'inst-steps' }, ...steps.map(s => el('li', {}, s))),
-      inApp ? el('button', { type: 'button', class: 'primary inst-open', onclick: open }, t(kakao ? (ios ? 'inst_open_safari' : 'inst_open_chrome') : ios ? 'inst_copy' : 'inst_open_chrome')) : null);
+      ...(inApp ? [el('button', { type: 'button', class: 'primary inst-open', onclick: open }, t(kakao ? (ios ? 'inst_open_safari' : 'inst_open_chrome') : ios ? 'inst_copy' : 'inst_open_chrome'))] : []));
     $('installHelp').hidden = false;
     $('installHelp').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
   };

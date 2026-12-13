@@ -527,6 +527,13 @@ showView(linkedPassage ? 'read' : new URLSearchParams(location.search).get('view
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);
 initHelp();
+// 교회 소식 「매일 성경도 홈 화면에 추가」 → ?add=home: 설정을 열고 홈 화면 추가 안내를 바로 보여 줍니다
+if (new URLSearchParams(location.search).get('add') === 'home') {
+  const u = new URL(location.href); u.searchParams.delete('add'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+  const showInstall = () => { openSettings(); $('install').click(); };
+  // 처음 온 사람에게 둘러보기가 먼저 열려 있으면, 그것을 닫은 뒤에 보여 줍니다
+  setTimeout(() => { if ($('tourDlg').open) $('tourDlg').addEventListener('close', () => setTimeout(showInstall, 200), { once: true }); else showInstall(); }, 300);
+}
 if (DEMO) renderAuth();
 else initAuth(signedIn).then(a => {
   if (!a) return;
