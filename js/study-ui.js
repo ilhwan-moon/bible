@@ -8,6 +8,7 @@ import { icon } from './icons.js';
 import { $, el, options } from './dom.js';
 import { convertMyHome, mergeImported } from './myhome.js';
 import { initDict, openDict, renderWords } from './dict-ui.js';
+import { initUnderstand, openUnderstand } from './understand-ui.js';
 import { mergeWords } from './study.js';
 import { deleteNote, notes, onNotes, putNote } from './notes-store.js';
 import { setMyVerse } from './study.js';
@@ -1482,11 +1483,14 @@ export function initStudy(goTo, pastor) {
   };
   $('selDict').onclick = () => openDict({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
     verses: [...sel].sort((a, b) => a - b).map(n => ({ n, text: verseText(n) })) });
+  $('selUnderstand').onclick = () => openUnderstand({ book: passage.book, chapter: passage.chapter, lang: VERSIONS[passage.shown[0].v].lang.slice(0, 2),
+    verses: passage.shown[0].verses, selected: [...sel] });
   $('wordsQ').oninput = e => { wordFind.q = e.target.value; renderWordPane(); };
   $('wordList').addEventListener('words', renderWordPane); // 낱말을 지운 뒤 개수·고를 권 다시
   initListBar(() => { if (isView('mine')) renderNotes(); });
   onView(v => { if (v !== 'mine') setListBar(null); });
   initDict(goTo);
+  initUnderstand(goTo, rangeLabel);
   $('imageSave').onclick = saveImage;
   $('imageShare').onclick = shareImage;
   $('chapterNotes').onclick = () => peekNotes(notesIn(notes, passage.book, passage.chapter)[0] || [], { book: passage.book, chapter: passage.chapter, verse: null });
