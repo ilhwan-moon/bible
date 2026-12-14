@@ -1023,6 +1023,8 @@ mark.hit{display:inline;width:auto;margin:0;border-top:0;line-height:inherit;bac
 .mv-dot{width:8px;height:8px;border-radius:50%;background:var(--surface-2);box-shadow:inset 0 0 0 1px var(--line)}
 .mv-dot.on{background:#7a55d6;box-shadow:none}
 .mv-dot.cur{outline:2px solid color-mix(in srgb,#7a55d6 45%,transparent);outline-offset:1px}
+.mv-go{display:flex;align-items:center;justify-content:center;gap:4px;height:46px;border-radius:14px;background:#7a55d6;color:#fff;font-size:15px;font-weight:700;text-decoration:none}
+.mv-go:active{opacity:.85}
 .mv-app{margin-left:auto;display:inline-flex;align-items:center;gap:2px;height:34px;padding:0 8px 0 11px;white-space:nowrap;border-radius:999px;font-size:12.5px;font-weight:650;color:#6a45c6;text-decoration:none;background:color-mix(in srgb,#7a55d6 9%,transparent)}
 .mv-streak{display:inline-flex;align-items:center;gap:4px;font-size:12px;font-weight:650;color:#c0602b}
 html[data-theme=dark] .mv-ref,html[data-theme=dark] .mv-btn.on,html[data-theme=dark] .mv-app{color:#b9a3f5}
