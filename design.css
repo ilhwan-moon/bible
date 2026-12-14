@@ -270,6 +270,7 @@ legend{font-size:12px;font-weight:600;color:var(--ink-3);padding:0 4px}
 .mark-row,.note-card,.peek-note,.dc-row{border:0;border-left:0;border-radius:20px;background:var(--card);box-shadow:var(--shadow);padding:14px 18px;margin:0 0 10px;position:relative}
 .mark-row::before{content:"";position:absolute;left:18px;top:19px;width:8px;height:8px;border-radius:50%;background:var(--hl,var(--accent))}
 .mark-row .mark-ref{padding-left:16px;font-size:12.5px;font-weight:650;color:var(--muted)}
+.ng-day .nl-date{display:none}
 .mark-group{display:flex;align-items:baseline;gap:8px;margin:18px 4px 8px;font-size:14px;font-weight:750;color:var(--fg)}
 .mark-group:first-child{margin-top:4px}
 .mark-group small{font-size:12px;font-weight:600;color:var(--muted)}

@@ -433,7 +433,7 @@ test('notes: sort, group and search by verse', async () => {
   assert.deepEqual(groupNotes(ns, 'speaker').map(g => g.key), ['이', '김']);
   assert.deepEqual(groupNotes(ns, 'book').map(g => g.key), ['0', '42', '']); // 말씀 없는 노트는 끝
   assert.deepEqual(groupNotes(ns, '')[0].items.length, 3);
-  assert.ok(noteGroups('meeting').includes('mtype') && noteViewDefault('meeting').group === 'month');
+  assert.ok(noteGroups('meeting').includes('mtype') && noteViewDefault('meeting').group === 'day');
   const db = Object.fromEntries(ns.map(n => [n.id, n]));
   assert.deepEqual(listNotes(db, { q: '요한복음' }).map(n => n.id), ['b']);
   assert.deepEqual(listNotes(db, { q: '요 3:16' }).map(n => n.id), ['b']);
@@ -579,4 +579,17 @@ test('형광펜 묶기: 적으면 날짜별, 많으면 연·월별, 날짜 없�
   const many = Array.from({ length: GROUP_DAY_MAX + 1 }, (_, i) => ({ t: at(i < 30 ? 11 : 10, 1 + (i % 28)) }));
   const gm = groupMarks(many, 'ko', now);
   assert.deepEqual(gm.map(x => [x.label, x.items.length, x.month]), [['2026년 12월', 30, true], ['2026년 11월', 11, true]]);
+});
+
+test('노트 날짜별 묶기: 같은 날끼리, 많으면 연·월별', async () => {
+  const { groupNotes, noteGroups, noteViewDefault, GROUP_DAY_MAX } = await import('../js/study.js');
+  const n = (d, i) => ({ id: String(i), nb: 'memo', f: { date: d }, updated: i, body: '' });
+  const few = [n('2026-12-13', 1), n('2026-12-13', 2), n('2026-12-10', 3)];
+  assert.deepEqual(groupNotes(few, 'day').map(g => [g.key, g.items.length]), [['2026-12-13', 2], ['2026-12-10', 1]]);
+  const many = Array.from({ length: GROUP_DAY_MAX + 1 }, (_, i) => n(i < 30 ? '2026-12-01' : '2026-11-02', i));
+  assert.deepEqual(groupNotes(many, 'day').map(g => [g.key, g.items.length]), [['2026-12', 30], ['2026-11', 11]]);
+  assert.ok(noteGroups('sermon').includes('day'));
+  assert.equal(noteViewDefault('memo').group, 'day');
+  assert.equal(noteViewDefault('study').group, 'group');
+  assert.equal(noteViewDefault('prayer').group, '');
 });
