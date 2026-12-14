@@ -8,6 +8,14 @@ import { summaryLine } from './form.js';
 
 export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'sky', 'lime', 'red'];
 export const MAX_MARKS = 3000;
+/** 형광펜을 칠한 날: 올해면 「12월 13일」, 다른 해면 「2025년 12월 13일」 (언어별) */
+export function markDate(ms, lang, now = Date.now()) {
+  if (!Number.isFinite(ms) || ms <= 0) return '';
+  const d = new Date(ms), loc = { ko: 'ko-KR', en: 'en-US', es: 'es-ES' }[lang] || 'ko-KR';
+  const opts = { month: 'short', day: 'numeric', ...(d.getFullYear() !== new Date(now).getFullYear() ? { year: 'numeric' } : {}) };
+  if (lang === 'ko') opts.month = 'long';
+  return d.toLocaleDateString(loc, opts);
+}
 export const MAX_NOTES = 2000;
 export const BODY_MAX = 20000;
 

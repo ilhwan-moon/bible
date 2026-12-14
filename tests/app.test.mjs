@@ -561,3 +561,11 @@ test('memory verse: 주보가 한 주 건너뛴 뒤 새 기준 주(anchors)를 �
   assert.equal(memoryWeek(after, '2026-11-29').index, 5); // 지난 주도 앞 기준 주로 계산
   assert.equal(memoryWeek(after, '2026-11-22').index, 4);
 });
+
+test('형광펜 날짜: 올해는 월·일, 다른 해는 연도까지, 날짜 없으면 빈칸', async () => {
+  const { markDate } = await import('../js/study.js');
+  const now = Date.UTC(2026, 11, 14, 12);
+  assert.equal(markDate(Date.UTC(2026, 11, 13, 20), 'ko', now), '12월 13일');
+  assert.match(markDate(Date.UTC(2025, 2, 3, 20), 'ko', now), /^2025년 3월 3일$/);
+  assert.equal(markDate(undefined, 'ko', now), '');
+});
