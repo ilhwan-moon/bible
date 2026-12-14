@@ -819,7 +819,11 @@ function setView(nb, v) {
 const groupName = (nb, g) => (!g ? t('grpNone') : ({ day: t('grpDay'), month: t('grpMonth'), book: t('grpBook'), year: t('grpYear'), status: t('grpStatus'), who: t('prayWho') })[g] || t(`f_${nb}_${g}`) || t('f_' + g));
 function groupLabel(nb, g, key) {
   if (key === '') return g === 'book' ? t('grpNoRef') : fill(t('grpNoVal'), { k: groupName(nb, g) });
-  if (g === 'day') return key.length === 7 ? new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' }) : markDate(new Date(key + 'T12:00:00').getTime(), state.lang); // 많아서 달별로 묶였으면 'YYYY-MM'
+  if (g === 'day') { // 많아서 달별로 묶였으면 'YYYY-MM'. 날짜별이면 카드 왼쪽 날짜를 숨기므로 요일까지 여기에
+    if (key.length === 7) return new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' });
+    const d = new Date(key + 'T12:00:00');
+    return `${d.toLocaleDateString(state.lang, { month: 'long', day: 'numeric', ...(key.slice(0, 4) !== today().slice(0, 4) ? { year: 'numeric' } : {}) })} (${d.toLocaleDateString(state.lang, { weekday: 'short' })})`;
+  }
   if (g === 'month') return new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' });
   if (g === 'year') return fill(t('prayYearN'), { y: key });
   if (g === 'book') return bookName(Number(key));
@@ -857,7 +861,8 @@ function groupedList(nb, list, group, sort, scope) {
   if (gs.length === 1 && gs[0].key === null) return list.map(noteRow);
   return gs.map(({ key, items }) => {
     const id = `${scope}|${group}|${key}`, shut = folded.has(id);
-    return el('section', { class: 'ng' + (shut ? ' shut' : '') + (group === 'nb' ? ` nb-${nbStyle(key)[1]}` : '') },
+    const byDay = group === 'day' && key.length === 10; // 같은 날짜 묶음이면 카드마다 날짜를 또 보이지 않음
+    return el('section', { class: 'ng' + (byDay ? ' ng-day' : '') + (shut ? ' shut' : '') + (group === 'nb' ? ` nb-${nbStyle(key)[1]}` : '') },
       el('button', { type: 'button', class: 'ng-head', 'aria-expanded': String(!shut), onclick: () => { if (shut) folded.delete(id); else folded.add(id); renderNotes(); } },
         group === 'nb' ? nbIcon(key, 15) : null, el('b', {}, groupLabel(nb, group, key)), el('span', { class: 'ng-n' }, String(items.length)), el('i', { class: 'ng-line' }), icon('down', 16)),
       ...(shut ? [] : items.map(noteRow)));
