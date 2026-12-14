@@ -439,10 +439,11 @@ const GROUPS = {
   meeting: ['month', 'mtype'], family: ['month', 'leader'], study: ['group', 'lesson', 'month'],
 };
 /** 그 노트북에서 고를 수 있는 묶음 ('' = 묶지 않음) */
-export const noteGroups = nb => ['', ...(GROUPS[nb] || ['month', 'book'])];
+// 'day' = 같은 날짜끼리 (노트가 GROUP_DAY_MAX 개보다 많으면 연·월별)
+export const noteGroups = nb => ['', 'day', ...(GROUPS[nb] || ['month', 'book'])];
 /** 처음 보는 노트북의 기본 정렬·묶음 */
 export const noteViewDefault = nb => ({ sort: nb === 'prayer' ? 'status' : nb === 'memo' || !GROUPS[nb] ? 'updated' : 'date',
-  group: { sermon: 'month', qt: 'month', meeting: 'month', family: 'month', study: 'group' }[nb] || '' });
+  group: { study: 'group', prayer: '' }[nb] ?? 'day' });
 const firstBook = n => (n.refs?.length ? Math.min(...n.refs.map(r => r.book)) : 999);
 const firstRef = n => (n.refs?.length ? n.refs.reduce((a, r) => (r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) < a ? r.book * 1e6 + r.chapter * 1e3 + (r.verse || 0) : a), Infinity) : Infinity);
 const live = n => (n.status || 'praying') === 'praying' ? 0 : 1;
@@ -459,6 +460,7 @@ export function sortNotes(list, sort, lang = 'ko') {
 }
 /** 묶음 열쇠: month 'YYYY-MM' · book 책 번호 · year · status · 칸 값 ('' = 없음) */
 export function groupKey(n, group) {
+  if (group === 'day') return noteDay(n);
   if (group === 'month') return noteDay(n).slice(0, 7);
   if (group === 'year') return String(n.nb === 'prayer' ? prayYear(n) : noteDay(n).slice(0, 4));
   if (group === 'book') return n.refs?.length ? String(firstBook(n)) : '';
@@ -469,10 +471,11 @@ export function groupKey(n, group) {
 /** 정렬한 목록을 묶음으로 → [{ key, items }] (묶음 순서: 날짜는 정렬 방향대로, 성경은 책 순서, 상태는 정한 순서, 그 밖은 많은 것부터, 「없음」은 끝) */
 export function groupNotes(list, group, sort = 'date', lang = 'ko') {
   if (!group) return [{ key: null, items: list }];
+  if (group === 'day' && list.length > GROUP_DAY_MAX) group = 'month';
   const map = new Map();
   for (const n of list) { const k = groupKey(n, group); if (!map.has(k)) map.set(k, []); map.get(k).push(n); }
   const out = [...map].map(([key, items]) => ({ key, items }));
-  const dated = group === 'month' || group === 'year';
+  const dated = group === 'day' || group === 'month' || group === 'year';
   const order = group === 'status' ? ['praying', 'answered', 'closed'] : null;
   return out.sort((a, b) => (a.key === '') - (b.key === '')
     || (dated ? (sort === 'old' ? a.key.localeCompare(b.key) : b.key.localeCompare(a.key))

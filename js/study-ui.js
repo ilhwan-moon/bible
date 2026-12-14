@@ -803,7 +803,7 @@ const fold = (id, label, nodes) => el('details', { class: 'nl-sum', open: folds.
 // ── 노트북 안 정렬·묶음 (노트북마다 고른 것을 기억합니다)
 const VIEW_KEY = 'dailybible.noteView', folded = new Set();
 const readViews = () => { try { return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') || {}; } catch { return {}; } };
-const defaultView = nb => (nb === '*' ? { sort: 'date', group: '' } : noteViewDefault(nb));
+const defaultView = nb => (nb === '*' ? { sort: 'date', group: 'day' } : noteViewDefault(nb));
 function viewOf(nb) {
   const base = defaultView(nb), v = { ...base, ...(readViews()[nb] || {}) };
   if (!noteGroups(nb).includes(v.group)) v.group = base.group;
@@ -816,9 +816,10 @@ function setView(nb, v) {
   try { localStorage.setItem(VIEW_KEY, JSON.stringify(all)); } catch { /* 저장 못 해도 이번에는 보입니다 */ }
   renderNotes();
 }
-const groupName = (nb, g) => (!g ? t('grpNone') : ({ month: t('grpMonth'), book: t('grpBook'), year: t('grpYear'), status: t('grpStatus'), who: t('prayWho') })[g] || t(`f_${nb}_${g}`) || t('f_' + g));
+const groupName = (nb, g) => (!g ? t('grpNone') : ({ day: t('grpDay'), month: t('grpMonth'), book: t('grpBook'), year: t('grpYear'), status: t('grpStatus'), who: t('prayWho') })[g] || t(`f_${nb}_${g}`) || t('f_' + g));
 function groupLabel(nb, g, key) {
   if (key === '') return g === 'book' ? t('grpNoRef') : fill(t('grpNoVal'), { k: groupName(nb, g) });
+  if (g === 'day') return key.length === 7 ? new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' }) : markDate(new Date(key + 'T12:00:00').getTime(), state.lang); // 많아서 달별로 묶였으면 'YYYY-MM'
   if (g === 'month') return new Date(key + '-15T12:00:00').toLocaleDateString(state.lang, { year: 'numeric', month: 'long' });
   if (g === 'year') return fill(t('prayYearN'), { y: key });
   if (g === 'book') return bookName(Number(key));
