@@ -8,6 +8,26 @@ import { summaryLine } from './form.js';
 
 export const HL_COLORS = ['yellow', 'green', 'blue', 'pink', 'orange', 'purple', 'sky', 'lime', 'red'];
 export const MAX_MARKS = 3000;
+/** 형광펜 목록 묶기: 적으면(GROUP_DAY_MAX 개 이하) 칠한 날짜별, 많으면 연·월별. 날짜 없는 것은 맨 끝 → [{ key, label, items, month }] */
+export const GROUP_DAY_MAX = 40;
+export function groupMarks(list, lang, now = Date.now()) {
+  const loc = { ko: 'ko-KR', en: 'en-US', es: 'es-ES' }[lang] || 'ko-KR';
+  const month = list.length > GROUP_DAY_MAX, out = [], at = {};
+  for (const m of list) {
+    let key = '', label = '';
+    if (Number.isFinite(m.t) && m.t > 0) {
+      const d = new Date(m.t);
+      key = month ? `${d.getFullYear()}-${d.getMonth()}` : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`;
+      label = month ? d.toLocaleDateString(loc, { year: 'numeric', month: 'long' }) : markDate(m.t, lang, now);
+    }
+    if (!(key in at)) { at[key] = out.length; out.push({ key, label, items: [], month }); }
+    out[at[key]].items.push(m);
+  }
+  const none = out.findIndex(g => !g.key);
+  if (none >= 0) out.push(...out.splice(none, 1));
+  return out;
+}
+
 /** 형광펜을 칠한 날: 올해면 「12월 13일」, 다른 해면 「2025년 12월 13일」 (언어별) */
 export function markDate(ms, lang, now = Date.now()) {
   if (!Number.isFinite(ms) || ms <= 0) return '';

@@ -18,7 +18,7 @@ import { glossOf } from './study.js';
 import { loadTovIndex, tovWordOf } from './tov-local.js';
 import { carryActs, cleanActs, meetingText, newId } from './study.js';
 import { actLine as actText, checkAct, composeForm, formTemplate, headKey, headName, isBlankLine, isForm, pruneForm, readForm, sectionText, summaryLine } from './form.js';
-import { BODY_MAX, markDate, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
+import { BODY_MAX, groupMarks, markDate, cleanTags, NOTE_SORTS, setArchived, groupNotes, noteGroups, noteViewDefault, sortNotes } from './study.js';
 import { MEETING_TPLS, meetingTpl } from './meeting.js';
 import { hasFormat, initRich, sanitizeHtml } from './rich.js';
 import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFields, cleanPray, fieldsOf, iconName, listMarks, listNotes, nbStats, noteDay, prayStats, prayYear, setPrayStatus, tagKeys, marksIn, memosAt, noteLabel, notebooksOf, notesIn, rangesOf, segments, setMarks, setPart } from './study.js';
@@ -1136,8 +1136,14 @@ function renderMarks() {
     ...HL_COLORS.map(c => el('button', { type: 'button', class: `swatch hl-${c}`, 'aria-label': t('color_' + c), 'aria-pressed': String(markFilter.color === c), onclick: () => { markFilter = { color: markFilter.color === c ? '' : c, icon: '' }; renderMarks(); } })),
     ...[...new Set(Object.values(state.hl).map(m => m.i).filter(Boolean))].map(i => chip(i, markFilter.icon === i, () => { markFilter = { color: '', icon: markFilter.icon === i ? '' : i }; renderMarks(); })));
   const list = listMarks(state.hl, markFilter);
-  $('markList').replaceChildren(...(list.length ? list.slice(0, 300).map(m => el('button', { type: 'button', class: `mark-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: openRef(m) },
-    el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`, m.t ? el('small', { class: 'mark-date' }, markDate(m.t, state.lang)) : null), el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(x => `“${x[4]}”`).join(' · ')))) : [el('p', { class: 'small' }, t('marksEmpty'))]));
+  // 칠한 날짜별로 묶어 보여 줍니다 (많으면 연·월별, 그때는 줄마다 날짜)
+  const row = (m, showDate) => el('button', { type: 'button', class: `mark-row${m.c || m.p ? ' hl-' + (m.c || m.p[0][2]) : ''}`, onclick: openRef(m) },
+    el('span', { class: 'mark-ref' }, `${m.i ? m.i + ' ' : ''}${refLabel(m)}`, showDate && m.t ? el('small', { class: 'mark-date' }, markDate(m.t, state.lang)) : null),
+    el('span', { class: 'mark-text' }, m.c || !m.p ? m.x || '' : m.p.map(x => `“${x[4]}”`).join(' · ')));
+  const groups = groupMarks(list.slice(0, 300), state.lang);
+  $('markList').replaceChildren(...(list.length ? groups.flatMap(g => [
+    el('h4', { class: 'mark-group' }, el('span', {}, g.label || t('markNoDate')), el('small', {}, String(g.items.length))),
+    ...g.items.map(m => row(m, g.month))]) : [el('p', { class: 'small' }, t('marksEmpty'))]));
 }
 
 // ── 노트 쓰기
