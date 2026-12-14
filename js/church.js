@@ -7,7 +7,6 @@ import { el } from './dom.js';
 import { icon } from './icons.js';
 import { addDays, today } from './plans.js';
 import { state, t } from './store.js';
-import { memoryBox } from './memory-ui.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
 export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.memoryVerses);
@@ -114,7 +113,7 @@ export function churchCard() {
   // 줄 순서는 고정하고, 자료가 오는 대로 채웁니다 (없으면 그 줄은 숨김)
   const line = label => el('li', { hidden: true }, el('small', {}, t(label)), el('span', {}));
   const fill = (row, text) => { if (text) { row.lastChild.textContent = text; row.hidden = false; } };
-  const sermon = line('bulletinSermon'), event = line('evTitle'), memory = el('div', { class: 'mv-box', hidden: true });
+  const sermon = line('bulletinSermon'), event = line('evTitle');
   const link = (href, ic, label) => el('a', { class: 'cf-open', href, target: '_blank', rel: 'noopener' }, icon(ic, 15), t(label), icon('right', 14));
 
   const videos = el('div', { class: 'yt-box', hidden: true });
@@ -124,9 +123,6 @@ export function churchCard() {
   }).catch(() => {});
 
   if (c.bulletin) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
-  if (c.memoryVerses) loadMemory(c).then(d => {
-    memoryBox(c, d, now, memory);
-  }).catch(() => {});
   if (c.events) loadEvents(c).then(d => {
     const e = nextEvent(d.events || [], now);
     if (e) fill(event, `${md(e.start > now ? e.start : now)} · ${e.title}`);
@@ -137,7 +133,6 @@ export function churchCard() {
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub')))),
     el('ul', { class: 'cf-lines' }, sermon, event),
-    memory,
     videos,
     el('div', { class: 'cf-more' },
       c.bulletin ? link(`${c.bulletin.page}?lang=${state.lang}`, 'note', 'moreNews') : null,
