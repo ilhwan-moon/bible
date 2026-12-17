@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-17T03:16:05Z",
+"updated": "2026-12-17T10:01:49Z",
 "events": [
 {
 "start": "2026-12-05",
@@ -79,6 +79,11 @@
 "title": "수요 논의"
 },
 {
+"start": "2026-12-18",
+"end": "2026-12-19",
+"title": "LOCK IN YA<with Corona>"
+},
+{
 "start": "2026-12-19",
 "end": "2026-12-19",
 "title": "KR 13 - Shin, Jaehyun lunch"
@@ -129,11 +134,6 @@
 "title": "YA-JO"
 },
 {
-"start": "2027-01-02",
-"end": "2027-01-02",
-"title": "봉사회전체식사"
-},
-{
 "start": "2027-01-03",
 "end": "2027-01-03",
 "title": "Language-Specific Fathers/Mothers Fellowship (언어권별 회별모임)"
@@ -162,11 +162,6 @@
 "start": "2027-01-10",
 "end": "2027-01-10",
 "title": "SUN-P SHIN"
-},
-{
-"start": "2027-01-11",
-"end": "2027-01-16",
-"title": "Grand bible seminar / k-Shin/spa-jon/eng-E shin jong Keun>"
 },
 {
 "start": "2027-01-17",
@@ -234,11 +229,6 @@
 "title": "SUN-P SHIN"
 },
 {
-"start": "2027-02-11",
-"end": "2027-02-13",
-"title": "WCC leader retreat(fr thur night to sat morn)"
-},
-{
 "start": "2027-02-14",
 "end": "2027-02-14",
 "title": "Executive Meeting (임원모임)"
@@ -277,11 +267,6 @@
 "start": "2027-02-22",
 "end": "2027-02-22",
 "title": "San frac ch building enter celemony"
-},
-{
-"start": "2027-02-22",
-"end": "2027-02-26",
-"title": "pastor retreat(san fran)  // mon-celemony of Ch building)"
 },
 {
 "start": "2027-02-26",
@@ -374,11 +359,6 @@
 "title": "Executive Meeting (임원모임)"
 },
 {
-"start": "2027-04-12",
-"end": "2027-04-16",
-"title": "SAN ANTONIO - P SHIN"
-},
-{
 "start": "2027-04-18",
 "end": "2027-04-18",
 "title": "All Together Fellowship (모두회)"
@@ -409,11 +389,6 @@
 "title": "Executive Meeting (임원모임)"
 },
 {
-"start": "2027-05-10",
-"end": "2027-05-13",
-"title": "pastor retreat (KRC)"
-},
-{
 "start": "2027-05-15",
 "end": "2027-05-15",
 "title": "하계준비봉사"
@@ -432,11 +407,6 @@
 "start": "2027-05-23",
 "end": "2027-05-23",
 "title": "Cell Group Fellowship (구역모임)"
-},
-{
-"start": "2027-05-29",
-"end": "2027-05-31",
-"title": "Summer retreat west coast (santiago)"
 },
 {
 "start": "2027-06-06",
