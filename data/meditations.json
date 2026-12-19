@@ -1,7 +1,14 @@
 {
   "source": "https://jbch.org/ko/mcontent/list.php?cId=437",
-  "updated": "2026-12-18T21:13:51.872Z",
+  "updated": "2026-12-19T20:20:53.544Z",
   "items": [
+    {
+      "id": "5099084",
+      "title": "<모세의 종에서 하나님의 종으로>",
+      "date": "2026-12-20",
+      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13212.jpg",
+      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5099084&cId=437"
+    },
     {
       "id": "5095079",
       "title": "<생로병사의 여정>",
@@ -71,13 +78,6 @@
       "date": "2026-10-11",
       "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13112.png",
       "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5064853&cId=437"
-    },
-    {
-      "id": "5064846",
-      "title": "<고난에 대한 찬가>",
-      "date": "2026-10-04",
-      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13111.jpeg",
-      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5064846&cId=437"
     }
   ]
 }
