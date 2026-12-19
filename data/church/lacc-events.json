@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-18T13:53:52Z",
+"updated": "2026-12-19T02:12:03Z",
 "events": [
 {
 "start": "2026-12-05",
@@ -157,6 +157,11 @@
 "start": "2027-01-10",
 "end": "2027-01-10",
 "title": "SUN-P SHIN"
+},
+{
+"start": "2027-01-11",
+"end": "2027-01-16",
+"title": "GRAND BIBLE SEMINAR - P SHIN(JONG SHIN)"
 },
 {
 "start": "2027-01-17",
