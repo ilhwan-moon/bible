@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-19T02:12:03Z",
+"updated": "2026-12-19T14:11:47Z",
 "events": [
 {
 "start": "2026-12-05",
@@ -126,6 +126,11 @@
 {
 "start": "2027-01-02",
 "end": "2027-01-02",
+"title": "Father's group"
+},
+{
+"start": "2027-01-02",
+"end": "2027-01-02",
 "title": "YA-JO"
 },
 {
@@ -139,9 +144,29 @@
 "title": "SUN-P SHIN"
 },
 {
+"start": "2027-01-05",
+"end": "2027-01-05",
+"title": "Mother's group staff-P Shin"
+},
+{
 "start": "2027-01-07",
 "end": "2027-01-07",
-"title": "BIBLE STUDY"
+"title": "YA BIBLE STUDY"
+},
+{
+"start": "2027-01-08",
+"end": "2027-01-08",
+"title": "11구역모임"
+},
+{
+"start": "2027-01-09",
+"end": "2027-01-09",
+"title": "12,13구역 모임"
+},
+{
+"start": "2027-01-09",
+"end": "2027-01-09",
+"title": "Latino all together"
 },
 {
 "start": "2027-01-09",
@@ -161,7 +186,7 @@
 {
 "start": "2027-01-11",
 "end": "2027-01-16",
-"title": "GRAND BIBLE SEMINAR - P SHIN(JONG SHIN)"
+"title": "GRAND BIBLE SEMINAR - P SHIN(E JONG SHIN)"
 },
 {
 "start": "2027-01-17",
@@ -174,9 +199,19 @@
 "title": "SUN-P SHIN"
 },
 {
+"start": "2027-01-19",
+"end": "2027-01-19",
+"title": "개강 Bible study"
+},
+{
 "start": "2027-01-21",
 "end": "2027-01-21",
-"title": "BIBLE STUDY"
+"title": "YA BIBLE STUDY"
+},
+{
+"start": "2027-01-23",
+"end": "2027-01-23",
+"title": "Mother’s Group"
 },
 {
 "start": "2027-01-23",
@@ -199,14 +234,19 @@
 "title": "SUN-P JOEL"
 },
 {
+"start": "2027-01-26",
+"end": "2027-01-26",
+"title": "Bible study"
+},
+{
 "start": "2027-01-28",
 "end": "2027-01-28",
-"title": "BIBLE STUDY"
+"title": "YA BIBLE STUDY"
 },
 {
 "start": "2027-01-30",
 "end": "2027-01-30",
-"title": "YA-P SHIN"
+"title": "YA-JO"
 },
 {
 "start": "2027-01-31",
