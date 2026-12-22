@@ -25,7 +25,7 @@ import { HL_COLORS, ICONS, PRAY_STATUS, addPrayed, prayDays, prayTally, cleanFie
 import { addBookmarks } from './bookmarks.js';
 import { applyMemos, initMemo, openMemo } from './memo.js';
 import { bookName, refLabel, save, state, t } from './store.js';
-import { isView, showView, onView } from './views.js';
+import { holdPlace, isView, showView, onView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
 import { chapterQuestions, initQuestions, newQuestion, peek as peekQuestions, questionTag, renderQuestions } from './questions-ui.js';
 import { initListBar, pickGroup, setListBar, COMPACT } from './listbar.js';
@@ -1602,7 +1602,7 @@ export function initStudy(goTo, pastor) {
     $('noteDlg').close();
     if (isView('mine')) renderNotes();
   };
-  onNotes(() => { paintStudy(); if (isView('mine') && !$('noteDlg').open) renderNotes(); });
+  onNotes(() => { holdPlace(paintStudy); if (isView('mine') && !$('noteDlg').open) renderNotes(); });
   // 형광펜을 켜 두면: 마우스는 놓을 때, 터치는 고르기 손잡이를 다 옮기고 잠시 멈췄을 때 칠합니다
   const coarse = matchMedia('(pointer: coarse)').matches;
   document.addEventListener('selectionchange', () => {

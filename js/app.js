@@ -17,7 +17,7 @@ import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
 import { stopQuestionSync, syncQuestions } from './questions-store.js';
 import { editNote, initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
-import { isView, onView, paintViews, showView } from './views.js';
+import { holdPlace, isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
@@ -257,7 +257,7 @@ async function renderText(target) {
   $('text').append(stageHost);
   inkPeek(book, chapter, $('inkPeek'), stageHost.firstChild).finally(() => stageHost.remove()).then(list => {
     if (peekMine !== peekShown) return;
-    for (const x of list) {
+    holdPlace(() => { for (const x of list) {
       const row = $('text').querySelector(`.verse[data-v="${x.v}"]`);
       if (!row) continue;
       row.querySelector('.ink-near')?.remove();
@@ -265,7 +265,7 @@ async function renderText(target) {
       const box = el('div', { class: 'ink-near', role: 'button', tabindex: '0', title: t('inkPeekOpen'), onclick: open, onkeydown: e => { if (e.key === 'Enter') open(e); } });
       row.append(box);
       box.append(x.snip(Math.max(200, box.clientWidth - 2)));
-    }
+    } });
   });
   if (target?.v) restore(target); else reveal(target);
   shownAt = Date.now();
@@ -477,7 +477,7 @@ async function signedIn(u) {
   refreshFeedback();
   refreshPastor();
   refreshTovAdmin();
-  loadTovIndex().then(changed => { if (changed) paintStudy(); }).catch(() => {});
+  loadTovIndex().then(changed => { if (changed) holdPlace(paintStudy); }).catch(() => {});
   if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
   if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
