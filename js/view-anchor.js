@@ -11,3 +11,12 @@ export function anchorVerse(rows, line, atTop = false) {
 }
 /** 기준선: 머리글 아래 보이는 영역의 위에서 1/4 지점 */
 export const anchorLine = (headH, viewH) => headH + Math.max(0, viewH - headH) * 0.25;
+/**
+ * 본문을 다시 그리기 전에 지금 자리 기억: 방금 찾아온 절(flash)이 화면에 보이면 그 절, 없으면 기준선의 절과 화면 높이.
+ * 본문이 아직 없거나 맨 위에 있으면 null.
+ */
+export function spotOf(rows, line, atTop = false, flash = 0, viewH = Infinity) {
+  const seen = rows.some(r => r.v === flash && r.bottom > 0 && r.top < viewH);
+  const v = seen ? flash : anchorVerse(rows, line, atTop), row = rows.find(r => r.v === v);
+  return row ? { v, top: row.top } : null;
+}

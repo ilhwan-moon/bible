@@ -34,7 +34,7 @@ import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './find
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
-import { anchorLine, anchorVerse } from './view-anchor.js';
+import { anchorLine, anchorVerse, spotOf } from './view-anchor.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
 let auth = null, user = null, request = 0;
@@ -197,7 +197,14 @@ function reveal(verse) {
   setTimeout(() => row.classList.remove('flash'), 2200);
 }
 
+// 다시 그린 본문에서 보던 절을 같은 높이에 둡니다 (spot 은 아래 viewSpot 이 돌려준 자리)
+function restore({ v, top }) {
+  const row = $('text').querySelector(`[data-v="${v}"]`);
+  if (row) scrollBy(0, row.getBoundingClientRect().top - top);
+}
+
 let peekShown = 0;
+// target: 찾아갈 절 번호, 또는 다시 그려도 지킬 자리(viewSpot)
 async function renderText(target) {
   const mine = ++request;
   const { book, chapter, versions } = state;
@@ -207,7 +214,7 @@ async function renderText(target) {
   if (inkOn()) { ++peekShown; $('inkPeek').hidden = true; }
   if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
     $('status').textContent = ''; $('source').textContent = ''; $('external').replaceChildren();
-    renderInk(book, chapter, target);
+    renderInk(book, chapter, target?.v ?? target);
     paintMarks();
     renderPane(book, chapter);
     shownAt = Date.now(); clearTimeout(endTimer); setTimeout(checkEnd, 1500);
@@ -260,7 +267,7 @@ async function renderText(target) {
       box.append(x.snip(Math.max(200, box.clientWidth - 2)));
     }
   });
-  reveal(target);
+  if (target?.v) restore(target); else reveal(target);
   shownAt = Date.now();
   clearTimeout(endTimer);
   checkEnd();
@@ -400,12 +407,12 @@ $('prev').onclick = () => step(-1);
 $('next').onclick = () => step(1);
 // 읽기 ↔ 필기 전환: 지금 화면에 보이던 절을 기억했다가 바뀐 화면에서 같은 절로 갑니다 (장은 그대로)
 let carryVerse = 0;
-function viewVerse() {
-  const rows = [...document.querySelectorAll(inkOn() ? '#inkPage .iv[data-v]' : '#text .verse[data-v]')].map(n => {
-    const r = n.getBoundingClientRect(); return { v: +n.dataset.v, top: r.top, bottom: r.bottom };
-  });
-  return anchorVerse(rows, anchorLine(document.querySelector('header')?.offsetHeight || 0, innerHeight), scrollY < 8);
-}
+const viewRows = () => [...document.querySelectorAll(inkOn() ? '#inkPage .iv[data-v]' : '#text .verse[data-v]')].map(n => {
+  const r = n.getBoundingClientRect(); return { v: +n.dataset.v, top: r.top, bottom: r.bottom };
+});
+const viewLine = () => anchorLine(document.querySelector('header')?.offsetHeight || 0, innerHeight);
+const viewVerse = () => anchorVerse(viewRows(), viewLine(), scrollY < 8);
+const viewSpot = () => (isView('read') ? spotOf(viewRows(), viewLine(), scrollY < 8, Number(document.querySelector('#text .verse.flash, #inkPage .iv.flash')?.dataset.v || 0), innerHeight) : null);
 $('inkToggle').onclick = () => { carryVerse = viewVerse(); setInk(!inkOn()); };
 document.addEventListener('inkmode', () => { const v = carryVerse; carryVerse = 0; paintMarks(); renderText(v || undefined); });
 $('readMark').onclick = () => {
@@ -476,18 +483,26 @@ async function signedIn(u) {
   try {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
+    // 받는 동안 이미 읽고 있던 자리: 링크로 연 절(교회 소식 암송 말씀 등)이 다시 그리면서 1절로 돌아가지 않게
+    const place = { book: state.book, chapter: state.chapter, verse: state.verse }, spot = viewSpot(), drawn = viewRows().length > 0;
     Object.assign(state, clean(reconcile(state, remote, u.uid)));
-    if (linkedPassage) Object.assign(state, linkedPassage);
+    if (linkedPassage) Object.assign(state, place);
+    const same = state.book === place.book && state.chapter === place.chapter;
+    const back = !isView('read') ? null : same && drawn ? spot : state.verse > 1 ? state.verse : null;
+    const at = { book: state.book, chapter: state.chapter };
     seenAt = remote?.updatedAt || 0;
     save({ touch: false });
-    renderUI(); renderText();
+    renderUI(); renderText(back);
     refreshPastor(); // 계정의 교회 설정을 받은 뒤 단추 다시 보기
     await push();
     synced = true;
     syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
     syncQuestions(u.uid, auth.questionsApi(u.uid)).catch(() => renderAuth('syncFail'));
     setInkRemote(auth.inkApi(u.uid));
-    if (inkOn()) renderText();
+    if (inkOn()) { // 올리는 동안 장이나 화면을 옮겼을 수 있으니, 종이가 떠 있으면 지금 자리만 따릅니다
+      const stay = isView('read') && !viewRows().length && state.book === at.book && state.chapter === at.chapter;
+      renderText(viewSpot() || (stay ? back : null));
+    }
     setChurchCounter(auth.count);
     joinChurch();
   } catch { renderAuth(navigator.onLine ? 'syncFail' : 'offlineWait'); }
