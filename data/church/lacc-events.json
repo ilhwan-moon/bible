@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-21T02:06:25Z",
+"updated": "2026-12-22T01:26:31Z",
 "events": [
 {
 "start": "2026-12-09",
@@ -87,6 +87,13 @@
 "start": "2026-12-26",
 "end": "2026-12-26",
 "title": "YA-JO"
+},
+{
+"start": "2026-12-26",
+"end": "2026-12-26",
+"time": "13:00",
+"until": "14:00",
+"title": "멀린다/슈가 상담"
 },
 {
 "start": "2026-12-27",
@@ -327,11 +334,6 @@
 "start": "2027-03-14",
 "end": "2027-03-14",
 "title": "SUN-P SHIN"
-},
-{
-"start": "2027-03-15",
-"end": "2027-03-18",
-"title": "Small group seminar <3 language>"
 },
 {
 "start": "2027-03-20",
