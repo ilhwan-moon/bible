@@ -412,7 +412,7 @@ const viewRows = () => [...document.querySelectorAll(inkOn() ? '#inkPage .iv[dat
 });
 const viewLine = () => anchorLine(document.querySelector('header')?.offsetHeight || 0, innerHeight);
 const viewVerse = () => anchorVerse(viewRows(), viewLine(), scrollY < 8);
-const viewSpot = () => (isView('read') ? spotOf(viewRows(), viewLine(), scrollY < 8, Number(document.querySelector('#text .verse.flash, #inkPage .iv.flash')?.dataset.v || 0)) : null);
+const viewSpot = () => (isView('read') ? spotOf(viewRows(), viewLine(), scrollY < 8, Number(document.querySelector('#text .verse.flash, #inkPage .iv.flash')?.dataset.v || 0), innerHeight) : null);
 $('inkToggle').onclick = () => { carryVerse = viewVerse(); setInk(!inkOn()); };
 document.addEventListener('inkmode', () => { const v = carryVerse; carryVerse = 0; paintMarks(); renderText(v || undefined); });
 $('readMark').onclick = () => {
@@ -489,6 +489,7 @@ async function signedIn(u) {
     if (linkedPassage) Object.assign(state, place);
     const same = state.book === place.book && state.chapter === place.chapter;
     const back = !isView('read') ? null : same && drawn ? spot : state.verse > 1 ? state.verse : null;
+    const at = { book: state.book, chapter: state.chapter };
     seenAt = remote?.updatedAt || 0;
     save({ touch: false });
     renderUI(); renderText(back);
@@ -498,7 +499,10 @@ async function signedIn(u) {
     syncNotes(u.uid, auth.notesApi(u.uid)).catch(() => renderAuth('syncFail'));
     syncQuestions(u.uid, auth.questionsApi(u.uid)).catch(() => renderAuth('syncFail'));
     setInkRemote(auth.inkApi(u.uid));
-    if (inkOn()) renderText(viewSpot() || back);
+    if (inkOn()) { // 올리는 동안 장이나 화면을 옮겼을 수 있으니, 종이가 떠 있으면 지금 자리만 따릅니다
+      const stay = isView('read') && !viewRows().length && state.book === at.book && state.chapter === at.chapter;
+      renderText(viewSpot() || (stay ? back : null));
+    }
     setChurchCounter(auth.count);
     joinChurch();
   } catch { renderAuth(navigator.onLine ? 'syncFail' : 'offlineWait'); }

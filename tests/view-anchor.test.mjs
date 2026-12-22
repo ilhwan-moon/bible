@@ -21,6 +21,7 @@ test('기준선은 머리글 아래 1/4', () => assert.equal(anchorLine(60, 860)
 test('다시 그리기 전 자리: 방금 찾아온 절이 먼저, 없으면 기준선의 절, 맨 위면 없음', () => {
   assert.deepEqual(spotOf(rows(100, 10, -250), 200, false, 7), { v: 7, top: 350 });
   assert.deepEqual(spotOf(rows(100, 10, -250), 200), { v: 5, top: 150 });
+  assert.deepEqual(spotOf(rows(100, 10, -250), 200, false, 1, 800), { v: 5, top: 150 }); // 찾아온 절을 지나쳐 갔으면 지금 보는 절
   assert.equal(spotOf(rows(100, 10), 200, true), null);
   assert.equal(spotOf([], 200), null);
 });
