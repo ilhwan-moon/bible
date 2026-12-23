@@ -154,3 +154,17 @@ export function itemsOn(plan, d) {
   if (def) return def.items(d, plan.start);
   return churchReady[plan.id.slice(7)]?.[d] || [];
 }
+
+const infoCache = {};
+/** 카드에 보일 기간(일)과 하루 평균 장 수. 교회 일정표처럼 날짜가 미리 안 정해진 것은 null */
+export function planInfo(id) {
+  const def = PLANS.find(p => p.id === id);
+  if (!def) return null;
+  if (!infoCache[id]) {
+    const start = '2027-01-01', end = def.end(start), days = daysBetween(start, end) + 1;
+    let total = 0, readDays = 0;
+    for (let i = 0; i < days; i++) { const n = def.items(addDays(start, i), start).length; total += n; if (n) readDays++; }
+    infoCache[id] = { days, perDay: Math.max(1, Math.round(total / (readDays || 1))) };
+  }
+  return infoCache[id];
+}

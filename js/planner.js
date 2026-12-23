@@ -3,7 +3,7 @@ import { BOOKS } from './books.js';
 import { CHURCHES } from './config.js';
 import { bookGrid, heatmap, lineChart } from './charts.js';
 import { $, el, options } from './dom.js';
-import { choices, isPlanId, itemsOn, planName, prepare, today } from './plans.js';
+import { choices, isPlanId, itemsOn, planInfo, planName, prepare, today } from './plans.js';
 import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDone, stats, summary, top, topBooks, years } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { iconCounts } from './study.js';
@@ -14,7 +14,7 @@ import { churchTable, progressSummary } from './progress-sum.js';
 let go = () => {};
 let churchCounter = null; // 로그인했을 때 app.js 가 넣어 줍니다
 export const setChurchCounter = fn => { churchCounter = fn; };
-let year = null, picked = ''; // 고르기 전에는 아무것도 고르지 않은 상태
+let year = null, addOpen = false; // 읽기표 추가 칸을 사용자가 열어 두었는지
 
 const fmt = d => new Date(d + 'T12:00').toLocaleDateString(state.lang, { month: 'short', day: 'numeric', weekday: 'short' });
 const short = i => state.lang === 'ko' ? BOOKS[i][4] : bookName(i).length > 5 ? bookName(i).slice(0, 4) : bookName(i);
@@ -54,28 +54,49 @@ function card(plan, now) {
       el('p', { class: 'small' }, fill(t('catchUp'), { n: s.behind, k: extra })),
       s.missed.slice(-30).reverse().map(d => el('div', { class: 'missed-day' }, el('b', {}, fmt(d)), items(plan, d))))
       : now > s.start ? el('p', { class: 'small' }, t('missedNone')) : null,
-    el('button', { type: 'button', class: 'link', onclick: () => {
-      if (!confirm(t('planRemoveAsk'))) return;
+    el('button', { type: 'button', class: 'plan-remove', onclick: () => {
+      if (!confirm(fill(t('planRemoveAsk2'), { name: planName(plan.id, state.lang) }))) return;
       state.plans = state.plans.filter(p => planKey(p) !== planKey(plan));
       state.planGone = { ...state.planGone, [planKey(plan)]: Date.now() };
-      delete state.done[planKey(plan)];
+      delete state.done[planKey(plan)]; // 읽은 기록(log)·통계는 그대로 둡니다
       save(); render();
     } }, t('planRemove')));
+}
+
+/** 읽기표 한 장을 바로 추가 (카드의 시작 단추) */
+async function addPlan(id) {
+  const start = $('planStart').value;
+  if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
+  state.plans.push({ id, year: +year, start, added: Date.now() });
+  addOpen = false;
+  save();
+  await prepare(state.plans);
+  render();
+  
+  const note = $('planNotice');
+  note.textContent = t('planAdded');
+  note.hidden = false;
+  note.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
 }
 
 function renderAdd(now) {
   const mine = plansIn(state, year);
   const open = choices(state.church).filter(c => !mine.some(p => p.id === c.id));
   $('planAddBox').hidden = mine.length >= MAX_PLANS || !open.length;
-  $('planAddBox').open = !mine.length; // 아직 없으면 펼쳐서, 있으면 접어 둠
+  $('planAddBox').open = !mine.length || addOpen; // 아직 없으면 펼쳐서, 있으면 눌렀을 때만 펼침
   $('planMax').hidden = mine.length < MAX_PLANS;
-  if (!open.some(c => c.id === picked)) picked = '';
-  $('planCards').replaceChildren(...open.map(c => el('button', { type: 'button', role: 'radio', class: 'plan-opt', 'aria-checked': String(c.id === picked), onclick: () => { picked = c.id; renderAdd(now); } },
-    el('b', {}, c.name[state.lang]), el('small', {}, t('planDesc_' + c.id.replace(/:.*/, '')) || ''))));
-  $('planAdd').disabled = !picked;
+  $('planHow').hidden = mine.length > 0;
   $('planStart').min = `${year}-01-01`;
   $('planStart').max = `${year}-12-31`;
   if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`;
+  $('planCards').replaceChildren(...open.map(c => {
+    const info = planInfo(c.id);
+    return el('div', { class: 'plan-opt' },
+      el('b', {}, c.name[state.lang]),
+      info ? el('span', { class: 'plan-len' }, fill(t(info.days ? 'planPerDay' : 'planPerDayOpen'), { days: info.days, n: info.perDay })) : null,
+      el('small', {}, t('planDesc_' + c.id.replace(/:.*/, '')) || ''),
+      el('button', { type: 'button', class: 'primary plan-begin', onclick: () => addPlan(c.id) }, t('planBegin')));
+  }));
 }
 
 function render() {
@@ -174,10 +195,13 @@ function renderRecords() {
     ...(hl || notes ? [el('p', { class: 'small' }, fill(t('recordsMarks'), { h: hl, n: notes }))] : []));
 }
 
-export async function openPlanner() {
+export async function openPlanner(focusAdd = false) {
   year ??= today().slice(0, 4);
+  $('planNotice').hidden = true;
+  if (focusAdd === true) addOpen = true; // 「읽기표 시작하기」로 왔으면 추가 칸을 펼쳐 보여 줌
   showView('progress');
   render();
+  if (focusAdd === true) requestAnimationFrame(() => $('planAddBox').scrollIntoView?.({ block: 'start' }));
   await prepare(state.plans); // 교회 일정표를 받은 뒤 다시 그림
   if (isView('progress')) render();
 }
@@ -196,13 +220,5 @@ export function initPlanner(onGo) {
   go = onGo;
   $('planYear').onchange = e => { year = e.target.value; render(); };
   $('recordsScope').onchange = renderRecords;
-  $('planAdd').onclick = async () => {
-    const id = picked, start = $('planStart').value;
-    if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
-    state.plans.push({ id, year: +year, start, added: Date.now() });
-    picked = '';
-    save();
-    await prepare(state.plans);
-    render();
-  };
+  $('planAddBox').ontoggle = e => { addOpen = e.target.open; };
 }

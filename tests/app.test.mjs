@@ -593,3 +593,18 @@ test('노트 날짜별 묶기: 같은 날끼리, 많으면 연·월별', async (
   assert.equal(noteViewDefault('study').group, 'group');
   assert.equal(noteViewDefault('prayer').group, '');
 });
+
+test('읽기표 카드: 기간과 하루 분량을 보여 주고 교회 일정표는 null', async () => {
+  const { planInfo } = await import('../js/plans.js');
+  assert.deepEqual(planInfo('canon'), { days: 365, perDay: 3 });
+  assert.equal(planInfo('bible90').days, 90);
+  assert.equal(planInfo('bible90').perDay, 13);
+  assert.equal(planInfo('church:x'), null);
+  for (const p of PLANS) { const i = planInfo(p.id); assert.ok(i.days > 0 && i.perDay >= 1, p.id); }
+});
+
+test('읽기표 도움말·안내 문구가 한·영·스 모두 있다', async () => {
+  const { T } = await import('../js/i18n.js');
+  for (const l of ['ko', 'en', 'es']) for (const k of ['planStartBtn', 'planBegin', 'planAddMore', 'planHow', 'planAdded', 'planRemoveAsk2', 'todayNoPlan2', 'planPerDay', 'planPerDayOpen']) assert.ok(T[l][k], `${l}.${k}`);
+  assert.ok(T.ko.planRemoveAsk2.includes('{name}') && T.ko.planRemoveAsk2.includes('기록'));
+});
