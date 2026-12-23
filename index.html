@@ -393,14 +393,15 @@
 <section id="planner" class="view page" hidden>
   <div class="row-head"><h2 data-t="myPlans">내 읽기표</h2><label class="inline year-pick"><span data-t="year">연도</span><select id="planYear"></select></label></div>
   <p id="churchToday" class="church-today" hidden></p>
-  <p id="planEmpty" class="small" data-t="planEmpty"></p>
+  <p id="planEmpty" class="plan-empty" data-t="planEmpty"></p>
+  <p id="planNotice" class="plan-notice" role="status" hidden></p>
   <div id="planList"></div>
   <section id="churchTable" class="card" hidden></section>
   <details id="planAddBox" class="plan-add">
-    <summary data-t="planChoose">읽기표 고르기</summary>
-    <div id="planCards" class="plan-cards" role="radiogroup"></div>
-    <label><span data-t="planStart">시작일</span><input id="planStart" type="date"></label>
-    <button id="planAdd" type="button" class="primary" data-t="planAdd" data-icon="plus" data-icon-size="18">읽기표 추가</button>
+    <summary data-t="planAddMore">읽기표 추가하기</summary>
+    <p id="planHow" class="small plan-how" data-t="planHow"></p>
+    <label class="plan-start"><span data-t="planStartHint">시작일</span><input id="planStart" type="date"></label>
+    <div id="planCards" class="plan-cards"></div>
   </details>
   <p id="planMax" class="small" data-t="planMax"></p>
   <h2 data-t="sumTitle">읽은 기록</h2>

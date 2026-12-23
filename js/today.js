@@ -91,13 +91,13 @@ export async function renderToday() {
   const foot = el('div', { class: 'streak' }, icon('flame', 16), el('span', {}, el('b', {}, fill(t('days'), { n: st.streak })), ` ${t('streak')} · ${t('thisWeek')} `, el('b', {}, `${st.week}${t('chapterUnit')}`)));
   const head = el('div', { class: 'cf-head rd-head' }, el('span', { class: 'cf-badge' }, icon('cal', 20)),
     el('div', { class: 'cf-name' }, el('h3', {}, t('weekReading')), el('small', { class: 'rd-plans' })),
-    el('button', { type: 'button', class: 'cf-open', onclick: openPlanner }, t('plans'), icon('right', 14)));
+    el('button', { type: 'button', class: 'cf-open', onclick: () => openPlanner() }, t('plans'), icon('right', 14)));
   const week = card('', head, el('p', { class: 'small' }, t('loading')));
   const active = state.plans.filter(p => p.start <= addDays(start, 6) && planEnd(p) >= start);
   if (!active.length) {
     ringBox.replaceWith(miniRing(Math.min(1, st.chapters / 1189)));
-    week.replaceChildren(head, el('div', { class: 'empty-plan' }, el('p', {}, t('todayNoPlan')),
-      el('button', { type: 'button', class: 'btn pri', onclick: openPlanner }, t('planChoose'))), foot);
+    week.replaceChildren(head, el('div', { class: 'empty-plan' }, el('p', {}, t('todayNoPlan2')),
+      el('button', { type: 'button', class: 'btn pri big-start', onclick: () => openPlanner(true) }, icon('plus', 22), t('planStartBtn'))), foot);
   } else prepare(active).then(() => {
     head.querySelector('.rd-plans').textContent = active.map(p => planName(p.id, state.lang)).join(' · ');
     const sm = summary(state, active[0], now);
