@@ -34,9 +34,9 @@ export function initReadBar() {
   btn.onclick = () => setTools(!toolsOpen());
   addEventListener('scroll', onScroll, { passive: true });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && toolsOpen() && $('quickSuggest').hidden) { setTools(false); btn.focus(); } });
-  // 패널 밖(본문·아래 탭)을 누르거나, 패널 안에서 책갈피·최근 장·찾기 결과를 고르면 닫습니다
+  // 패널 밖(본문·아래 탭)을 누르거나, 패널 안에서 책갈피·최근 장·찾기 결과를 고르거나 필기로 바꾸면 닫습니다 (필기 도구막대를 가리지 않게)
   document.addEventListener('pointerdown', e => { if (toolsOpen() && !e.target.closest('header')) setTools(false); });
-  $('readMore').addEventListener('click', e => { if (e.target.closest('.bookmark-tab,.recent-link,.quick-suggest .chip')) setTools(false); });
+  $('readMore').addEventListener('click', e => { if (e.target.closest('.bookmark-tab,.recent-link,.quick-suggest .chip,#inkToggle')) setTools(false); });
   COMPACT.addEventListener('change', () => { setTools(false); showTabs(); });
   new MutationObserver(() => { if (!isRead()) { setTools(false); showTabs(); } }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
 }
