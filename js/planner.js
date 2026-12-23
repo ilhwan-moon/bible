@@ -65,6 +65,8 @@ function card(plan, now) {
 
 /** 읽기표 한 장을 바로 추가 (카드의 시작 단추) */
 async function addPlan(id) {
+  const now = today();
+  if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`; // 날짜를 지웠으면 기본값으로
   const start = $('planStart').value;
   if (!isPlanId(id) || !start.startsWith(year) || state.plans.some(p => p.id === id && p.year === +year) || plansIn(state, year).length >= MAX_PLANS) return;
   state.plans.push({ id, year: +year, start, added: Date.now() });
@@ -72,7 +74,6 @@ async function addPlan(id) {
   save();
   await prepare(state.plans);
   render();
-  
   const note = $('planNotice');
   note.textContent = t('planAdded');
   note.hidden = false;
