@@ -1514,3 +1514,21 @@ body.note-docked .sel-put{padding:0 12px}
   body.note-docked .toast{left:calc(var(--sel-left,0px) + var(--sel-w,50vw) / 2);max-width:calc(var(--sel-w,50vw) - 24px)}
 }
 @media (min-width:700px) and (max-width:899px){#noteDlg.docked #noteDlgIcon{display:none}#noteDlg.docked .ne-dock span:last-child{display:none}}
+
+/* 읽기표 시작·추가·빼기: 큰 글씨, 큰 단추 (어르신도 쉽게) */
+.empty-plan p{font-size:17px;line-height:1.5}
+.empty-plan .big-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 28px;font-size:19px;font-weight:700;border-radius:18px}
+.plan-empty{font-size:17px;line-height:1.5;margin:8px 0}
+.plan-notice{background:var(--surface-2);border-radius:14px;padding:12px 16px;font-size:16px;font-weight:600;margin:8px 0}
+.plan-add summary{font-size:18px;font-weight:700;min-height:48px;display:flex;align-items:center;cursor:pointer}
+.plan-how{font-size:16px;line-height:1.55;margin:4px 0 12px}
+.plan-start{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:16px;margin:0 0 12px}
+.plan-start input{min-height:44px;font-size:17px}
+.plan-cards{display:grid;gap:12px;grid-template-columns:1fr}
+.plan-opt{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;padding:14px 16px;background:var(--surface-2,transparent);border:1px solid var(--line)}
+.plan-opt b{font-size:18px}
+.plan-opt .plan-len{font-size:16px;font-weight:650;color:var(--accent)}
+.plan-opt small{font-size:15px;line-height:1.45;color:var(--muted)}
+.plan-opt .plan-begin{min-height:50px;font-size:17px;font-weight:700;border-radius:14px;margin-top:6px}
+.plan-remove{display:block;width:100%;min-height:48px;margin-top:12px;font-size:16px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted)}
+@media(min-width:700px){.plan-cards{grid-template-columns:1fr 1fr}}
