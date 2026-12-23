@@ -1515,6 +1515,37 @@ body.note-docked .sel-put{padding:0 12px}
 }
 @media (min-width:700px) and (max-width:899px){#noteDlg.docked #noteDlgIcon{display:none}#noteDlg.docked .ne-dock span:last-child{display:none}}
 
+/* ───── 읽기 화면 한 줄 머리 (휴대폰): 본문을 더 넓게 ─────
+   위: ‹ 장 › 도구 설정 한 줄만. 책갈피·최근 장·찾기·글자 크기·뜻·필기는 '도구' 패널(머리 아래로 겹쳐 열림, 본문 자리를 밀지 않음).
+   아래로 읽으면 패널이 닫히고 아래 탭이 내려가며, 위로 올리면 탭이 다시 나옵니다. 넓은 화면은 예전 그대로. */
+.tools-btn,.read-help{display:none}
+.tabbar{transition:transform .22s ease}
+@media (prefers-reduced-motion:reduce){.tabbar{transition:none}}
+@media (max-width:560px){
+  body[data-view=read] header{padding:calc(4px + env(safe-area-inset-top)) 12px 4px}
+  .where-row{grid-template-columns:44px minmax(0,1fr) 44px 44px 44px;gap:2px}
+  .where-row .ibtn{width:44px;height:44px;min-width:44px;min-height:44px}
+  .where-row .wide-only{display:none}
+  .where-row .where{padding:0 4px;font-size:clamp(15px,4.6vw,19px)}
+  .tools-btn{display:grid}
+  body.tools-open .tools-btn{background:var(--accent);color:var(--on-accent)}
+  .read-more{display:none}
+  body.tools-open[data-view=read] .read-more{display:block;position:absolute;left:0;right:0;top:100%;padding:2px 16px 10px;background:var(--bg);border-bottom:1px solid var(--line);box-shadow:0 14px 22px -14px rgba(0,0,0,.3);max-height:calc(100dvh - 140px);overflow-y:auto;overscroll-behavior:contain}
+  .read-help{display:grid;width:44px;height:44px;min-width:44px;min-height:44px;margin:4px 0 0 auto}
+  /* 도구 패널 안의 누르는 자리는 모두 44px 이상 */
+  .bookmark-add,.bookmark-tab{min-height:44px}
+  .recent-link{min-height:44px;min-width:44px;padding:6px 8px;display:inline-grid;place-items:center}
+  .quick-find{height:44px}
+  .rtools .chip,.rtools .seg-chip,.rtools .sel-chip{height:44px;min-height:44px}
+  .sel-chip select{height:44px}
+  .seg-chip button{height:44px;width:44px}
+  /* 장 제목 머리말도 낮춰 본문이 일찍 시작하게 */
+  .chapter-title{padding:12px 8px 8px}
+  .chapter-title .no{font-size:52px}
+  body[data-view=read].tabs-away .tabbar{transform:translateY(100%)}
+}
+@media (max-width:560px){#hlAuto{min-width:44px}}
+
 /* 읽기표 시작·추가·빼기: 큰 글씨, 큰 단추 (어르신도 쉽게) */
 .empty-plan p{font-size:17px;line-height:1.5}
 .empty-plan .big-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 28px;font-size:19px;font-weight:700;border-radius:18px}

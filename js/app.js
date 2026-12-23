@@ -34,6 +34,7 @@ import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './find
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
+import { initReadBar } from './read-bar.js';
 import { anchorLine, anchorVerse, spotOf } from './view-anchor.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
@@ -338,6 +339,7 @@ addEventListener('keydown', e => {
 });
 
 $('where').onclick = openFinder;
+initReadBar();
 // 아래 탭
 for (const b of $('tabbar').querySelectorAll('[data-view]')) b.onclick = () => {
   const v = b.dataset.view;
