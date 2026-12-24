@@ -96,6 +96,7 @@ ok('관리자 답하기(다른 교회)', st(await patch(owner,'adm2',{thread:[{f
 ok('관리자 질문 본문 고치기', st(await patch(owner,'adm1',{text:'고친 질문'}))===200);
 ok('관리자 질문자 정보(owner 문서) 읽기 거절', st(await call(owner,'GET',`${B}/pastorQuestions/adm1/owner/A`))!==200);
 ok('관리자도 비공개 글에 이름 넣기 거절', st(await patch(owner,'adm1',{name:'노출',showName:true}))!==200);
+ok('관리자가 대화를 두 개 이상 늘리기 거절', st(await patch(owner,'adm1',{thread:[{from:'pastor',by:'관',text:'a',at:1},{from:'pastor',by:'관',text:'b',at:2}]}))!==200);
 ok('관리자 빈 질문 거절', st(await patch(owner,'adm1',{text:''}))!==200);
 ok('관리자가 질문자 신원 필드 추가 거절', st(await patch(owner,'adm1',{notified:true}))!==200);
 ok('목사님이 다른 교회 질문에 답 거절', st(await patch(pastor,'adm2',{thread:[{from:'pastor',by:'목사',text:'x',at:9}],answer:'x',answeredAt:9,answeredBy:'목사'}))!==200);
@@ -112,6 +113,8 @@ ok('목사님 휴지통 읽기 거절', st(await call(pastor,'GET',`${B}/pastorT
 ok('비로그인 휴지통 읽기 거절', st(await call(null,'GET',`${B}/pastorTrash/adm1`))!==200);
 ok('관리자 휴지통 읽기', st(await call(owner,'GET',`${B}/pastorTrash/adm1`))===200);
 const restore=t=>commit(t,[{update:{name:`${R}/pastorQuestions/adm1`,fields:data}},{delete:`${R}/pastorTrash/adm1`}]);
+const tampered={...data,visibility:{stringValue:'public'},showName:{booleanValue:true},name:{stringValue:'노출'}};
+ok('관리자도 휴지통 내용과 다르게 되돌리기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/adm1`,fields:tampered}},{delete:`${R}/pastorTrash/adm1`}]))!==200);
 ok('목사님 되돌리기 거절', st(await restore(pastor))!==200);
 ok('관리자 되돌리기', st(await restore(owner))===200);
 ok('되돌린 뒤 원본 있음', st(await call(owner,'GET',`${B}/pastorQuestions/adm1`))===200);

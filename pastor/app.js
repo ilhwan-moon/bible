@@ -65,9 +65,8 @@ function card(item, api, me, starred) {
       const now = index < 0 ? item.text : thread[index].text;
       const text = prompt('내용을 고쳐 주세요.', now);
       if (text === null || text === now) return;
-      const fields = editFields(item, index, text);
-      if (!fields) return status($('inboxStatus'), '내용이 비었거나 너무 깁니다.');
-      save(b, () => api.edit(item, index < 0 ? 'question' : 'message', fields), '고쳤습니다.');
+      if (!editFields(item, index, text)) return status($('inboxStatus'), '내용이 비었거나 너무 깁니다.');
+      save(b, () => api.edit(item, index, text), '고쳤습니다.');
     };
     return b;
   };
@@ -147,7 +146,7 @@ function paintInbox(s, api) {
     .map(([value, label]) => el('option', { value }, label)));
   if (![...$('church').options].some(o => o.value === filter.church)) filter.church = 'mine';
   $('church').value = filter.church;
-  if (!me.admin && filter.tab === 'trash') filter.tab = 'waiting';
+  if (me.admin ? filter.tab === 'star' : filter.tab === 'trash') filter.tab = 'waiting';
   const view = tab => (tab === 'trash' ? (s.trash || []) : pick(s.questions, { ...filter, tab, mine: me.church, stars: s.stars }));
   for (const b of $('tabs').querySelectorAll('button')) {
     b.hidden = me.admin ? b.dataset.tab === 'star' : b.dataset.tab === 'trash';
@@ -164,6 +163,7 @@ function paintInbox(s, api) {
         el('p', { class: 'body' }, item.text), el('div', { class: 'acts' }, back)));
     });
     $('copyAll').hidden = true;
+    if (s.error === 'trash') return $('questions').replaceChildren(empty('휴지통을 불러오지 못했습니다', '권한 규칙 게시와 인터넷 연결을 확인해 주세요.', true));
     return $('questions').replaceChildren(...(rows.length ? rows : [empty('휴지통이 비었습니다', '지운 질문이 여기에 보관됩니다.')]));
   }
   const items = view(filter.tab);
@@ -246,20 +246,28 @@ async function start() {
     star: (id, on) => (on ? f.setDoc(f.doc(stars(), id), { at: Date.now() }) : f.deleteDoc(f.doc(stars(), id))),
     // 관리자가 한 일은 platformAudit 에 남깁니다 (무엇을·어느 질문에·언제만. 질문·답변 내용은 적지 않음)
     reply: (item, message) => {
-      const fields = { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by };
+      const fields = { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by }; // 덧붙이기라 그 사이 온 추가 질문을 지우지 않음
       if (!last?.admin) return f.updateDoc(doc(item.id), fields);
-      const b = f.writeBatch(db); b.update(doc(item.id), { thread: [...(item.thread || []), message], answer: message.text, answeredAt: message.at, answeredBy: message.by }); audit(b, 'reply', item.id, item.church); return b.commit();
+      const b = f.writeBatch(db); b.update(doc(item.id), fields); audit(b, 'reply', item.id, item.church); return b.commit();
     },
     hide: item => {
       const fields = { visibility: 'private', name: '', showName: false };
       if (!last?.admin) return f.updateDoc(doc(item.id), fields);
       const b = f.writeBatch(db); b.update(doc(item.id), fields); audit(b, 'unpublish', item.id, item.church); return b.commit();
     },
-    edit: (item, kind, fields) => { const b = f.writeBatch(db); b.update(doc(item.id), fields); audit(b, 'edit-' + kind, item.id, item.church); return b.commit(); },
-    trash: item => {
-      const { id, ...data } = item, b = f.writeBatch(db);
-      b.set(f.doc(trash, id), { ...data, trashedAt: Date.now() }); b.delete(doc(id)); audit(b, 'trash', id, item.church); return b.commit();
-    },
+    // 고치기·휴지통은 서버의 최신 글을 다시 읽어 처리합니다 (그 사이 온 추가 질문을 덮어쓰거나 빠뜨리지 않게)
+    edit: (item, index, text) => f.runTransaction(db, async tx => {
+      const ref = doc(item.id), snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('gone');
+      const fields = editFields({ ...snap.data(), id: item.id }, index, text);
+      if (!fields) throw new Error('invalid');
+      tx.update(ref, fields); audit(tx, index < 0 ? 'edit-question' : 'edit-message', item.id, item.church);
+    }),
+    trash: item => f.runTransaction(db, async tx => {
+      const ref = doc(item.id), snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('gone');
+      tx.set(f.doc(trash, item.id), { ...snap.data(), trashedAt: Date.now() }); tx.delete(ref); audit(tx, 'trash', item.id, item.church);
+    }),
     restore: item => {
       const { id, trashedAt, ...data } = item, b = f.writeBatch(db);
       b.set(doc(id), data); b.delete(f.doc(trash, id)); audit(b, 'restore', id, item.church); return b.commit();

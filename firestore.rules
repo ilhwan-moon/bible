@@ -98,10 +98,12 @@ service cloud.firestore {
       // 최상위 관리자(앱 주인 한 명): 모든 질문을 읽고, 답하고, 고치고, 지웁니다. 지우기 전에 pastorTrash 로 옮겨 되돌릴 수 있게 합니다.
       // 질문자 신원(owner 하위 문서)은 관리자도 읽지 못합니다
       allow update: if owner() && changed(['text', 'passage', 'thread', 'answer', 'answeredAt', 'answeredBy', 'visibility', 'name', 'showName'])
-        && request.resource.data.thread.size() <= 60 && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
+        && request.resource.data.thread.size() >= resource.data.thread.size() && request.resource.data.thread.size() <= resource.data.thread.size() + 1 && request.resource.data.thread.size() <= 60
+        && request.resource.data.answer is string && request.resource.data.answer.size() <= 4000 && request.resource.data.text.size() > 0 && request.resource.data.text.size() <= 2000
         && request.resource.data.visibility in ['private', 'public']
         && (request.resource.data.visibility == 'public' || (request.resource.data.name == '' && request.resource.data.showName == false));
-      allow create: if owner() && exists(/databases/$(database)/documents/pastorTrash/$(id)); // 휴지통에서 되돌리기
+      allow create: if owner() && exists(/databases/$(database)/documents/pastorTrash/$(id)) // 휴지통에서 되돌리기: 보관된 내용 그대로만
+        && request.resource.data.diff(get(/databases/$(database)/documents/pastorTrash/$(id)).data).affectedKeys().hasOnly(['trashedAt']);
       allow delete: if mine() || owner();
       // 소유 표시: 질문을 처음 만들 때 본인 것만. 목사님을 포함해 다른 사람은 읽지 못합니다
       match /owner/{uid} {
