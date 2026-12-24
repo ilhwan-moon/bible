@@ -4,13 +4,13 @@ import { OWNER_UID } from '../js/config.js';
 import { isWaiting } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
 
-const blank = () => ({ user: null, admin: false, pastor: null, questions: [], stars: [], pastors: [], error: '' }); // pastor: null=확인 중, false=미등록, {name, church}
+const blank = () => ({ user: null, admin: false, pastor: null, questions: [], loaded: false, stars: [], pastors: [], error: '' }); // pastor: null=확인 중, false=미등록, {name, church}
 
 /** api: watchPastor(email, next, fail) · watchQuestions(church, next, fail) · watchStars(email, next, fail) · watchPastors(next, fail) 는 구독 해제 함수를 돌려줍니다 */
 export function createGate(api, render) {
   let s = blank(), turn = 0, stops = [], inbox = []; // inbox: 등록이 확인된 동안의 구독
   let church = '';
-  const closeInbox = () => { inbox.forEach(stop => stop()); inbox = []; church = ''; s.questions = []; s.stars = []; };
+  const closeInbox = () => { inbox.forEach(stop => stop()); inbox = []; church = ''; s.questions = []; s.loaded = false; s.stars = []; };
   const emit = () => render({ ...s, view: view(s) });
 
   function setUser(user) {
@@ -34,7 +34,7 @@ export function createGate(api, render) {
         church = s.pastor.church;
         // 구독을 닫은 뒤 늦게 도착한 응답은 버립니다
         let open = true;
-        const keep = key => live(list => { if (open) s[key] = list; });
+        const keep = key => live(list => { if (open) { s[key] = list; if (key === 'questions') s.loaded = true; } }); // loaded: 첫 목록이 온 뒤부터 '질문 없음'을 말할 수 있음
         const fail = live(() => { if (open) { s.questions = []; s.error = 'questions'; } });
         const subs = [api.watchQuestions(church, keep('questions'), fail), api.watchStars(email, keep('stars'), live(() => { if (open) s.error = 'stars'; }))];
         inbox = [() => { open = false; subs.forEach(stop => stop()); }];

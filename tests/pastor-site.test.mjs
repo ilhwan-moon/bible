@@ -115,3 +115,27 @@ test('답변 사이트: 순서·탭·교회 거르기·화면 연결', () => {
   const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');
   for (const [, id] of app.matchAll(/\$\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
+
+test('답변 사이트: 첫 목록이 오기 전에는 loaded=false (질문 없음이라고 말하지 않음)', () => {
+  const f = fake();
+  f.gate.setUser(user());
+  f.subs.pastor[0].next(me);
+  assert.equal(f.state().loaded, false);
+  f.subs.questions[0].next([]);
+  assert.equal(f.state().loaded, true);
+  f.subs.pastor[0].next(false);
+  assert.equal(f.state().loaded, false);
+});
+
+test('답변 사이트: 어르신도 읽고 누르기 쉬운 크기·다크 모드·임시 저장 점검', () => {
+  const css = readFileSync(new URL('../pastor/style.css', import.meta.url), 'utf8');
+  const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');
+  assert.match(css, /body\{[^}]*font:(1[7-9]|[2-9]\d)px/);
+  assert.match(css, /button,input,textarea,select\{[^}]*min-height:(4[4-9]|[5-9]\d)px/);
+  assert.match(css, /\.small\{font-size:(1[5-9]|[2-9]\d)px/);
+  assert.match(css, /prefers-color-scheme:dark/);
+  assert.match(css, /viewport|\*\{box-sizing:border-box;min-width:0\}/); // 긴 글이 화면 밖으로 밀지 않게
+  assert.doesNotMatch(css, /nowrap/);
+  assert.match(app, /localStorage/); // 임시 저장
+  assert.match(app, /store\.clear\(\)/); // 로그아웃하면 지움
+});
