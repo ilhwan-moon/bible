@@ -170,6 +170,7 @@ function render(s, api) {
   const uid = s.user?.uid || '';
   if (s.pastor === false) { drafts.clear(); store.clear(); cards.clear(); opened.clear(); } // 등록이 삭제되면 쓰던 답도 지웁니다
   if (uid !== who) {
+    if (who) store.clear(); // 세션 만료·계정 전환으로 바뀌어도 이전 계정의 임시 저장 글을 남기지 않음
     who = uid; session++; drafts.clear(); cards.clear(); opened.clear();
     Object.assign(filter, { tab: 'waiting', church: 'mine' });
     $('addForm').reset(); status($('adminStatus'), ''); status($('inboxStatus'), '');
