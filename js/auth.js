@@ -1,4 +1,5 @@
 import { FIREBASE_CONFIG, VAPID_KEY } from './config.js';
+import { finishRedirect, guardInApp, signIn } from './login.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 export const authReady = Boolean(FIREBASE_CONFIG);
@@ -12,11 +13,11 @@ export async function initAuth(onChange) {
   const db = f.getFirestore(app);
   const ref = uid => f.doc(db, 'users', uid); // 본인만 읽고 씀 (firestore.rules)
   const api = {
-    login: () => a.signInWithPopup(auth, new a.GoogleAuthProvider()),
+    login: () => (guardInApp() ? Promise.resolve() : signIn(a, auth)),
     logout: () => a.signOut(auth),
     pull: async uid => (await f.getDoc(ref(uid))).data()?.state || null,
     push: (uid, state) => f.setDoc(ref(uid), { state }),
-    listen: () => a.onAuthStateChanged(auth, onChange),
+    listen: () => { finishRedirect(a, auth); return a.onAuthStateChanged(auth, onChange); },
     // 교회별 「오늘 N명이 읽었어요」: 사람마다 하루 한 번만 셉니다. 누가 읽었는지는 본인만 볼 수 있습니다 (firestore.rules)
     join: (church, date, uid) => f.runTransaction(db, async tx => {
       const dayRef = f.doc(db, 'churches', church, 'days', date), me = f.doc(dayRef, 'readers', uid);

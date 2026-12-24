@@ -2,6 +2,7 @@ import { CHURCHES, FIREBASE_CONFIG } from '../js/config.js';
 import { $, el } from '../js/dom.js';
 import { PQ_ANSWER_MAX, PQ_THREAD_MAX, askChurchName, askShareText, askState, makeMessage } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
+import { finishRedirect, guardInApp, signIn } from '../js/login.js';
 import { createGate, editFields, pick } from './core.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
@@ -274,7 +275,7 @@ async function start() {
     },
   };
   const gate = createGate(api, s => render(s, api));
-  $('login').onclick = () => a.signInWithPopup(auth, new a.GoogleAuthProvider()).catch(() => status($('message'), '로그인하지 못했습니다.'));
+  $('login').onclick = () => (guardInApp() ? Promise.resolve() : signIn(a, auth)).catch(() => status($('message'), '로그인하지 못했습니다.'));
   $('logout').onclick = () => { store.clear(); drafts.clear(); a.signOut(auth); };
   for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { filter.tab = b.dataset.tab; status($('inboxStatus'), ''); render(last, api); };
   $('church').onchange = () => { filter.church = $('church').value; render(last, api); };
@@ -291,6 +292,8 @@ async function start() {
       say(`${name}님을 등록했습니다.`);
     } catch { say('등록하지 못했습니다.'); }
   };
+  guardInApp({ auto: true }); // 카톡 등에서 열면 바로 외부 브라우저로 넘기고, 안 되면 큰 글씨 안내
+  finishRedirect(a, auth);
   a.onAuthStateChanged(auth, gate.setUser);
 }
 
