@@ -63,7 +63,7 @@ ok('같은 교회 다른 승인자 비공개 읽기 거절', st(await call(A2,'G
 ok('타 교회 목사 비공개 읽기 거절', st(await call(far,'GET',`${B}/pastorQuestions/p1`))!==200);
 ok('그 교회 목사 비공개 읽기', st(await call(pastor,'GET',`${B}/pastorQuestions/p1`))===200);
 ok('본인 비공개 읽기', st(await call(A,'GET',`${B}/pastorQuestions/p1`))===200);
-ok('앱 주인 비공개 읽기 거절', st(await call(owner,'GET',`${B}/pastorQuestions/p1`))!==200);
+ok('최상위 관리자 비공개 질문 읽기', st(await call(owner,'GET',`${B}/pastorQuestions/p1`))===200);
 ok('목사 owner(질문자 신원) 읽기 거절', st(await call(pastor,'GET',`${B}/pastorQuestions/p1/owner/A`))!==200);
 ok('앱 주인 owner 읽기 거절', st(await call(owner,'GET',`${B}/pastorQuestions/p1/owner/A`))!==200);
 ok('타인 owner 읽기 거절', st(await call(A2,'GET',`${B}/pastorQuestions/p1/owner/A`))!==200);
@@ -82,6 +82,50 @@ ok('목사 공개 내리기', st(await hide(pastor,'pub1'))===200);
 await create(A,'A','sp',{...q,visibility:'public'});
 ok('앱 주인 공개 글 삭제', st(await call(owner,'DELETE',`${B}/pastorQuestions/sp`))===200);
 ok('타 승인자 삭제 거절', st(await call(A2,'DELETE',`${B}/pastorQuestions/p1`))!==200);
+
+// 최상위 관리자(앱 주인 한 명)
+const patch=(t,id,d)=>call(t,'PATCH',`${B}/pastorQuestions/${id}?${Object.keys(d).map(k=>'updateMask.fieldPaths='+k).join('&')}`,{fields:F(d)});
+const all=t=>call(t,'POST',`${B}:runQuery`,{structuredQuery:{from:[{collectionId:'pastorQuestions'}]}});
+await create(A,'A','adm1',q); await create(O,'O','adm2',{...q,church:'other'});
+ok('관리자 전체 질문 목록(다른 교회·비공개 포함)', listed(await all(owner))>=2);
+ok('목사님은 전체 목록 거절', st(await all(pastor))!==200);
+ok('질문자는 전체 목록 거절', st(await all(A))!==200);
+ok('승인 안 된 로그인 사용자 전체 목록 거절', st(await all(U))!==200);
+ok('비로그인 전체 목록 거절', st(await all(null))!==200);
+ok('관리자 답하기(다른 교회)', st(await patch(owner,'adm2',{thread:[{from:'pastor',by:'관리자',text:'답',at:9}],answer:'답',answeredAt:9,answeredBy:'관리자'}))===200);
+ok('관리자 질문 본문 고치기', st(await patch(owner,'adm1',{text:'고친 질문'}))===200);
+ok('관리자 질문자 정보(owner 문서) 읽기 거절', st(await call(owner,'GET',`${B}/pastorQuestions/adm1/owner/A`))!==200);
+ok('관리자도 비공개 글에 이름 넣기 거절', st(await patch(owner,'adm1',{name:'노출',showName:true}))!==200);
+ok('관리자 빈 질문 거절', st(await patch(owner,'adm1',{text:''}))!==200);
+ok('관리자가 질문자 신원 필드 추가 거절', st(await patch(owner,'adm1',{notified:true}))!==200);
+ok('목사님이 다른 교회 질문에 답 거절', st(await patch(pastor,'adm2',{thread:[{from:'pastor',by:'목사',text:'x',at:9}],answer:'x',answeredAt:9,answeredBy:'목사'}))!==200);
+ok('질문자가 본문 고치기 거절', st(await patch(A,'adm1',{text:'바꿈'}))!==200);
+// 휴지통(보관 후 삭제, 되돌리기)
+const trashDoc=await call(owner,'GET',`${B}/pastorQuestions/adm1`); const data=JSON.parse(trashDoc[1]).fields;
+const commit=(t,w)=>call(t,'POST',`${B}:commit`,{writes:w});
+const toTrash=t=>commit(t,[{update:{name:`${R}/pastorTrash/adm1`,fields:data}},{delete:`${R}/pastorQuestions/adm1`}]);
+ok('목사님 휴지통 이동 거절', st(await toTrash(pastor))!==200);
+ok('질문자 휴지통 쓰기 거절', st(await call(A,'PATCH',`${B}/pastorTrash/zz`,{fields:F({a:'b'})}))!==200);
+ok('관리자 휴지통 이동', st(await toTrash(owner))===200);
+ok('이동 뒤 원본 없음', st(await call(owner,'GET',`${B}/pastorQuestions/adm1`))===404);
+ok('목사님 휴지통 읽기 거절', st(await call(pastor,'GET',`${B}/pastorTrash/adm1`))!==200);
+ok('비로그인 휴지통 읽기 거절', st(await call(null,'GET',`${B}/pastorTrash/adm1`))!==200);
+ok('관리자 휴지통 읽기', st(await call(owner,'GET',`${B}/pastorTrash/adm1`))===200);
+const restore=t=>commit(t,[{update:{name:`${R}/pastorQuestions/adm1`,fields:data}},{delete:`${R}/pastorTrash/adm1`}]);
+ok('목사님 되돌리기 거절', st(await restore(pastor))!==200);
+ok('관리자 되돌리기', st(await restore(owner))===200);
+ok('되돌린 뒤 원본 있음', st(await call(owner,'GET',`${B}/pastorQuestions/adm1`))===200);
+ok('휴지통에 없는 글을 관리자가 새로 만들기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/fake1`,fields:F(q)}}]))!==200);
+// 관리자 기록(추가 전용)
+const aud=await call(owner,'POST',`${B}/platformAudit`,{fields:F({at:1,by:'owner',action:'trash',target:'adm1',church:'lacc'})});
+ok('관리자 기록 남기기', st(aud)===200);
+ok('목사님 기록 쓰기 거절', st(await call(pastor,'POST',`${B}/platformAudit`,{fields:F({at:1})}))!==200);
+ok('관리자 기록 읽기', st(await call(owner,'GET',`${B}/platformAudit`))===200);
+ok('목사님 기록 읽기 거절', st(await call(pastor,'GET',`${B}/platformAudit`))!==200);
+// 목사님 등록 관리(기존 기능 유지)
+ok('관리자 목사님 추가', st(await set(owner,'pastors/new@example.com',{name:'새',church:'lacc',at:1}))===200);
+ok('목사님이 목사님 추가 거절', st(await set(pastor,'pastors/evil@example.com',{name:'x',church:'lacc',at:1}))!==200);
+ok('관리자 목사님 삭제', st(await call(owner,'DELETE',`${B}/pastors/new@example.com`))===200);
 // 승인 취소 후
 let n=0; const follow=()=>call(A,'PATCH',`${B}/pastorQuestions/p1?updateMask.fieldPaths=thread&updateMask.fieldPaths=notified`,{fields:F({thread:[{from:'pastor',by:'목사',text:'답',at:5},...Array.from({length:++n},(_,i)=>({from:'asker',by:'',text:'추가'+i,at:9+i}))],notified:false})});
 ok('승인 중 질문자 추가 질문', st(await follow())===200);

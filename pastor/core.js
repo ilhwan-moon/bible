@@ -4,7 +4,23 @@ import { OWNER_UID } from '../js/config.js';
 import { isWaiting } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
 
-const blank = () => ({ user: null, admin: false, pastor: null, questions: [], loaded: false, stars: [], pastors: [], error: '' }); // pastor: null=확인 중, false=미등록, {name, church}
+const blank = () => ({ user: null, admin: false, pastor: null, questions: [], loaded: false, stars: [], pastors: [], trash: [], error: '' }); // pastor: null=확인 중, false=미등록, {name, church}
+
+/** 최상위 관리자는 모든 교회의 질문을 보고 답합니다. church 'all' 은 필터 없음 */
+export const ADMIN_ME = { name: '관리자', church: 'all', admin: true };
+
+/** 관리자가 대화의 한 칸(index, -1 이면 질문 본문)을 고칠 때 보낼 변경분. 마지막 답을 고치면 답변 요약도 함께 고칩니다 */
+export function editFields(item, index, text) {
+  const t = String(text ?? '').trim();
+  if (!t || t.length > (index < 0 ? 2000 : 4000)) return null;
+  if (index < 0) return { text: t };
+  const thread = (item.thread || []).map((m, i) => (i === index ? { ...m, text: t } : m));
+  if (index >= thread.length) return null;
+  const lastMsg = thread[thread.length - 1];
+  const out = { thread };
+  if (index === thread.length - 1 && lastMsg.from === 'pastor') out.answer = t;
+  return out;
+}
 
 /** api: watchPastor(email, next, fail) · watchQuestions(church, next, fail) · watchStars(email, next, fail) · watchPastors(next, fail) 는 구독 해제 함수를 돌려줍니다 */
 export function createGate(api, render) {
@@ -22,7 +38,14 @@ export function createGate(api, render) {
     const mine = turn, live = fn => value => { if (mine === turn) { fn(value); emit(); } };
     if (user) {
       s.admin = user.uid === OWNER_UID;
-      if (s.admin) stops.push(api.watchPastors(live(list => { s.pastors = list; }), live(() => { s.error = 'admin'; })));
+      if (s.admin) {
+        stops.push(api.watchPastors(live(list => { s.pastors = list; }), live(() => { s.error = 'admin'; })));
+        // 최상위 관리자: 목사님 등록과 상관없이 모든 질문과 휴지통을 봅니다
+        s.pastor = ADMIN_ME;
+        stops.push(api.watchAllQuestions(live(list => { s.questions = list; s.loaded = true; }), live(() => { s.questions = []; s.error = 'questions'; })));
+        stops.push(api.watchTrash(live(list => { s.trash = list; }), live(() => { s.error = 'trash'; })));
+        return emit();
+      }
       const email = user.emailVerified ? memberEmail(user.email) : null;
       if (!email) s.pastor = false;
       else stops.push(api.watchPastor(email, live(me => {
