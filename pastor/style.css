@@ -1,36 +1,66 @@
-:root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--fg:#1b1e23;--muted:#5c626b;--accent:#005599;--on:#fff}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#171a1f;--fg:#ecebe6;--muted:#a2a7ae;--accent:#7db8ea;--on:#0e1013}}
-*{box-sizing:border-box}
+/* 매일 성경 앱과 같은 색·모서리. 본문 18px 이상, 누르는 곳 48px 이상, 라이트·다크 모두 글자 대비 4.5 이상 */
+:root{color-scheme:light dark;--bg:#f6f5f1;--card:#fff;--fg:#1b1e23;--muted:#555b64;--accent:#005599;--on:#fff;--warn:#a8321f;--line:rgba(24,28,34,.14);--shadow:0 1px 2px rgba(20,24,30,.04),0 8px 24px -8px rgba(20,24,30,.10)}
+@media (prefers-color-scheme:dark){:root{--bg:#0e1013;--card:#171a1f;--fg:#ecebe6;--muted:#a9aeb5;--accent:#7db8ea;--on:#0e1013;--warn:#ff9a76;--line:rgba(255,255,255,.16);--shadow:none}}
+*{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.6 system-ui,-apple-system,sans-serif;word-break:keep-all}
-main{max-width:760px;margin:0 auto;padding:16px 16px calc(40px + env(safe-area-inset-bottom))}
-h1{font-size:24px}
-h2{font-size:19px;margin-top:28px}
-button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid color-mix(in srgb,var(--fg) 16%,transparent);border-radius:12px;min-height:48px;padding:8px 14px}
-button{cursor:pointer}
-button:disabled{opacity:.45}
-.primary{background:var(--accent);color:var(--on);border-color:var(--accent)}
-textarea{width:100%;resize:vertical}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.65 'Pretendard Variable',Pretendard,system-ui,-apple-system,sans-serif;word-break:keep-all}
+main{max-width:760px;margin:0 auto;padding:16px 16px calc(96px + env(safe-area-inset-bottom))}
+h1{font-size:26px;line-height:1.3;margin:0}
+h2{font-size:21px;margin:32px 0 8px}
+.top{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:12px}
+.top p{margin:2px 0 0;overflow-wrap:anywhere}
+button,input,textarea,select{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:12px;min-height:48px;padding:8px 14px}
+button{cursor:pointer;-webkit-tap-highlight-color:transparent}
+button:disabled{opacity:.5}
+button:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible,summary:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.primary{background:var(--accent);color:var(--on);border-color:var(--accent);font-weight:700}
+.big{min-height:56px;font-size:20px;width:100%}
+textarea{width:100%;min-height:168px;resize:vertical;line-height:1.7;font-size:18px}
 .row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}
-.row input{flex:1;min-width:220px}
+.stack{display:grid;gap:10px}
 ul{list-style:none;padding:0}
-li{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;overflow-wrap:anywhere}
-article{background:var(--card);border-radius:16px;padding:14px;margin:12px 0}
-.body{white-space:pre-wrap;overflow-wrap:anywhere}
-.small{font-size:14px;color:var(--muted)}
+li{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;margin:8px 0;padding:12px 14px;background:var(--card);border-radius:14px;overflow-wrap:anywhere}
+li .row{margin:0}
+.small{font-size:16px;color:var(--muted);line-height:1.5}
+.body{white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+#message{font-size:19px}
 select{max-width:100%}
-.tabs button[aria-pressed=true]{border-color:var(--accent);color:var(--accent);font-weight:600}
-article{position:relative}
-.star{position:absolute;top:8px;right:8px;min-width:48px;border:0;font-size:22px}
-summary{display:block;cursor:pointer;list-style:none;padding-right:48px}
+/* 보기 바꾸기: 휴대폰은 2×2, 넓은 화면은 한 줄 */
+.tabs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0 12px}
+.tabs button{min-height:56px;font-weight:600;display:flex;justify-content:center;align-items:center;gap:6px}
+.tabs button[aria-pressed=true]{background:var(--accent);color:var(--on);border-color:var(--accent)}
+.tabs span:not(:empty){background:color-mix(in srgb,currentColor 18%,transparent);border-radius:999px;padding:0 10px;font-size:16px;line-height:26px}
+.pick{display:flex;align-items:center;gap:8px;margin:0 0 12px}
+.pick select{flex:1}
+/* 질문 카드: 답할 질문은 왼쪽 띠로 먼저 눈에 띄게 */
+article{position:relative;background:var(--card);border-radius:18px;margin:12px 0;box-shadow:var(--shadow);border:1px solid var(--line);border-left:6px solid transparent}
+article.waiting,article.again{border-left-color:var(--warn)}
+article.answered{border-left-color:var(--accent)}
+.inner{padding:0 16px 16px}
+.inner>p:first-child{margin-top:0}
+summary{display:block;cursor:pointer;list-style:none;padding:14px 64px 12px 16px;min-height:64px}
 summary::-webkit-details-marker{display:none}
 summary>span{display:block}
-.preview{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.preview{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;font-weight:600;margin:6px 0;overflow-wrap:anywhere}
 details[open] .preview{display:none}
-.badge{border:1px solid currentColor;border-radius:999px;padding:0 8px}
-.badge.waiting,.badge.again{color:#c0392b}
+.more{color:var(--accent);font-weight:700}
+details[open] .more{display:none}
+.badge{display:inline-block;border:2px solid currentColor;border-radius:999px;padding:0 10px;font-size:16px;font-weight:700;line-height:26px}
+.badge.waiting,.badge.again{color:var(--warn)}
 .badge.answered{color:var(--accent)}
-.msg{margin-top:8px;padding-left:10px;border-left:3px solid color-mix(in srgb,var(--fg) 16%,transparent)}
+.star{position:absolute;top:6px;right:6px;width:52px;min-height:52px;padding:0;border:0;background:none;font-size:26px;z-index:1}
+.msg{margin:12px 0;padding-left:12px;border-left:4px solid var(--line)}
 .msg.pastor{border-left-color:var(--accent)}
 .msg p{margin:0}
-li .row{flex-wrap:nowrap;margin:0}
+.draft{margin:4px 0 8px}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts .primary{grid-column:1/-1;min-height:56px;font-size:19px}
+.empty{text-align:center;padding:32px 8px}
+.empty b{display:block;font-size:20px;color:var(--fg);margin-bottom:6px}
+.skeleton{height:96px;border-radius:18px;margin:12px 0;background:linear-gradient(90deg,var(--card),color-mix(in srgb,var(--fg) 8%,var(--card)),var(--card));background-size:200% 100%;animation:sk 1.4s linear infinite}
+@keyframes sk{to{background-position:-200% 0}}
+@media (prefers-reduced-motion:reduce){.skeleton{animation:none}}
+/* 저장·복사 결과는 화면 아래에 떠서, 답을 쓰던 자리에서 바로 보이게 */
+.toast:not(:empty){position:fixed;left:16px;right:16px;bottom:calc(16px + env(safe-area-inset-bottom));max-width:728px;margin:0 auto;padding:14px 18px;border-radius:14px;background:var(--fg);color:var(--bg);font-size:18px;box-shadow:0 8px 24px rgba(0,0,0,.3);z-index:5}
+@media (min-width:640px){.tabs{grid-template-columns:repeat(4,1fr)}.stack{grid-template-columns:1fr 1fr}.stack select,.stack button{grid-column:auto}}
