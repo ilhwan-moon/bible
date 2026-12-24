@@ -1,13 +1,8 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-23T02:21:28Z",
+"updated": "2026-12-24T10:36:01Z",
 "events": [
-{
-"start": "2026-12-09",
-"end": "2026-12-09",
-"title": "수요 논의"
-},
 {
 "start": "2026-12-11",
 "end": "2026-12-11",
