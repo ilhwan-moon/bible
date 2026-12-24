@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createGate, pick, sortQuestions } from '../pastor/core.js';
+import { createGate, editFields, pick, sortQuestions } from '../pastor/core.js';
 import { OWNER_UID } from '../js/config.js';
 
 function fake() {
-  const subs = { pastor: [], questions: [], stars: [], pastors: [] };
+  const subs = { pastor: [], questions: [], stars: [], pastors: [], all: [], trash: [] };
   const watch = (kind, extra) => (...args) => {
     const [next, fail] = args.slice(extra);
     const sub = { next, fail, key: args[0], closed: false };
@@ -13,7 +13,7 @@ function fake() {
     return () => { sub.closed = true; };
   };
   let last;
-  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchPastors: watch('pastors', 0) }, s => { last = s; });
+  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchAllQuestions: watch('all'), watchTrash: watch('trash'), watchPastors: watch('pastors', 0) }, s => { last = s; });
   return { subs, gate, state: () => last };
 }
 const user = (extra = {}) => ({ uid: 'u1', email: 'Pastor@Example.com', emailVerified: true, ...extra });
@@ -76,14 +76,43 @@ test('답변 사이트: 로그아웃·계정 전환 뒤 이전 계정 응답은 
   assert.deepEqual(f.state().questions, []);
 });
 
-test('답변 사이트: 관리자만 이메일 목록, 등록 안 된 관리자는 질문을 못 봄', () => {
+test('답변 사이트: 최상위 관리자는 목사 등록과 상관없이 모든 질문·휴지통을 봄', () => {
   const f = fake();
   f.gate.setUser(user({ uid: OWNER_UID }));
   f.subs.pastors[0].next(['p@example.com']);
-  f.subs.pastor[0].next(false);
   assert.equal(f.state().view, 'in');
   assert.deepEqual(f.state().pastors, ['p@example.com']);
-  assert.equal(f.subs.questions.length, 0);
+  assert.equal(f.state().pastor.admin, true);
+  assert.equal(f.subs.pastor.length, 0); // 목사 등록 문서는 보지 않음
+  f.subs.all[0].next([{ id: 'x', church: 'a', createdAt: 1, thread: [] }, { id: 'y', church: 'b', createdAt: 2, thread: [] }]);
+  f.subs.trash[0].next([{ id: 'z' }]);
+  assert.equal(f.state().questions.length, 2);
+  assert.equal(f.state().loaded, true);
+  assert.equal(f.state().trash.length, 1);
+  assert.equal(pick(f.state().questions, { tab: 'all', church: 'mine', mine: f.state().pastor.church, stars: [] }).length, 2);
+  f.gate.setUser(user({ uid: 'someone-else' })); // 관리자가 아닌 계정으로 바뀌면 모두 닫고 비움
+  assert.equal(f.subs.all[0].closed && f.subs.trash[0].closed, true);
+  assert.deepEqual(f.state().questions, []);
+  assert.deepEqual(f.state().trash, []);
+});
+
+test('답변 사이트: 일반·목사님 계정은 전체 질문 구독을 열지 못함', () => {
+  const f = fake();
+  f.gate.setUser(user());
+  f.subs.pastor[0].next(me);
+  assert.equal(f.subs.all.length + f.subs.trash.length, 0);
+  assert.equal(f.state().admin, false);
+});
+
+test('답변 사이트: 관리자 고치기 변경분', () => {
+  const item = { thread: [{ from: 'asker', text: 'a', at: 1 }, { from: 'pastor', by: '목사', text: 'b', at: 2 }] };
+  assert.deepEqual(editFields(item, -1, ' 새 질문 '), { text: '새 질문' });
+  assert.equal(editFields(item, 1, '새').answer, '새');
+  assert.equal(editFields(item, 1, '새').thread[1].by, '목사');
+  assert.equal('answer' in editFields(item, 0, '새'), false);
+  assert.equal(editFields(item, 5, '새'), null);
+  assert.equal(editFields(item, 0, '  '), null);
+  assert.equal(editFields(item, -1, 'x'.repeat(2001)), null);
 });
 
 test('답변 사이트: 소속 교회가 바뀌면 이전 교회 구독을 닫고 다시 구독', () => {

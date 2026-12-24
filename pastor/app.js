@@ -2,7 +2,7 @@ import { CHURCHES, FIREBASE_CONFIG } from '../js/config.js';
 import { $, el } from '../js/dom.js';
 import { PQ_ANSWER_MAX, PQ_THREAD_MAX, askChurchName, askShareText, askState, makeMessage } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
-import { createGate, pick } from './core.js';
+import { createGate, editFields, pick } from './core.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const STATE = { waiting: '새 질문', again: '추가 질문', answered: '답변함' };
@@ -52,15 +52,26 @@ async function save(button, job, done) {
 }
 
 function card(item, api, me, starred) {
-  const mineChurch = item.church === me.church;
+  const admin = !!me.admin, mineChurch = admin || item.church === me.church;
   const key = JSON.stringify([item, starred, me]), old = cards.get(item.id);
   if (old?.key === key) return old.node;
   const state = askState(item), thread = item.thread || [];
-  const star = el('button', { type: 'button', class: 'star', 'aria-pressed': String(starred), 'aria-label': starred ? '즐겨찾기 빼기' : '즐겨찾기에 담기' }, starred ? '★' : '☆');
-  star.onclick = () => save(star, () => api.star(item.id, !starred), starred ? '즐겨찾기에서 뺐습니다.' : '즐겨찾기에 담았습니다.');
+  const star = admin ? null : el('button', { type: 'button', class: 'star', 'aria-pressed': String(starred), 'aria-label': starred ? '즐겨찾기 빼기' : '즐겨찾기에 담기' }, starred ? '★' : '☆');
+  if (star) star.onclick = () => save(star, () => api.star(item.id, !starred), starred ? '즐겨찾기에서 뺐습니다.' : '즐겨찾기에 담았습니다.');
 
-  const bubbles = thread.map(m => el('div', { class: 'msg ' + (m.from === 'pastor' ? 'pastor' : 'asker') },
-    el('p', { class: 'small' }, [m.from === 'pastor' ? m.by || '목사님' : '추가 질문', when(m.at)].join(' · ')), el('p', { class: 'body' }, m.text)));
+  const editBtn = (index, label) => {
+    const b = el('button', { type: 'button', class: 'small' }, label);
+    b.onclick = () => {
+      const now = index < 0 ? item.text : thread[index].text;
+      const text = prompt('내용을 고쳐 주세요.', now);
+      if (text === null || text === now) return;
+      if (!editFields(item, index, text)) return status($('inboxStatus'), '내용이 비었거나 너무 깁니다.');
+      save(b, () => api.edit(item, index, text), '고쳤습니다.');
+    };
+    return b;
+  };
+  const bubbles = thread.map((m, i) => el('div', { class: 'msg ' + (m.from === 'pastor' ? 'pastor' : 'asker') },
+    el('p', { class: 'small' }, [m.from === 'pastor' ? m.by || '목사님' : '추가 질문', when(m.at)].join(' · ')), el('p', { class: 'body' }, m.text), admin ? editBtn(i, '고치기') : null));
   const acts = [el('button', { type: 'button', onclick: () => copy(copyText(item)) }, '복사')];
   let note = null;
   let reply = null;
@@ -76,7 +87,7 @@ function card(item, api, me, starred) {
       const mine = session;
       save(send, async () => {
         drafts.delete(item.id); store.set(item.id, ''); // 목록이 먼저 새로 와도 보낸 글이 칸에 남지 않게
-        try { await api.reply(item.id, msg); }
+        try { await api.reply(item, msg); }
         catch (e) {
           if (mine !== session) throw e; // 계정이 바뀐 뒤의 실패: 이전 계정이 쓴 글을 되살리지 않음
           drafts.set(item.id, msg.text); store.set(item.id, msg.text);
@@ -88,9 +99,15 @@ function card(item, api, me, starred) {
     };
     acts.unshift(send);
   }
+  if (admin) {
+    acts.push(editBtn(-1, '질문 고치기'));
+    const del = el('button', { type: 'button' }, '휴지통으로');
+    del.onclick = () => { if (confirm('이 질문과 답변을 휴지통으로 옮길까요? 휴지통에서 되돌릴 수 있습니다.')) save(del, () => api.trash(item), '휴지통으로 옮겼습니다.'); };
+    acts.push(del);
+  }
   if (mineChurch && item.visibility === 'public') {
     const hide = el('button', { type: 'button' }, '공개 목록에서 내리기');
-    hide.onclick = () => { if (confirm('이 질문을 비공개로 바꿀까요? 이름도 지워집니다.')) save(hide, () => api.hide(item.id), '비공개로 바꿨습니다.'); };
+    hide.onclick = () => { if (confirm('이 질문을 비공개로 바꿀까요? 이름도 지워집니다.')) save(hide, () => api.hide(item), '비공개로 바꿨습니다.'); };
     acts.push(hide);
   }
 
@@ -110,7 +127,7 @@ function card(item, api, me, starred) {
       el('div', { class: 'acts' }, ...acts)));
   details.open = opened.has(item.id);
   details.ontoggle = () => { if (details.open) opened.add(item.id); else opened.delete(item.id); };
-  const node = el('article', { class: state }, star, details);
+  const node = el('article', { class: state }, ...(star ? [star] : []), details);
   cards.set(item.id, { key, node, reply });
   return node;
 }
@@ -124,14 +141,30 @@ function empty(title, text, retry) {
 function paintInbox(s, api) {
   const me = s.pastor, ids = s.questions.map(q => q.church);
   const churches = [...new Set([...CHURCHES.map(c => c.id), ...ids])].filter(id => id !== me.church);
-  $('church').replaceChildren(...[['mine', `우리 교회 (${churchName(me.church)})`], ['all', '모든 교회'], ...churches.map(id => [id, churchName(id)])]
+  const first = me.admin ? [['mine', '모든 교회']] : [['mine', `우리 교회 (${churchName(me.church)})`], ['all', '모든 교회']];
+  $('church').replaceChildren(...[...first, ...churches.map(id => [id, churchName(id)])]
     .map(([value, label]) => el('option', { value }, label)));
   if (![...$('church').options].some(o => o.value === filter.church)) filter.church = 'mine';
   $('church').value = filter.church;
-  const view = tab => pick(s.questions, { ...filter, tab, mine: me.church, stars: s.stars });
+  if (me.admin ? filter.tab === 'star' : filter.tab === 'trash') filter.tab = 'waiting';
+  const view = tab => (tab === 'trash' ? (s.trash || []) : pick(s.questions, { ...filter, tab, mine: me.church, stars: s.stars }));
   for (const b of $('tabs').querySelectorAll('button')) {
+    b.hidden = me.admin ? b.dataset.tab === 'star' : b.dataset.tab === 'trash';
     b.setAttribute('aria-pressed', String(b.dataset.tab === filter.tab));
     b.querySelector('span').textContent = view(b.dataset.tab).length || '';
+  }
+  $('church').parentElement.hidden = filter.tab === 'trash';
+  if (filter.tab === 'trash') {
+    const rows = [...(s.trash || [])].sort((a, b) => (b.trashedAt || 0) - (a.trashedAt || 0)).map(item => {
+      const back = el('button', { type: 'button', class: 'primary' }, '되돌리기');
+      back.onclick = () => save(back, () => api.restore(item), '되돌렸습니다.');
+      return el('article', {}, el('div', { class: 'inner' },
+        el('p', { class: 'small' }, `${churchName(item.church)} · 질문 ${when(item.createdAt)} · 지운 때 ${when(item.trashedAt || 0)}`),
+        el('p', { class: 'body' }, item.text), el('div', { class: 'acts' }, back)));
+    });
+    $('copyAll').hidden = true;
+    if (s.error === 'trash') return $('questions').replaceChildren(empty('휴지통을 불러오지 못했습니다', '권한 규칙 게시와 인터넷 연결을 확인해 주세요.', true));
+    return $('questions').replaceChildren(...(rows.length ? rows : [empty('휴지통이 비었습니다', '지운 질문이 여기에 보관됩니다.')]));
   }
   const items = view(filter.tab);
   $('copyAll').hidden = !(filter.tab === 'star' && items.length);
@@ -196,6 +229,8 @@ async function start() {
   const app = initializeApp(FIREBASE_CONFIG), auth = a.getAuth(app), db = f.getFirestore(app);
   const pastors = f.collection(db, 'pastors'), questions = f.collection(db, 'pastorQuestions');
   const doc = id => f.doc(questions, id);
+  const trash = f.collection(db, 'pastorTrash');
+  const audit = (batch, action, target, church) => batch.set(f.doc(f.collection(db, 'platformAudit')), { at: Date.now(), by: 'owner', action, target, church: church || '' });
   const stars = () => f.collection(pastors, memberEmail(auth.currentUser.email), 'stars');
   const api = {
     // 서버에서 확인한 값만 믿습니다
@@ -204,11 +239,39 @@ async function start() {
     watchQuestions: (church, next, fail) => f.onSnapshot(f.query(questions, f.where('church', '==', church)), q => next(q.docs.map(d => ({ ...d.data(), id: d.id }))), fail),
     watchStars: (email, next, fail) => f.onSnapshot(f.collection(pastors, email, 'stars'), q => next(q.docs.map(d => d.id)), fail),
     watchPastors: (next, fail) => f.onSnapshot(pastors, q => next(q.docs.map(d => ({ ...d.data(), email: d.id })).sort((x, y) => x.email.localeCompare(y.email))), fail),
-    addPastor: (email, name, church) => f.setDoc(f.doc(pastors, email), { name, church, at: Date.now() }),
-    removePastor: email => f.deleteDoc(f.doc(pastors, email)),
+    watchAllQuestions: (next, fail) => f.onSnapshot(questions, q => next(q.docs.map(d => ({ ...d.data(), id: d.id }))), fail),
+    watchTrash: (next, fail) => f.onSnapshot(trash, q => next(q.docs.map(d => ({ ...d.data(), id: d.id }))), fail),
+    addPastor: (email, name, church) => { const b = f.writeBatch(db); b.set(f.doc(pastors, email), { name, church, at: Date.now() }); audit(b, 'pastor-add', email, church); return b.commit(); },
+    removePastor: email => { const b = f.writeBatch(db); b.delete(f.doc(pastors, email)); audit(b, 'pastor-remove', email, ''); return b.commit(); },
     star: (id, on) => (on ? f.setDoc(f.doc(stars(), id), { at: Date.now() }) : f.deleteDoc(f.doc(stars(), id))),
-    reply: (id, message) => f.updateDoc(doc(id), { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by }),
-    hide: id => f.updateDoc(doc(id), { visibility: 'private', name: '', showName: false }),
+    // 관리자가 한 일은 platformAudit 에 남깁니다 (무엇을·어느 질문에·언제만. 질문·답변 내용은 적지 않음)
+    reply: (item, message) => {
+      const fields = { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by }; // 덧붙이기라 그 사이 온 추가 질문을 지우지 않음
+      if (!last?.admin) return f.updateDoc(doc(item.id), fields);
+      const b = f.writeBatch(db); b.update(doc(item.id), fields); audit(b, 'reply', item.id, item.church); return b.commit();
+    },
+    hide: item => {
+      const fields = { visibility: 'private', name: '', showName: false };
+      if (!last?.admin) return f.updateDoc(doc(item.id), fields);
+      const b = f.writeBatch(db); b.update(doc(item.id), fields); audit(b, 'unpublish', item.id, item.church); return b.commit();
+    },
+    // 고치기·휴지통은 서버의 최신 글을 다시 읽어 처리합니다 (그 사이 온 추가 질문을 덮어쓰거나 빠뜨리지 않게)
+    edit: (item, index, text) => f.runTransaction(db, async tx => {
+      const ref = doc(item.id), snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('gone');
+      const fields = editFields({ ...snap.data(), id: item.id }, index, text);
+      if (!fields) throw new Error('invalid');
+      tx.update(ref, fields); audit(tx, index < 0 ? 'edit-question' : 'edit-message', item.id, item.church);
+    }),
+    trash: item => f.runTransaction(db, async tx => {
+      const ref = doc(item.id), snap = await tx.get(ref);
+      if (!snap.exists()) throw new Error('gone');
+      tx.set(f.doc(trash, item.id), { ...snap.data(), trashedAt: Date.now() }); tx.delete(ref); audit(tx, 'trash', item.id, item.church);
+    }),
+    restore: item => {
+      const { id, trashedAt, ...data } = item, b = f.writeBatch(db);
+      b.set(doc(id), data); b.delete(f.doc(trash, id)); audit(b, 'restore', id, item.church); return b.commit();
+    },
   };
   const gate = createGate(api, s => render(s, api));
   $('login').onclick = () => a.signInWithPopup(auth, new a.GoogleAuthProvider()).catch(() => status($('message'), '로그인하지 못했습니다.'));
