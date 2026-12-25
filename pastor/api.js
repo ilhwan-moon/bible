@@ -99,7 +99,7 @@ export function createApi(f, db, auth, isAdmin) {
       tx.set(f.doc(trash, item.id), { ...snap.data(), trashedAt: Date.now() }); tx.delete(ref); if (shared) tx.delete(f.doc(shares, item.id)); audit(tx, 'trash', item.id, item.church);
     }),
     restore: item => {
-      const { id, trashedAt, ...data } = item;
+      const { id, trashedAt, shareOk, ...data } = item; // 나눔 동의는 되돌리지 않습니다 (그 사이 질문자가 거두려 했을 수 있어 다시 묻는 쪽으로)
       return batch(b => { b.set(doc(id), data); b.delete(f.doc(trash, id)); audit(b, 'restore', id, item.church); });
     },
   };

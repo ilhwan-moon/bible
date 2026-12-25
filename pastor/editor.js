@@ -8,6 +8,7 @@ import { icon } from '../js/icons.js';
 import { verseRef } from '../js/ref.js';
 import { formSheet } from './sheet.js';
 
+const B = '\ue000'; // 굵게 표시의 임시 글자: 이어진 굵은 글을 합친 뒤 ** 로 바꿉니다 (직접 적은 **** 는 그대로)
 const BLOCK = /^(P|DIV|LI|UL|OL|BLOCKQUOTE|H[1-6])$/;
 
 /** 입력 칸의 요소 → 저장할 글 */
@@ -16,7 +17,7 @@ export function toText(root) {
   let line = null, prefix = '';
   const open = () => { if (line === null) line = ''; };
   const close = () => { if (line !== null) lines.push(prefix + line.replace(/\u00a0/g, ' ').trimEnd()); line = null; };
-  const mark = text => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text); return m[2] ? `${m[1]}**${m[2]}**${m[3]}` : text; };
+  const mark = text => { const m = /^(\s*)([\s\S]*?)(\s*)$/.exec(text); return m[2] ? `${m[1]}${B}${m[2]}${B}${m[3]}` : text; };
   const walk = (node, bold) => {
     for (const n of node.childNodes) {
       if (n.nodeType === 3) {
@@ -25,7 +26,7 @@ export function toText(root) {
       }
       if (n.nodeType !== 1 || n.classList.contains('host')) continue;
       if (n.tagName === 'BR') { open(); close(); continue; }
-      if (n.tagName === 'A') { open(); const url = safeUrl(n.getAttribute('href')), name = n.textContent.replace(/[[\]\n]/g, ' ').replace(/ \([^()]*\)$/, m => (n.querySelector('.host') ? '' : m)).trim(); line += url && name ? (name === url ? url : `[${name}](${url})`) : n.textContent; continue; }
+      if (n.tagName === 'A') { open(); const url = safeUrl(n.getAttribute('href')), name = n.textContent.replace(/[[\]\n]/g, ' ').replace(/ \([^()]*\)$/, m => (n.querySelector('.host') ? '' : m)).trim(); const made = url && name ? (name === url ? url : `[${name}](${url})`) : n.textContent; line += bold || /^(B|STRONG)$/.test(n.firstElementChild?.tagName) ? mark(made) : made; continue; }
       const strong = bold || /^(B|STRONG)$/.test(n.tagName) || Number(n.style.fontWeight) >= 600 || n.style.fontWeight === 'bold';
       if (!BLOCK.test(n.tagName)) { walk(n, strong && !bold ? true : strong); continue; }
       close();
@@ -38,7 +39,7 @@ export function toText(root) {
     }
   };
   walk(root, false); close();
-  return lines.join('\n').replace(/\*\*\*\*/g, '').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\s+$/g, '');
+  return lines.join('\n').replaceAll(B + B, '').replaceAll(B, '**').replace(/\n{3,}/g, '\n\n').replace(/^\n+|\s+$/g, '');
 }
 
 /** 저장한 글 → 입력 칸에 넣을 요소 */
@@ -66,18 +67,23 @@ export async function verseText(input) {
 /** → { node, value(get·set), focus(), onchange } */
 export function createEditor({ id, label, max, placeholder = '', value = '' }) {
   const area = el('div', { id, class: 'editor', contenteditable: 'true', role: 'textbox', 'aria-multiline': 'true', 'aria-label': label, 'data-placeholder': placeholder });
-  let range = null;
+  let range = null, spot = null, composing = false; // spot: 화면을 다시 그릴 때 커서 자리 (Range 는 칸을 옮기면 풀림)
   const api = {
     node: null, area, onchange: () => {},
     get value() { return toText(area); },
     set value(text) { area.replaceChildren(...fromText(text)); empty(); },
     focus() { area.focus({ preventScroll: true }); restore(); },
+    get composing() { return composing; },
+    /** 화면을 다시 그리기 전에 부르면 focus() 가 그 자리로 돌아갑니다 */
+    hold() { keep(); if (range) spot = [range.startContainer, range.startOffset, range.endContainer, range.endOffset]; },
     get over() { return api.value.length > max; },
   };
   const empty = () => area.classList.toggle('blank', !area.textContent.trim() && !area.querySelector('li,blockquote'));
   const keep = () => { const s = getSelection(); if (s.rangeCount && area.contains(s.anchorNode)) range = s.getRangeAt(0).cloneRange(); };
   const restore = () => {
     const s = getSelection();
+    if (spot && area.contains(spot[0]) && area.contains(spot[2])) { range = document.createRange(); range.setStart(spot[0], spot[1]); range.setEnd(spot[2], spot[3]); }
+    spot = null;
     if (!range || !area.contains(range.startContainer)) { range = document.createRange(); range.selectNodeContents(area); range.collapse(false); }
     s.removeAllRanges(); s.addRange(range);
   };
@@ -85,7 +91,7 @@ export function createEditor({ id, label, max, placeholder = '', value = '' }) {
   const inside = tag => { const n = range && (range.startContainer.nodeType === 1 ? range.startContainer : range.startContainer.parentElement); return !!n?.closest(tag) && area.contains(n.closest(tag)); };
   const run = (name, arg) => { api.focus(); document.execCommand(name, false, arg); changed(); };
 
-  const quote = () => { api.focus(); keep(); document.execCommand('formatBlock', false, inside('blockquote') ? 'div' : 'blockquote'); changed(); };
+  const quote = () => { api.focus(); keep(); if (inside('li')) { document.execCommand('insertUnorderedList'); keep(); } document.execCommand('formatBlock', false, inside('blockquote') ? 'div' : 'blockquote'); changed(); };
   // 끼워 넣은 뒤에는 바로 아래 줄에서 이어 쓰게 합니다
   const insertBlock = node => {
     api.focus();
@@ -141,7 +147,9 @@ export function createEditor({ id, label, max, placeholder = '', value = '' }) {
   const paint = () => { for (const b of tools) if (b.state) b.setAttribute('aria-pressed', String(b.state())); };
   area.oninput = changed;
   area.onkeyup = area.onpointerup = () => { keep(); paint(); };
-  area.onblur = keep;
+  area.onblur = () => { if (!spot) keep(); };
+  area.addEventListener('compositionstart', () => { composing = true; });
+  area.addEventListener('compositionend', () => { composing = false; api.onidle?.(); });
   area.onpaste = e => { e.preventDefault(); document.execCommand('insertText', false, (e.clipboardData?.getData('text/plain') || '').replace(/\r\n?/g, '\n')); };
   area.ondrop = e => e.preventDefault();
   area.onclick = e => { if (e.target.closest('a')) e.preventDefault(); };

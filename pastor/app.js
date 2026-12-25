@@ -206,7 +206,7 @@ function composer(item, me) {
   // 쓰는 중에 화면을 다시 그려도 같은 칸을 그대로 씁니다 (한글을 조합하던 중에도 글과 커서가 끊기지 않게)
   const reply = shown.id === item.id && shown.editor || createEditor({ id: 'reply', label: again ? '덧붙일 말씀' : '답변 쓰기', max: PQ_ANSWER_MAX, placeholder: '여기를 눌러 적어 주세요. 자판의 마이크를 누르면 말로도 쓸 수 있습니다.' });
   const note = el('p', { class: 'small', role: 'status' }), send = el('button', { type: 'submit', class: 'primary big' }, again ? '덧붙여 보내기' : '답변 보내기');
-  const tell = saved => { note.textContent = reply.over ? `답변이 너무 깁니다. ${reply.value.length - PQ_ANSWER_MAX}자를 줄여 주세요.` : reply.value ? saved : '로그아웃하기 전까지 이 기기에 저장됩니다.'; };
+  const tell = saved => { note.textContent = reply.over ? `답변이 너무 깁니다. ${reply.value.length - PQ_ANSWER_MAX}자를 줄여 주세요.` : reply.value ? saved : '쓰는 글은 이 기기에 저장됩니다.'; };
   if (!sending.has(item.id) && thread(item).some(m => m.from === 'pastor' && m.text === draftOf(item.id).trim())) { drafts.delete(item.id); store.set(item.id, ''); } // 보냈지만 확인 전에 화면이 닫혔던 글
   if (reply.value !== draftOf(item.id)) reply.value = draftOf(item.id);
   tell('쓰시던 글을 불러왔습니다.');
@@ -277,6 +277,8 @@ function paintDetail(id) {
   if (shown.key === key) { shown.star?.set(s.stars.includes(id)); return; }
   // 답을 쓰는 중에 추가 질문이 와도 커서 자리를 지킵니다
   const typing = shown.id === id && shown.editor && document.activeElement === shown.editor.area;
+  if (typing && shown.editor.composing) { shown.editor.onidle = () => { if (last && route().question === id) paintDetail(id); }; return; } // 한글을 조합하는 중에는 다 쓴 뒤에 그립니다
+  if (typing) shown.editor.hold();
   const state = askState(item), thread = item.thread || [], ours = me.admin || item.church === me.church;
   const star = me.admin ? null : starButton(item);
   star?.set(s.stars.includes(id));

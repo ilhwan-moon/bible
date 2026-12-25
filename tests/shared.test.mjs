@@ -16,6 +16,9 @@ test('답변 서식: 굵게·목록·인용·링크, 예전 글은 그대로', (
   assert.deepEqual(inline('가 **나** 다'), [{ text: '가 ' }, { text: '나', bold: true }, { text: ' 다' }]);
   assert.deepEqual(inline('[설교](https://youtu.be/a) 끝'), [{ text: '설교', url: 'https://youtu.be/a' }, { text: ' 끝' }]);
   assert.deepEqual(inline('주소 https://a.com/b. 끝').map(x => x.text), ['주소 ', 'https://a.com/b', '.', ' 끝']);
+  assert.deepEqual(inline('https://youtu.be/abc를 보세요').map(x => x.text), ['https://youtu.be/abc', '를', ' 보세요']);
+  assert.deepEqual(inline('**2 * 3**'), [{ text: '2 * 3', bold: true }]);
+  assert.deepEqual(inline('**[글](https://a.com/)**'), [{ text: '글', bold: true, url: 'https://a.com/' }]);
   assert.deepEqual(inline('2 * 3 ** 4 -5'), [{ text: '2 * 3 ** 4 -5' }]);
   assert.equal(plainText('**굵게** [설교](https://a.com/x)\n- 하나'), '굵게 설교 (https://a.com/x)\n\n• 하나');
 });
@@ -65,6 +68,8 @@ test('주제: 목사님이 고른 것이 먼저, 없으면 낱말로', () => {
   assert.equal(guessTopic('이 구절은 무슨 뜻인가요'), 'verse');
   assert.equal(guessTopic('이 구절은 무슨 뜻인가요'), 'verse'); // 되풀이해도 같게
   assert.equal(guessTopic('안녕하세요'), 'etc');
+  assert.equal(guessTopic('죄송합니다. 직장 문제입니다'), 'work');
+  assert.equal(guessTopic('예술과 기술'), 'etc');
   assert.equal(topicOf({ topic: 'work', text: '기도' }), 'work');
   assert.equal(topicOf({ topic: '없는것', text: '기도' }), 'prayer');
   for (const x of ASK_TOPICS) assert.ok(x.id.length <= 20 && x.name.ko && x.name.en && x.name.es);

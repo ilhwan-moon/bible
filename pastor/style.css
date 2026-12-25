@@ -110,9 +110,11 @@ body[data-detail=open] .detail{display:grid}
 .msg.pastor{background:var(--tint);border-bottom-right-radius:8px;margin-left:8%}
 .msg .text{justify-self:start;margin:0 0 -6px -8px}
 .msg small,.msg b{color:var(--fg)}
-.composer{display:grid;gap:10px;padding:18px;border-radius:22px;background:var(--card);box-shadow:var(--shadow)}
+.composer{container-type:inline-size;display:grid;gap:10px;padding:18px;border-radius:22px;background:var(--card);box-shadow:var(--shadow)}
 /* 보내기는 글이 길어도 늘 엄지 닿는 아래쪽에 */
 .send-bar{position:sticky;bottom:0;z-index:2;margin:0 -18px -18px;padding:10px 18px calc(12px + env(safe-area-inset-bottom));background:var(--card);border-radius:0 0 22px 22px;box-shadow:0 -1px 0 var(--line)}
+/* 글씨를 아주 크게 하면 보내기 줄이 쓰는 칸을 덮지 않게 단추만 남깁니다 */
+@container (max-width:15.5rem){.send-bar .small{display:none}.tools-row{grid-template-columns:repeat(3,1fr)}}
 .composer label{font-size:1.25rem;font-weight:700}
 .composer label+.small{margin-top:-8px}
 .sent{display:grid;gap:12px;justify-items:center;text-align:center;padding:24px 18px 18px;border-radius:22px;background:var(--card);box-shadow:var(--shadow)}
@@ -157,6 +159,10 @@ body[data-detail=open] .detail{display:grid}
 .more[open]>summary{display:none}
 .tabs.two{grid-template-columns:repeat(3,1fr);margin:0}
 
+.find>summary{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border-radius:14px;background:var(--soft);font-weight:600;cursor:pointer;list-style:none}
+.find>summary::-webkit-details-marker{display:none}
+.find .tools{margin:10px 0 0}
+
 /* 관리 안의 메뉴 */
 .sub{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:4px;border-radius:22px;background:var(--soft)}
 .sub a{position:relative;display:grid;place-items:center;min-height:52px;border-radius:14px;color:var(--muted);font-weight:600;text-decoration:none}
@@ -166,7 +172,7 @@ body[data-detail=open] .detail{display:grid}
 /* 분석 */
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr));gap:10px}
 .lead-line{font-size:1.25rem;line-height:1.6}
-.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9rem),1fr));gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,min(9rem,45%)),1fr));gap:10px}
 .tile{display:grid;align-content:start;gap:2px;padding:14px 16px;border-radius:22px;background:var(--card);box-shadow:var(--shadow)}
 .tile b{font-size:1.75rem;line-height:1.3}
 .panels{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,24rem),1fr));gap:14px;align-items:start}

@@ -25,8 +25,8 @@ export const sharedCard = x => el('div', { class: 'shared-body' },
   el('div', { class: 'msg asker first' }, el('b', {}, '질문'), el('p', { class: 'body' }, x.question)),
   el('div', { class: 'msg pastor' }, el('b', {}, x.by || '답변'), answerView(x.answer, 'body answer-text')));
 
-/** 나누기 창 → 저장할 문서 또는 null. old: 이미 나눈 글이면 고치기 */
-export function shareSheet(q, old) {
+/** 나누기 창. old: 이미 나눈 글이면 고치기. commit(doc) 이 실패하면 창을 닫지 않아 다듬은 글이 남습니다 */
+export function shareSheet(q, old, commit) {
   const answers = (q.thread || []).filter(m => m.from === 'pastor').map(m => m.text).join('\n\n').slice(0, SHARE_A_MAX);
   return sheet(old ? '나눈 문답 고치기' : '이 문답 나누기', close => {
     const ask = el('textarea', { rows: '5', maxlength: String(SHARE_Q_MAX) });
@@ -69,12 +69,17 @@ export function shareSheet(q, old) {
       doc = makeShare(q, { scope, question: ask.value, answer: editor.value, verses: verses.value, topic: topic.value, showName: name.checked }, old);
       error.textContent = doc ? '' : !ask.value.trim() || !editor.value.trim() ? '질문과 답변을 모두 적어 주세요.' : editor.over ? '답변이 너무 깁니다. 조금 줄여 주세요.' : '누구와 나눌지 골라 주세요.';
       if (!doc) return;
-      const list = found(), sure = el('input', { type: 'checkbox' }), go = btn('share', old ? '고친 대로 나누기' : `${SCOPE_NAME[doc.scope]}에 나누기`.replace('끼리에', '끼리'), () => close(doc), 'primary');
+      const list = found(), sure = el('input', { type: 'checkbox' }), go = btn('share', old ? '고친 대로 나누기' : `${SCOPE_NAME[doc.scope]}에 나누기`.replace('끼리에', '끼리'), async () => {
+        go.disabled = true; failed.textContent = '';
+        if (await commit(doc)) return close(true);
+        failed.textContent = navigator.onLine ? '나누지 못했습니다. 잠시 뒤 다시 눌러 주세요. 다듬은 글은 그대로 있습니다.' : '인터넷 연결을 확인하고 다시 눌러 주세요. 다듬은 글은 그대로 있습니다.';
+        go.disabled = false;
+      }, 'primary'), failed = el('p', { class: 'error', role: 'alert' });
       go.disabled = list.length > 0; sure.onchange = () => { go.disabled = !sure.checked; };
       preview.replaceChildren(...[
         el('p', {}, '받는 분에게 이렇게 보입니다.'), sharedCard(doc), el('p', { class: 'small' }, SCOPE.find(x => x[0] === doc.scope)[2]),
         list.length ? el('label', { class: 'check warn-box' }, sure, el('span', {}, `「${list.join(', ')}」을 확인했습니다. 질문한 분을 알 수 있는 말이 아닙니다.`)) : null,
-        el('div', { class: 'pair' }, btn('pen', '더 고치기', () => { preview.hidden = true; form.hidden = false; preview.closest('dialog').scrollTop = 0; }), go)].filter(Boolean));
+        failed, el('div', { class: 'pair' }, btn('pen', '더 고치기', () => { preview.hidden = true; form.hidden = false; preview.closest('dialog').scrollTop = 0; }), go)].filter(Boolean));
       form.hidden = true; preview.hidden = false; preview.closest('dialog').scrollTop = 0; preview.querySelector('button').focus({ preventScroll: true });
     };
     return [form, preview];
@@ -84,8 +89,7 @@ export function shareSheet(q, old) {
 /** 나누기·고치기·그만 나누기를 한곳에서 */
 export const shareActions = ctx => ({
   async open(q, old, button) {
-    const doc = await shareSheet(q, old);
-    if (doc) await ctx.save(button, () => ctx.api.share(q, doc), old ? '고친 대로 나눴습니다.' : '나눴습니다.');
+    await shareSheet(q, old, doc => ctx.save(button, () => ctx.api.share(q, doc), old ? '고친 대로 나눴습니다.' : '나눴습니다.'));
   },
   async stop(q, button) {
     if (await confirmSheet('그만 나눌까요?', ['모두의 화면에서 이 문답이 사라집니다.', '원래 질문과 답변은 그대로 남습니다.'], '그만 나누기', true)) await ctx.save(button, () => ctx.api.unshare(q), '이제 보이지 않습니다.');
@@ -93,37 +97,51 @@ export const shareActions = ctx => ({
 });
 
 // ── 나눈 문답 화면 ──
-const filter = { who: '', topic: '', words: '' };
-export const resetShared = () => Object.assign(filter, { who: '', topic: '', words: '' });
-export function paintShared(box, s, ctx) {
-  const mine = new Map(s.questions.map(q => [q.id, q])), acts = shareActions(ctx);
-  const isMine = x => mine.has(x.id);
-  const search = el('input', { type: 'search', placeholder: '나눈 문답에서 찾기', 'aria-label': '나눈 문답에서 찾기', autocomplete: 'off', enterkeyhint: 'search' });
-  search.value = filter.words;
-  const topics = [...new Set(s.shares.map(x => x.topic))], pickTopic = el('select', { 'aria-label': '주제' }, el('option', { value: '' }, '모든 주제'), ...ASK_TOPICS.filter(x => topics.includes(x.id)).map(x => el('option', { value: x.id }, x.name.ko)));
-  if (!topics.includes(filter.topic)) filter.topic = '';
-  pickTopic.value = filter.topic;
-  const who = el('div', { class: 'tabs two', role: 'group', 'aria-label': '나눈 사람' }), results = el('div', { class: 'shared-list' });
+const filter = { who: '', topic: '', words: '', finding: false };
+export const resetShared = () => { Object.assign(filter, { who: '', topic: '', words: '', finding: false }); search.value = ''; };
+let now = null, composing = false; // now: { s, ctx } 가장 새 자료
+// 찾기 칸은 한 번만 만들어 계속 씁니다. 새 자료가 와도 쓰던 글과 커서가 끊기지 않습니다
+const search = el('input', { type: 'search', placeholder: '나눈 문답에서 찾기', 'aria-label': '나눈 문답에서 찾기', autocomplete: 'off', enterkeyhint: 'search' });
+const pickTopic = el('select', { 'aria-label': '주제' });
+const who = el('div', { class: 'tabs two', role: 'group', 'aria-label': '나눈 사람' }), results = el('div', { class: 'shared-list' });
+const tools = el('details', { class: 'find' }, el('summary', {}, icon('search', 22), '찾기'), el('div', { class: 'tools' }, search, pickTopic));
+search.addEventListener('compositionstart', () => { composing = true; });
+search.addEventListener('compositionend', () => { composing = false; });
+search.oninput = () => { filter.words = search.value; paintList(); };
+pickTopic.onchange = () => { filter.topic = pickTopic.value; paintList(); };
+tools.ontoggle = () => { filter.finding = tools.open; };
+
+function paintList() {
+  const { s, ctx } = now, mine = new Map(s.questions.map(q => [q.id, q])), isMine = x => mine.has(x.id), acts = shareActions(ctx);
+  const opened = new Set([...results.querySelectorAll('details[open]')].map(d => d.dataset.id));
   const card = x => {
     const q = mine.get(x.id), late = q && q.answeredAt > x.updatedAt;
     return el('article', { class: 'plain' },
       el('div', { class: 'q-top' }, el('b', { class: 'badge answered' }, x.scope === 'church' && s.admin ? ctx.churchName(x.church) : SCOPE_NAME[x.scope]), el('span', { class: 'small' }, `${topicName(x.topic)} · ${ctx.when(x.at)}`)),
-      el('details', { class: 'more' }, el('summary', {}, el('b', {}, x.question), el('span', { class: 'go' }, '답변 보기', icon('down', 20, 2))), sharedCard(x)),
+      el('details', { class: 'more', 'data-id': x.id, open: opened.has(x.id) }, el('summary', {}, el('b', {}, x.question), el('span', { class: 'go' }, '답변 보기', icon('down', 20, 2))), sharedCard(x),
+        el('div', { class: 'acts' }, btn('copy', '복사하기', () => ctx.copy(sharedText(x, { question: '질문', answer: '답변' }))), btn('', '접기', e => { e.currentTarget.closest('details').open = false; }))),
       late ? el('p', { class: 'warn-box' }, '나눈 뒤에 답을 더 하셨습니다. 고치기에서 함께 넣을 수 있습니다.') : null,
-      el('div', { class: 'acts' }, btn('copy', '복사하기', () => ctx.copy(sharedText(x, { question: '질문', answer: '답변' }))),
-        q ? [btn('pen', '고치기', e => acts.open(q, x, e.currentTarget)), btn('eyeOff', '그만 나누기', e => acts.stop(q, e.currentTarget), 'soft bad')] : null));
+      q ? el('div', { class: 'acts' }, btn('pen', '고치기', e => acts.open(q, x, e.currentTarget)), btn('eyeOff', '그만 나누기', e => acts.stop(q, e.currentTarget), 'soft bad')) : null);
   };
-  const list = () => {
-    const pool = s.shares.filter(x => !filter.who || isMine(x) === (filter.who === 'mine')), found = findShared(pool, filter);
-    who.replaceChildren(...[['', '전체', s.shares.length], ['mine', '내가 나눈 글', s.shares.filter(isMine).length], ['peers', '다른 교회', s.shares.filter(x => !isMine(x)).length]].filter(x => !s.admin || x[0] === '').map(([id, label, n]) => el('button', { type: 'button', 'aria-pressed': String(id === filter.who), onclick: () => { filter.who = id; list(); } }, el('b', {}, String(n)), el('span', {}, label))));
-    who.hidden = s.admin;
-    results.replaceChildren(...(found.length ? found.map(card) : [el('div', { class: 'empty' }, el('b', {}, s.shares.length ? '찾는 문답이 없습니다' : '아직 나눈 문답이 없습니다'), el('p', {}, s.shares.length ? '다른 낱말이나 주제로 찾아보세요.' : '답변한 질문을 열고 「이 문답 나누기」를 누르면 여기에 모입니다.'))]));
-  };
-  search.oninput = () => { filter.words = search.value; list(); };
-  pickTopic.onchange = () => { filter.topic = pickTopic.value; list(); };
-  list();
+  const found = findShared(s.shares.filter(x => !filter.who || isMine(x) === (filter.who === 'mine')), filter);
+  who.replaceChildren(...[['', '전체', s.shares.length], ['mine', '우리 교회 질문', s.shares.filter(isMine).length], ['peers', '다른 교회', s.shares.filter(x => !isMine(x)).length]].map(([id, label, n]) => el('button', { type: 'button', 'aria-pressed': String(id === filter.who), onclick: () => { filter.who = id; paintList(); } }, el('b', {}, String(n)), el('span', {}, label))));
+  who.hidden = s.admin;
+  results.replaceChildren(...(found.length ? found.map(card) : [el('div', { class: 'empty' }, el('b', {}, s.shares.length ? '찾는 문답이 없습니다' : '아직 나눈 문답이 없습니다'), el('p', {}, s.shares.length ? '다른 낱말이나 주제로 찾아보세요.' : '답변한 질문을 열고 「이 문답 나누기」를 누르면 여기에 모입니다.'))]));
+}
+
+export function paintShared(box, s, ctx) {
+  now = { s, ctx };
+  if (s.admin) filter.who = '';
+  if (composing && box.contains(search)) return; // 한글을 조합하는 중: 다음 글자를 칠 때 새 자료로 그립니다
+  const typing = document.activeElement === search ? [search.selectionStart, search.selectionEnd] : null;
+  const topics = [...new Set(s.shares.map(x => x.topic))];
+  if (!topics.includes(filter.topic)) filter.topic = '';
+  pickTopic.replaceChildren(el('option', { value: '' }, '모든 주제'), ...ASK_TOPICS.filter(x => topics.includes(x.id)).map(x => el('option', { value: x.id }, x.name.ko)));
+  pickTopic.value = filter.topic; search.value = filter.words; tools.open = filter.finding;
+  paintList();
   box.replaceChildren(...[
-    el('div', { class: 'page-head' }, el('div', {}, el('h2', {}, '나눈 문답'), el('p', { class: 'small' }, '질문한 분이 누구인지는 보이지 않습니다. 매일 성경 앱에서는 로그인한 분만 봅니다.'))),
+    el('div', { class: 'page-head' }, el('div', {}, el('h2', {}, '나눈 문답'), el('p', { class: 'small' }, '질문한 분은 보이지 않습니다.'))),
     s.failed.shares ? el('p', { class: 'warn-box', role: 'alert' }, '나눈 문답을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.') : null,
-    s.shares.length ? [who, el('div', { class: 'tools' }, search, pickTopic)] : null, results].flat().filter(Boolean));
+    s.shares.length ? [who, tools] : null, results].flat().filter(Boolean));
+  if (typing) { search.focus({ preventScroll: true }); search.setSelectionRange(...typing); }
 }

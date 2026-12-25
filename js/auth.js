@@ -99,12 +99,16 @@ export async function initAuth(onChange) {
       published: async church => (await f.getDocsFromServer(f.query(f.collection(db, 'pastorQuestions'), f.where('church', '==', church), f.where('visibility', '==', 'public')))).docs.map(d => ({ ...d.data(), id: d.id })),
       follow: (id, message) => f.updateDoc(f.doc(db, 'pastorQuestions', id), { thread: f.arrayUnion(message), notified: false }),
       remove: (id, uid) => {
-        const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
-        batch.delete(f.doc(db, 'pastorShared', id)); // 나눈 글도 함께 (없어도 됩니다)
-        batch.delete(doc);
-        batch.delete(f.doc(doc, 'owner', uid));
-        batch.delete(f.doc(db, 'users', uid, 'asked', id));
-        return batch.commit();
+        const doc = f.doc(db, 'pastorQuestions', id), run = shared => {
+          const batch = f.writeBatch(db);
+          if (shared) batch.delete(f.doc(db, 'pastorShared', id)); // 나눈 글도 함께 (없어도 됩니다)
+          batch.delete(doc);
+          batch.delete(f.doc(doc, 'owner', uid));
+          batch.delete(f.doc(db, 'users', uid, 'asked', id));
+          return batch.commit();
+        };
+        // 나눔 규칙이 아직 게시되지 않았으면 예전 방식으로. 게시된 뒤에는 나눈 글이 남으면 규칙이 거절하므로 몰래 남지 않습니다
+        return run(true).catch(e => { if (e.code === 'permission-denied') return run(false); throw e; });
       },
       // 이름 없이 나눠도 좋다는 동의. 거두면 이미 나눈 글도 같이 지웁니다
       setShareOk: (id, ok) => {
@@ -119,7 +123,8 @@ export async function initAuth(onChange) {
       list: async uid => {
         const shared = f.collection(db, 'pastorShared'), rows = async (...w) => (await f.getDocsFromServer(f.query(shared, ...w, f.limit(300)))).docs.map(d => ({ ...d.data(), id: d.id }));
         const church = (await f.getDocFromServer(f.doc(db, 'askMembers', uid))).data()?.church;
-        return (await Promise.all([rows(f.where('scope', '==', 'all')), church ? rows(f.where('scope', '==', 'church'), f.where('church', '==', church)) : []])).flat();
+        const tidy = x => ({ ...x, refs: (Array.isArray(x.refs) ? x.refs : []).filter(r => /^\d{1,2}\.\d{1,3}$/.test(r)) });
+        return (await Promise.all([rows(f.where('scope', '==', 'all')), church ? rows(f.where('scope', '==', 'church'), f.where('church', '==', church)) : []])).flat().map(tidy);
       },
       get: async id => { const d = await f.getDocFromServer(f.doc(db, 'pastorShared', id)); return d.exists() ? { ...d.data(), id } : null; },
     },

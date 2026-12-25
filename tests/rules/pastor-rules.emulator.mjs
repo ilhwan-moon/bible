@@ -201,6 +201,10 @@ ok('목사님이 나눔 그만두기', st(await batch(pastor,[del('pastorShared/
 ok('질문자가 질문을 지우면 나눈 글도 함께', st(await batch(A,[del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))!==200 && st(await batch(A,[del('pastorShared/s1'),del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))===200 && !await see(U,'s1'));
 ok('주제 나누기: 그 교회 목사님·관리자만', st(await patch(pastor,'s4',{topic:'prayer'}))===200 && st(await patch(owner,'s4',{topic:'faith'}))===200 && st(await patch(far,'s4',{topic:'x'}))!==200 && st(await patch(A,'s4',{topic:'x'}))!==200 && st(await patch(pastor,'s4',{topic:'가'.repeat(21)}))!==200);
 await doShare(pastor,'s4'); await batch(pastor,[put('pastorQuestions/s4',answered,Object.keys(answered))]); await doShare(pastor,'s4',all);
+ok('말씀 자리 칸에 다른 값 거절', !await doShare(pastor,'s4',{...all,refs:[{uid:'A'}]}) && !await doShare(pastor,'s4',{...all,refs:['가'.repeat(9999)]}) && await doShare(pastor,'s4',{...all,refs:[]}) && await doShare(pastor,'s4',{...all,refs:['0.1','65.22']}));
+await make('t1'); const live={...q,...answered};
+ok('보관함을 거쳐 동의·내용 꾸미기 거절', st(await batch(owner,[put('pastorTrash/t1',{...live,shareOk:true,trashedAt:1}),del('pastorQuestions/t1')]))!==200 && st(await batch(owner,[put('pastorTrash/t1',{...live,text:'바꾼 글',trashedAt:1}),del('pastorQuestions/t1')]))!==200);
+ok('있는 그대로 보관하고 되돌리기', st(await batch(owner,[put('pastorTrash/t1',{...live,trashedAt:1}),del('pastorQuestions/t1')]))===200 && st(await batch(owner,[put('pastorQuestions/t1',{...live,shareOk:true}),del('pastorTrash/t1')]))!==200 && st(await batch(owner,[put('pastorQuestions/t1',live),del('pastorTrash/t1')]))===200);
 ok('관리자 휴지통: 나눈 글도 함께 지워야 통과', st(await batch(owner,[del('pastorQuestions/s4')]))!==200 && st(await batch(owner,[del('pastorQuestions/s4'),del('pastorShared/s4')]))===200);
 }
 // 승인 취소 후

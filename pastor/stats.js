@@ -8,9 +8,9 @@ const view = { period: '90', church: '' };
 export const resetStats = () => Object.assign(view, { period: '90', church: '' });
 const tile = (value, label, note) => el('div', { class: 'tile' }, el('span', { class: 'small' }, label), el('b', {}, value), note ? el('span', { class: 'small' }, note) : null);
 const bars = (rows, go) => {
-  const top = Math.max(1, ...rows.map(r => r.n));
+  const top = Math.max(1, ...rows.map(r => r.n)), flat = rows.length > 1 && rows.every(r => r.n === top); // 모두 같으면 막대가 알려 주는 것이 없어 숫자만
   return el('ul', { class: 'bars' }, ...rows.map(r => el('li', {}, el(go ? 'button' : 'div', { type: go ? 'button' : null, class: 'bar', onclick: go ? () => go(r) : null },
-    el('span', { class: 'bar-name' }, r.name), el('b', {}, `${r.n}개`), el('span', { class: 'track', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.round((r.n / top) * 100)}%` })),
+    el('span', { class: 'bar-name' }, r.name), el('b', {}, `${r.n}개`), flat ? null : el('span', { class: 'track', 'aria-hidden': 'true' }, el('i', { style: `width:${Math.round((r.n / top) * 100)}%` })),
     r.note ? el('span', { class: 'small' }, r.note) : null, go ? icon('right', 20, 2) : null))));
 };
 const section = (title, text, ...body) => el('section', { class: 'plain panel' }, el('h3', {}, title), text ? el('p', { class: 'small' }, text) : null, ...body);

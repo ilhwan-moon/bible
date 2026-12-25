@@ -58,7 +58,7 @@ function body(x, close) {
     korean(),
     el('div', { lang: 'ko' }, el('b', { class: 'sq-by' }, x.by || t('pqAnswer')), answerView(x.answer, 'sq-answer answer-text')),
     x.refs.length ? el('div', { class: 'nl-chips' }, ...x.refs.map(r => { const [book, chapter] = r.split('.').map(Number); return el('button', { type: 'button', class: 'nl-refbtn', onclick: () => { close(); go({ book, chapter }); } }, icon('book', 16), refLabel({ book, chapter })); })) : null,
-    el('div', { class: 'row sq-acts' }, el('button', { type: 'button', onclick: share }, icon('share', 18), t('share')), el('button', { type: 'button', class: 'ghost', onclick: report }, t('sqReport'))), note,
+    el('div', { class: 'row sq-acts' }, el('button', { type: 'button', onclick: share }, icon('share', 18), t('share')), el('button', { type: 'button', class: 'ghost', onclick: report }, icon('bulb', 18), t('sqReport'))), note,
   ].filter(Boolean);
 }
 
@@ -68,12 +68,12 @@ function item(x, close, open = false) {
   const node = el('details', { class: 'sq-item', 'data-id': x.id, open },
     el('summary', {}, el('span', { class: 'sq-q', lang: 'ko' }, x.question), el('small', {}, [topicName(x.topic, state.lang), x.scope === 'church' ? t('sqOurChurch') : '', day(x.at)].filter(Boolean).join(' · ')), icon('down', 18)), box);
   node.ontoggle = async () => {
-    if (!node.open || box.childElementCount) return;
+    if (!node.open) return box.replaceChildren(); // 다시 펼칠 때마다 서버에서 확인합니다
     box.replaceChildren(el('p', { class: 'small', role: 'status' }, t('loading')));
     const mine = turn;
     let now = x, stale = false;
     try { now = await within(session().auth.sharedApi.get(x.id), 8000); } catch (e) { if (e?.code === 'permission-denied') now = null; else stale = true; } // 인터넷이 없으면 받아 둔 글
-    if (mine !== turn) return;
+    if (mine !== turn || !node.open) return;
     if (!now) {
       list = list.filter(y => y.id !== x.id); put(KEY, { uid: owner, at, list });
       node.querySelector('.sq-q').textContent = t('sqGone'); node.querySelector('summary small').textContent = '';
@@ -127,7 +127,11 @@ function paintList() {
   const say = text => el('div', { class: 'empty-state' }, el('p', { role: 'status' }, text));
   if (!list.length && loading) return box.replaceChildren(say(t('loading')));
   if (failed && list.length) $('sqStatus').textContent = fill(t('sqStale'), { d: day(at) });
-  if (!list.length) return box.replaceChildren(say(t(notReady ? 'pqNotReady' : failed ? (navigator.onLine ? 'fbFail' : 'fbOffline') : 'sqEmpty')));
+  if (!list.length) {
+    const note = say(t(notReady ? 'pqNotReady' : failed ? (navigator.onLine ? 'sqFail' : 'fbOffline') : 'sqEmpty'));
+    if (failed) note.append(el('button', { type: 'button', class: 'primary', onclick: () => { at = 0; load(0); } }, t('sqRetry')));
+    return box.replaceChildren(note);
+  }
   box.replaceChildren(...(found.length ? found.map(x => item(x, () => $('sqDlg').close())) : [say(t('sqNone'))]));
 }
 async function load(maxAge) {
