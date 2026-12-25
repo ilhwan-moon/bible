@@ -32,6 +32,9 @@
 - 매일 알림: 설정에서 켜고 시간 고름(로그인 필요, iPhone은 홈 화면 앱에서). 오늘 읽을 곳, 일요일엔 이번 주 성구암송. 하루 한 번까지, 다 읽었으면 안 보냄
   - 기기 토큰·시간은 `users/{uid}/notify/settings`. 보내는 곳은 GitHub Actions(`.github/workflows/notify.yml` → `scripts/notify.mjs`, 15분마다)
   - 저장소 비밀값 `FIREBASE_SERVICE_ACCOUNT` 가 있어야 보냄 (Firebase 콘솔 → 프로젝트 설정 → 서비스 계정 → 새 비공개 키의 JSON 전체). 키 파일은 저장소에 넣지 않음
+  - **매일 알림이 멈췄을 때**: 서비스 계정 키를 바꾸면(새로 만들고 이전 키를 지우면) 저장소 비밀값도 꼭 같이 바꾼다. 순서: ① Firebase 콘솔에서 새 비공개 키 만들기 ② GitHub 저장소 Settings → Secrets and variables → Actions → `FIREBASE_SERVICE_ACCOUNT` 를 새 JSON 전체로 바꾸기 ③ Actions → 매일 알림 → Run workflow (「키만 확인」을 켠 채로, 알림은 안 나감) ④ 성공하면 이전 키 지우기, 내려받은 키 파일 지우기
+  - 실패하면 `scripts/ops/alert.sh` 가 이슈를 하나 만들어 주인에게 배정하고, 다시 되면 닫음. 저장소 비밀값 `NTFY_URL`(ntfy 주소 전체)을 넣으면 휴대폰으로도 알림. 공개 저장소라 주소를 코드에 적지 않음
+  - 밀린 알림은 한꺼번에 나가지 않음: 읽기 알림은 그날 것만(정한 시각에서 3시간 안), 목사님 새 질문은 기기마다 "새 질문 N개" 한 번
 - 아직: 로버트 로버츠 읽기표, 「우리 교회가 사랑한 구절」(형광펜이 생기는 3단계 뒤)
 
 ## 궁금한 말씀 (질문 노트)

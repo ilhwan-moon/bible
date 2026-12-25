@@ -3,8 +3,14 @@ on:
   schedule:
     - cron: '*/15 * * * *'
   workflow_dispatch:
+    inputs:
+      check_only:
+        description: '키만 확인 (알림은 보내지 않음)'
+        type: boolean
+        default: true
 permissions:
   contents: read
+  issues: write # 실패 알림 이슈
 concurrency: notify
 jobs:
   send:
@@ -24,6 +30,18 @@ jobs:
       - name: 보내기
         env:
           FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
-        run: |
-          if [ -z "$FIREBASE_SERVICE_ACCOUNT" ]; then echo "FIREBASE_SERVICE_ACCOUNT 비밀값이 아직 없습니다."; exit 0; fi
-          node scripts/notify.mjs
+          CHECK_ONLY: ${{ inputs.check_only }}
+        run: node scripts/notify.mjs
+      - name: 실패하면 주인에게 알리기
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: bash scripts/ops/alert.sh fail "매일 알림이 나가지 않고 있습니다" "README의 「매일 알림이 멈췄을 때」를 봐 주세요."
+      - name: 다시 되면 닫기
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: bash scripts/ops/alert.sh ok "매일 알림이 나가지 않고 있습니다"

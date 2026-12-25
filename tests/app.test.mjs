@@ -260,6 +260,9 @@ test('매일 알림 글과 보낼 때', async () => {
   assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles' }, at('2026-12-06T14:50:00Z')).send, false);
   assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles', lastSent: '2026-12-06' }, at('2026-12-06T15:10:00Z')).send, false);
   assert.equal(due({ time: '07:00', tz: 'Asia/Seoul' }, at('2026-12-06T22:30:00Z')).date, '2026-12-07');
+  // 오래 멈췄다 다시 돌아도 밀린 날은 보내지 않고, 오늘 것 하나만
+  assert.deepEqual(due({ time: '07:00', tz: 'America/Los_Angeles', lastSent: '2026-12-12' }, at('2026-12-25T15:10:00Z')), { date: '2026-12-25', send: true });
+  assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles', lastSent: '2026-12-12' }, at('2026-12-25T19:00:00Z')).send, false);
 });
 
 test('형광펜·아이콘: 칠하기, 지우기, 정리, 합치기', async () => {

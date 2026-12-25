@@ -30,7 +30,7 @@ class T(unittest.TestCase):
         def f(*a, **k): calls.append(1); raise urllib.error.URLError('down')
         with mock.patch.object(yt.urllib.request, 'urlopen', f):
             with self.assertRaises(Exception): yt.fetch_feed('c')
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 5)
 
     def test_main_exit_code_on_failure(self):
         with mock.patch.object(yt, 'one', side_effect=RuntimeError('boom')):
