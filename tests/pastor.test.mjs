@@ -38,7 +38,7 @@ test('목사님 질문: 보내는 칸이 보안 규칙과 같다', () => {
   const block = rules.slice(rules.indexOf('allow create: if signed()', rules.indexOf('match /pastorQuestions/{id}')));
   for (const op of ['hasOnly', 'hasAll']) {
     const keys = [...block.match(new RegExp(`keys\\(\\)\\.${op}\\(\\[([^\\]]*)\\]`))[1].matchAll(/'(\w+)'/g)].map(m => m[1]);
-    assert.deepEqual(keys.sort(), Object.keys(makeAsk(base)).sort(), op);
+    assert.deepEqual(keys.sort(), Object.keys(makeAsk({ ...base, shareOk: op === 'hasOnly' })).sort(), op); // shareOk 는 동의한 질문에만 있는 칸
   }
 });
 

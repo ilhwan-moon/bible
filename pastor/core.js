@@ -1,10 +1,11 @@
 // 목사님 답변 사이트: 누가 무엇을 보는지 정합니다. 화면·Firebase 와 무관해 시험이 함께 씁니다.
 // 실제 접근 통제는 firestore.rules 가 합니다. 여기서는 권한이 없어지면 화면에 남은 내용을 바로 비웁니다.
 import { CHURCHES, OWNER_UID } from '../js/config.js';
+import { topicOf } from '../js/ask-topics.js';
 import { isWaiting } from '../js/pastor.js';
 import { memberEmail } from '../js/tov-share.js';
 
-const blank = () => ({ user: null, admin: false, pastor: null, questions: [], loaded: false, stars: [], pastors: [], trash: [], churches: [], requests: [], members: [], audit: [], failed: {} }); // failed: 불러오지 못한 목록 이름. pastor: null=확인 중, false=미등록, {name, church}
+const blank = () => ({ user: null, admin: false, pastor: null, questions: [], loaded: false, stars: [], shares: [], pastors: [], trash: [], churches: [], requests: [], members: [], audit: [], failed: {} }); // failed: 불러오지 못한 목록 이름. pastor: null=확인 중, false=미등록, {name, church}
 
 /** 최상위 관리자는 모든 교회의 질문을 보고 답합니다. church 'all' 은 필터 없음 */
 export const ADMIN_ME = { name: '관리자', church: 'all', admin: true };
@@ -26,7 +27,7 @@ export function editFields(item, index, text) {
 export function createGate(api, render) {
   let s = blank(), turn = 0, stops = [], inbox = []; // inbox: 등록이 확인된 동안의 구독
   let church = '';
-  const closeInbox = () => { inbox.forEach(stop => stop()); inbox = []; church = ''; s.questions = []; s.loaded = false; s.stars = []; };
+  const closeInbox = () => { inbox.forEach(stop => stop()); inbox = []; church = ''; s.questions = []; s.loaded = false; s.stars = []; s.shares = []; };
   const emit = () => render({ ...s, view: view(s) });
 
   function setUser(user) {
@@ -44,6 +45,7 @@ export function createGate(api, render) {
         const watch = (key, start) => stops.push(start(live(list => { s[key] = list; delete s.failed[key]; if (key === 'questions') s.loaded = true; }), live(() => { s[key] = []; s.failed[key] = true; })));
         watch('questions', api.watchAllQuestions);
         watch('trash', api.watchTrash);
+        watch('shares', api.watchAllShares);
         watch('pastors', api.watchPastors);
         watch('churches', api.watchChurches);
         watch('requests', api.watchRequests);
@@ -64,7 +66,8 @@ export function createGate(api, render) {
         let open = true;
         const keep = key => live(list => { if (open) { s[key] = list; if (key === 'questions') s.loaded = true; } }); // loaded: 첫 목록이 온 뒤부터 '질문 없음'을 말할 수 있음
         const fail = live(() => { if (open) { s.questions = []; s.failed.questions = true; } });
-        const subs = [api.watchQuestions(church, keep('questions'), fail), api.watchStars(email, keep('stars'), live(() => { if (open) s.failed.stars = true; }))];
+        const subs = [api.watchQuestions(church, keep('questions'), fail), api.watchStars(email, keep('stars'), live(() => { if (open) s.failed.stars = true; })),
+          api.watchShares(church, live(list => { if (open) { s.shares = list; delete s.failed.shares; } }), live(() => { if (open) s.failed.shares = true; }))];
         inbox = [() => { open = false; subs.forEach(stop => stop()); }];
       }), live(() => { s.pastor = false; closeInbox(); s.failed.check = true; })));
     }
@@ -103,7 +106,7 @@ export const CHURCH_STATUS = { draft: '준비 중', active: '운영 중', suspen
 export const AUDIT = {
   'pastor-add': '목사님 등록', 'pastor-edit': '목사님 정보 수정', 'pastor-remove': '목사님 등록 삭제', 'church-add': '교회 등록', 'church-edit': '교회 정보 수정',
   'ask-approve': '질문 승인', 'ask-reject': '질문 신청 거절', 'ask-revoke': '질문 승인 취소',
-  reply: '관리자 답변', unpublish: '비공개로 바꿈', 'edit-question': '질문 수정', 'edit-message': '대화 수정', trash: '휴지통으로 옮김', restore: '휴지통에서 되돌림',
+  reply: '관리자 답변', unpublish: '비공개로 바꿈', 'edit-question': '질문 수정', 'edit-message': '대화 수정', share: '문답 나누기', unshare: '나누기 그만둠', topic: '주제 바꿈', trash: '휴지통으로 옮김', restore: '휴지통에서 되돌림',
   'church.create': '교회 등록', 'church.update': '교회 설정 변경', 'inbox.create': '접수 등록', 'inbox.reviewing': '접수 검토', 'inbox.done': '접수 처리', 'inbox.rejected': '접수 반려', // 교회 통합 관리자에서 한 일
 };
 
@@ -136,9 +139,11 @@ export const inviteText = (pastor, url) => [`${pastor.name}님, 성도들의 질
 /** 답을 기다리는 것부터(오래 기다린 순), 답한 것은 새 것부터 */
 export const sortQuestions = list => [...list].sort((a, b) => isWaiting(b) - isWaiting(a) || (isWaiting(a) ? waitingSince(a) - waitingSince(b) : b.createdAt - a.createdAt));
 
+/** topic: 주제 id 또는 '' (분석 화면에서 고른 주제) */
 /** tab: 'waiting' | 'answered' | 'star' | 'all'. church: 'mine' | 'all' | 교회 id. 즐겨찾기는 교회와 상관없이 모읍니다 */
-export function pick(list, { tab, church, mine, stars }) {
+export function pick(list, { tab, church, mine, stars, topic = '' }) {
   const where = church === 'mine' ? mine : church;
   return sortQuestions(list.filter(q => (tab === 'star' ? stars.includes(q.id)
-    : (where === 'all' || q.church === where) && (tab === 'all' || isWaiting(q) === (tab === 'waiting')))));
+    : (where === 'all' || q.church === where) && (tab === 'all' || isWaiting(q) === (tab === 'waiting')))
+    && (!topic || topicOf(q) === topic)));
 }

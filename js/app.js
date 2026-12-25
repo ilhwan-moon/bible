@@ -23,6 +23,7 @@ import { initGuide, renderGuide, setGuideDay } from './guide.js';
 import { renderSermons } from './sermons.js';
 import { initHelp, renderHelp } from './help.js';
 import { initFeedback, refreshFeedback } from './feedback-ui.js';
+import { initShared, refreshShared, renderSharedQa } from './shared-ui.js';
 import { askEnabled, initPastor, openPastor, refreshPastor } from './pastor-ui.js';
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
 import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
@@ -211,6 +212,7 @@ async function renderText(target) {
   const { book, chapter, versions } = state;
   $('text').hidden = inkOn();
   $('inkArea').hidden = !inkOn();
+  renderSharedQa(book, chapter);
   renderSermons(book, chapter);
   if (inkOn()) { ++peekShown; $('inkPeek').hidden = true; }
   if (inkOn()) { // 필기 모드: 고정 종이에 본문을 놓고 그 위에 씁니다 (js/ink.js)
@@ -438,6 +440,7 @@ initInk(go, paintStudy);
 initSettings(update);
 initFeedback(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')));
 initPastor(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')), enablePastorPush, church => update({ church }, false));
+initShared(() => ({ user, auth }), () => auth?.login().catch(() => renderAuth('loginFail')), go, () => { if (isView('today')) renderToday(); });
 initTovAdmin(() => ({ user, auth }));
 setTovRemote(() => (user && auth ? { api: auth.tovApi, user } : null));
 
@@ -478,6 +481,7 @@ async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
   refreshPastor();
+  refreshShared();
   refreshTovAdmin();
   loadTovIndex().then(changed => { if (changed) holdPlace(paintStudy); }).catch(() => {});
   if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});

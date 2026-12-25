@@ -8,6 +8,13 @@ import { ago, churchRows, createGate, editFields, longestWaiting, pick, searchQu
 import { createApi } from './api.js';
 import { closeSheets, confirmSheet, editSheet, sheet } from './sheet.js';
 import { ADMIN_PAGES, paintAdmin } from './admin.js';
+import { answerView, plainText } from '../js/answer-text.js';
+import { topicName, topicOf } from '../js/ask-topics.js';
+import { shareBlock } from '../js/shared.js';
+import { createEditor } from './editor.js';
+import { SCOPE_NAME } from './insight.js';
+import { paintShared, resetShared, shareActions, topicSelect } from './share.js';
+import { paintStats, resetStats } from './stats.js';
 
 const SDK = 'https://www.gstatic.com/firebasejs/10.12.2/';
 const STATE = { waiting: '새 질문', again: '추가 질문', answered: '답변함' };
@@ -18,6 +25,8 @@ const EMPTY = {
   all: ['받은 질문이 없습니다', '새 질문이 오면 여기에 나타납니다.'],
   trash: ['휴지통이 비었습니다', '지운 질문이 여기에 보관됩니다.'],
 };
+// 아래(넓은 화면은 왼쪽) 메뉴. 「관리」는 최상위 관리자만
+const PAGES = [{ id: 'questions', name: '질문', icon: 'ask' }, { id: 'shared', name: '나눔', icon: 'share' }, { id: 'stats', name: '분석', icon: 'chart' }];
 const SIZES = [['m', '보통'], ['l', '크게'], ['xl', '아주 크게']];
 const drafts = new Map(); // 쓰는 중인 답. 목록이 새로 와도 남기고, 계정이 바뀌면 지웁니다
 // 임시 저장: 이 기기 안에만 두었다가(로그인한 계정별), 보내거나 로그아웃하면 지웁니다. 서버로 보내지 않습니다
@@ -30,10 +39,10 @@ const store = {
 };
 const sending = new Set(); // 보내는 중인 질문: 저장이 확인될 때까지 이 기기의 글은 남기고, 칸에만 보이지 않게 합니다
 const draftOf = id => (sending.has(id) ? '' : drafts.get(id) ?? store.get(id));
-const filter = { tab: 'waiting', church: 'mine', words: '' };
+const filter = { tab: 'waiting', church: 'mine', words: '', topic: '' };
 let who = '', session = 0; // session: 계정이 바뀌면 늘어나, 이전 계정의 늦은 결과를 버립니다
 let last = null, api = null;
-let shown = { key: '', id: '', reply: null, star: null }; // 지금 펼친 질문. 내용이 같으면 다시 그리지 않아 입력이 끊기지 않습니다
+let shown = { key: '', id: '', star: null, editor: null }; // 지금 펼친 질문. 내용이 같으면 다시 그리지 않아 입력이 끊기지 않습니다
 let sent = ''; // 방금 답을 보낸 질문
 let listScroll = 0, toastTimer = 0;
 
@@ -70,7 +79,7 @@ async function save(button, job, done) {
 // ── 주소: 휴대폰의 뒤로 가기가 목록으로 돌아가게 합니다 ──
 const route = () => {
   const [, kind, value] = location.hash.match(/^#(q|admin)=([\w-]+)$/) || [];
-  return { question: kind === 'q' ? value : '', page: kind === 'admin' && ADMIN_PAGES.some(p => p.id === value) ? value : 'questions' };
+  return { question: kind === 'q' ? value : '', page: kind === 'admin' && [...PAGES, ...ADMIN_PAGES].some(p => p.id === value) ? value : 'questions' };
 };
 const LIST = '#admin=questions';
 const toList = () => { if (history.state?.fromList) history.back(); else location.replace(LIST); };
@@ -95,8 +104,8 @@ function row(item, current) {
   const state = askState(item), wait = state === 'answered' ? `답변 ${ago(item.answeredAt || item.createdAt)}` : ago(waitingSince(item));
   const starred = last.stars.includes(item.id), draft = state !== 'answered' && draftOf(item.id);
   const link = el('a', { class: 'q', href: `#q=${item.id}`, 'data-id': item.id, 'aria-current': current ? 'true' : null },
-    el('span', { class: 'q-top' }, badge(state), el('span', { class: 'small' }, wait), starred ? el('span', { class: 'q-star', role: 'img', 'aria-label': '즐겨찾기' }, icon('star', 20)) : null),
-    el('span', { class: 'q-text' }, state === 'again' ? item.thread.at(-1).text : item.text),
+    el('span', { class: 'q-top' }, badge(state), el('span', { class: 'small' }, wait), sharedOf(item.id) ? el('span', { class: 'small' }, '나눔') : null, starred ? el('span', { class: 'q-star', role: 'img', 'aria-label': '즐겨찾기' }, icon('star', 20)) : null),
+    el('span', { class: 'q-text' }, state === 'again' ? plainText(item.thread.at(-1).text) : item.text),
     item.passage ? el('span', { class: 'passage' }, icon('book', 20), item.passage) : null,
     el('span', { class: 'q-end' },
       el('span', { class: 'small' }, [asker(item), last.admin ? churchName(item.church) : ''].filter(Boolean).join(' · ')),
@@ -145,6 +154,10 @@ function paintList(current) {
   const trash = filter.tab === 'trash', all = view(filter.tab), items = trash ? all : searchQuestions(all, filter.words);
   $('churchPick').hidden = trash || !churches.length; // 목사님은 자기 교회 질문만 받으므로 고를 것이 없으면 숨깁니다
   $('searchPick').hidden = trash || (filter.tab === 'waiting' && !filter.words) || (!all.length && !filter.words);
+  $('topicClear').hidden = !filter.topic || trash;
+  $('topicClear').replaceChildren(`주제: ${topicName(filter.topic)}`, icon('close', 20, 2));
+  $('topicClear').setAttribute('aria-label', `주제 ${topicName(filter.topic)} 풀기`);
+  $('topicClear').onclick = () => { filter.topic = ''; render(last); };
   $('copyAll').hidden = !(filter.tab === 'star' && items.length);
   $('copyAll').onclick = () => copy(items.map(copyText).join('\n\n———\n\n'));
   paintHero(all);
@@ -153,7 +166,7 @@ function paintList(current) {
   $('questions').replaceChildren(...(failed ? [empty('불러오지 못했습니다', '인터넷 연결을 확인하고 다시 불러와 주세요.', true)]
     : !s.loaded && !trash ? [el('p', { class: 'small', role: 'status' }, '질문을 불러오는 중…'), el('div', { class: 'skeleton' }), el('div', { class: 'skeleton' })]
     : items.length ? items.map(item => (trash ? trashRow(item) : row(item, item.id === current)))
-    : filter.words ? [empty('찾는 글이 없습니다', '다른 낱말로 찾아보세요.')] : [empty(...EMPTY[filter.tab])]));
+    : filter.words || filter.topic ? [empty('찾는 글이 없습니다', filter.topic ? '위의 주제를 풀거나 「전체」에서 찾아보세요.' : '다른 낱말로 찾아보세요.')] : [empty(...EMPTY[filter.tab])]));
   if (focused) $('questions').querySelector(`[data-id="${focused}"]`)?.focus({ preventScroll: true });
 }
 
@@ -172,9 +185,16 @@ function starButton(item) {
   return b;
 }
 
+/** 답변 고치기: 쓰는 칸과 같은 서식 단추 */
+const answerSheet = now => sheet('답변 고치기', close => {
+  const editor = createEditor({ id: 'editReply', label: '답변 고치기', max: PQ_ANSWER_MAX, value: now });
+  const form = el('form', { class: 'stack' }, editor.node, el('div', { class: 'pair' }, el('button', { type: 'button', class: 'soft', onclick: () => close(null) }, '취소'), el('button', { type: 'submit', class: 'primary' }, '저장')));
+  form.onsubmit = e => { e.preventDefault(); close(editor.value); };
+  return [form];
+});
 async function editText(item, index, button) {
   const now = index < 0 ? item.text : item.thread[index].text;
-  const text = await editSheet(index < 0 ? '질문 고치기' : '글 고치기', now, index < 0 ? PQ_MAX : PQ_ANSWER_MAX);
+  const text = index >= 0 && item.thread[index].from === 'pastor' ? await answerSheet(now) : await editSheet(index < 0 ? '질문 고치기' : '글 고치기', now, index < 0 ? PQ_MAX : PQ_ANSWER_MAX);
   if (text === null || text === now) return;
   if (!editFields(item, index, text)) return say('내용이 비었거나 너무 깁니다.');
   save(button, () => api.edit(item, index, text), '고쳤습니다.');
@@ -183,27 +203,22 @@ async function editText(item, index, button) {
 const thread = item => item.thread || [];
 function composer(item, me) {
   const again = askState(item) === 'answered';
-  const reply = el('textarea', { rows: '5', maxlength: String(PQ_ANSWER_MAX), id: 'reply', placeholder: '여기를 눌러 적어 주세요. 자판의 마이크를 누르면 말로도 쓸 수 있습니다.' });
+  // 쓰는 중에 화면을 다시 그려도 같은 칸을 그대로 씁니다 (한글을 조합하던 중에도 글과 커서가 끊기지 않게)
+  const reply = shown.id === item.id && shown.editor || createEditor({ id: 'reply', label: again ? '덧붙일 말씀' : '답변 쓰기', max: PQ_ANSWER_MAX, placeholder: '여기를 눌러 적어 주세요. 자판의 마이크를 누르면 말로도 쓸 수 있습니다.' });
   const note = el('p', { class: 'small', role: 'status' }), send = el('button', { type: 'submit', class: 'primary big' }, again ? '덧붙여 보내기' : '답변 보내기');
-  // 높이를 재는 동안 화면이 짧아져 읽던 자리가 튀지 않게 스크롤을 되돌립니다
-  const grow = () => {
-    const y = window.scrollY, box = $('detail'), top = box.scrollTop;
-    reply.style.height = 'auto'; reply.style.height = `${reply.scrollHeight + 4}px`;
-    if (window.scrollY !== y) window.scrollTo(0, y);
-    if (box.scrollTop !== top) box.scrollTop = top;
-  };
-  const tell = saved => { note.textContent = reply.value ? saved : '로그아웃하기 전까지 이 기기에 저장됩니다.'; };
+  const tell = saved => { note.textContent = reply.over ? `답변이 너무 깁니다. ${reply.value.length - PQ_ANSWER_MAX}자를 줄여 주세요.` : reply.value ? saved : '쓰는 글은 이 기기에 저장됩니다.'; };
   if (!sending.has(item.id) && thread(item).some(m => m.from === 'pastor' && m.text === draftOf(item.id).trim())) { drafts.delete(item.id); store.set(item.id, ''); } // 보냈지만 확인 전에 화면이 닫혔던 글
-  reply.value = draftOf(item.id);
+  if (reply.source !== draftOf(item.id)) reply.value = reply.source = draftOf(item.id); // source: 마지막으로 맞춘 저장 글. 같으면 칸과 커서를 건드리지 않습니다
   tell('쓰시던 글을 불러왔습니다.');
-  reply.oninput = () => { drafts.set(item.id, reply.value); store.set(item.id, reply.value); tell('이 기기에 저장됨'); grow(); };
+  reply.onchange = () => { drafts.set(item.id, reply.source = reply.value); store.set(item.id, reply.value); tell('이 기기에 저장됨'); };
   const form = el('form', { class: 'composer' },
-    el('label', { for: 'reply' }, again ? '덧붙일 말씀' : '답변 쓰기'),
+    el('h3', {}, again ? '덧붙일 말씀' : '답변 쓰기'),
     el('p', { class: 'small' }, item.visibility === 'public' ? '공개 질문입니다. 승인된 교인 모두가 답변을 봅니다.' : '질문한 분만 답변을 봅니다.'),
-    reply, el('div', { class: 'send-bar' }, note, send));
+    reply.node, el('div', { class: 'send-bar' }, note, send));
   form.onsubmit = async e => {
     e.preventDefault();
     if (!reply.value.trim()) return say('답변을 적어 주세요.');
+    if (reply.over) return say(`답변이 너무 깁니다. ${PQ_ANSWER_MAX}자까지 보낼 수 있습니다.`);
     const mine = session;
     const ok = await confirmSheet('이 답변을 보낼까요?', me.admin ? '보내면 질문한 분에게 바로 보입니다.' : '보낸 뒤에는 고칠 수 없습니다. 바로잡을 말씀은 한 번 더 보내시면 됩니다.', '보내기');
     const msg = makeMessage('pastor', reply.value, me.name);
@@ -218,14 +233,13 @@ function composer(item, me) {
         sending.delete(item.id);
         if (mine !== session) throw err; // 계정이 바뀐 뒤의 실패: 이전 계정이 쓴 글을 되살리지 않음
         drafts.set(item.id, msg.text); store.set(item.id, msg.text);
-        if (shown.id === item.id && shown.reply) shown.reply.value = msg.text;
+        if (shown.id === item.id && shown.editor) shown.editor.value = shown.editor.source = msg.text;
         throw err;
       }
     }, '답변을 보냈습니다.');
     if (done && route().question === item.id) { sent = item.id; say(''); render(last); } // 결과는 그 자리의 안내 칸이 보여 줍니다. 다른 화면으로 옮겼으면 아래 알림으로
   };
-  requestAnimationFrame(grow);
-  return { form, reply, grow };
+  return { form, reply };
 }
 
 function sentPanel() {
@@ -235,32 +249,52 @@ function sentPanel() {
     el('button', { type: 'button', class: 'soft big', onclick: toList }, '목록으로'));
 }
 
+const sharedOf = id => last.shares.find(x => x.id === id);
+function sharePanel(item, share) {
+  const acts = shareActions({ save, api }), blocked = shareBlock(item, 'church') === 'consent';
+  if (last.failed.shares) return null;
+  if (blocked && !share) return el('p', { class: 'small panel-note' }, icon('eyeOff', 22), '질문한 분이 나누는 데 동의하지 않아 이 문답은 나눌 수 없습니다.');
+  const open = el('button', { type: 'button', class: 'soft' }, icon(share ? 'pen' : 'share', 22), share ? '나눈 문답 고치기' : '이 문답 나누기');
+  open.onclick = () => acts.open(item, share, open);
+  const stop = share ? el('button', { type: 'button', class: 'soft bad' }, icon('eyeOff', 22), '그만 나누기') : null;
+  if (stop) stop.onclick = () => acts.stop(item, stop);
+  return el('div', { class: 'plain panel' }, el('h3', {}, share ? `${SCOPE_NAME[share.scope]}에 나눈 문답입니다`.replace('끼리에', '끼리') : '다른 분들께도 도움이 될까요?'),
+    el('p', { class: 'small' }, share ? '원래 질문을 고쳐도 나눈 글은 그대로입니다. 바꾸려면 고치기를 눌러 주세요.' : '질문한 분이 누구인지 빼고, 다듬은 글만 나눕니다.'), el('div', { class: 'acts' }, open, stop));
+}
+function topicPicker(item) {
+  const pickTopic = topicSelect(topicOf(item));
+  pickTopic.onchange = async () => { if (!await save(pickTopic, () => api.setTopic(item, pickTopic.value), '주제를 바꿨습니다.')) pickTopic.value = topicOf(item); };
+  return el('label', { class: 'pick' }, el('span', { class: 'small' }, item.topic ? '주제' : '주제 (자동)'), pickTopic);
+}
+
 function paintDetail(id) {
   const s = last, me = s.pastor, box = $('detail'), item = s.questions.find(q => q.id === id);
   if (!item) {
-    shown = { key: '', id: '', reply: null, star: null };
+    shown = { key: '', id: '', star: null, editor: null };
     return box.replaceChildren(...(id && s.loaded ? [backButton(), empty('이 질문을 찾을 수 없습니다', '질문한 분이 지웠거나 옮겨진 질문입니다.')] : id ? [el('div', { class: 'skeleton' })] : [empty('질문을 골라 주세요', '왼쪽 목록에서 누르면 여기에서 읽고 답할 수 있습니다.')]));
   }
-  const key = JSON.stringify([item, me, sent === id, churchName(item.church)]);
+  const share = sharedOf(id), key = JSON.stringify([item, me, sent === id, churchName(item.church), share, !!s.failed.shares]);
   if (shown.key === key) { shown.star?.set(s.stars.includes(id)); return; }
   // 답을 쓰는 중에 추가 질문이 와도 커서 자리를 지킵니다
-  const typing = shown.id === id && document.activeElement === shown.reply ? [shown.reply.selectionStart, shown.reply.selectionEnd] : null;
+  const typing = shown.id === id && shown.editor && document.activeElement === shown.editor.area;
+  if (typing && shown.editor.composing) { shown.editor.onidle = () => { if (last && route().question === id) paintDetail(id); }; return; } // 한글을 조합하는 중에는 다 쓴 뒤에 그립니다
+  if (typing) shown.editor.hold();
   const state = askState(item), thread = item.thread || [], ours = me.admin || item.church === me.church;
   const star = me.admin ? null : starButton(item);
   star?.set(s.stars.includes(id));
 
   const editBtn = index => { const b = el('button', { type: 'button', class: 'text' }, icon('pen', 20), '고치기'); b.onclick = () => editText(item, index, b); return b; };
-  const bubble = (from, name, at, text, index) => el('div', { class: `msg ${from}` }, el('p', { class: 'small' }, el('b', {}, name), ` ${when(at)}`), el('p', { class: 'body' }, text), me.admin ? editBtn(index) : null);
+  const bubble = (from, name, at, text, index) => el('div', { class: `msg ${from}` }, el('p', { class: 'small' }, el('b', {}, name), ` ${when(at)}`), from === 'pastor' ? answerView(text, 'body answer-text') : el('p', { class: 'body' }, text), me.admin ? editBtn(index) : null);
   const copyBtn = el('button', { type: 'button', class: 'soft', onclick: () => copy(copyText(item), '이름을 빼고 복사했습니다.') }, icon('copy', 22), '복사하기');
   const more = [];
   if (ours && item.visibility === 'public') {
     const hide = el('button', { type: 'button', class: 'soft' }, icon('eyeOff', 22), '비공개로 바꾸기');
-    hide.onclick = async () => { if (await confirmSheet('비공개로 바꿀까요?', ['공개 목록에서 내려가고 질문한 분의 이름도 지워집니다.', '다시 공개로 되돌릴 수 없습니다.'], '비공개로 바꾸기', true)) save(hide, () => api.hide(item), '비공개로 바꿨습니다.'); };
+    hide.onclick = async () => { if (await confirmSheet('비공개로 바꿀까요?', [`공개 목록에서 내려가고 질문한 분의 이름도 지워집니다.${share ? ' 나눈 문답도 함께 사라집니다.' : ''}`, '다시 공개로 되돌릴 수 없습니다.'], '비공개로 바꾸기', true)) save(hide, () => api.hide(item, !!sharedOf(id)), '비공개로 바꿨습니다.'); };
     more.push(hide);
   }
   if (me.admin) {
     const del = el('button', { type: 'button', class: 'soft' }, icon('trash', 22), '휴지통으로');
-    del.onclick = async () => { if (await confirmSheet('휴지통으로 옮길까요?', '질문과 답변이 목록에서 사라집니다. 휴지통에서 되돌릴 수 있습니다.', '옮기기', true) && await save(del, () => api.trash(item), '휴지통으로 옮겼습니다.') && route().question === id) toList(); };
+    del.onclick = async () => { if (await confirmSheet('휴지통으로 옮길까요?', `질문과 답변이 목록에서 사라집니다. 휴지통에서 되돌릴 수 있습니다.${share ? ' 나눈 문답은 사라지고, 되돌려도 다시 나눠야 합니다.' : ''}`, '옮기기', true) && await save(del, () => api.trash(item, !!sharedOf(id)), '휴지통으로 옮겼습니다.') && route().question === id) toList(); };
     more.push(del);
   }
   const form = ours && sent !== id && thread.length < PQ_THREAD_MAX ? composer(item, me) : null;
@@ -271,10 +305,12 @@ function paintDetail(id) {
     bubble('asker first', '질문', item.createdAt, item.text, -1),
     ...thread.map((m, i) => bubble(m.from, m.from === 'pastor' ? m.by || '목사님' : '추가 질문', m.at, m.text, i)),
     ...(sent === id ? [sentPanel()] : form ? [form.form] : [el('p', { class: 'small' }, ours ? '이 질문에는 더 답할 수 없습니다. 대화가 60개를 채웠습니다.' : '다른 교회 질문은 보기만 할 수 있습니다.')]),
+    ours && item.answer ? sharePanel(item, share) : null,
+    ours ? topicPicker(item) : null,
     el('div', { class: 'acts' }, copyBtn, ...more),
   ].filter(Boolean));
-  shown = { key, id, reply: form?.reply || null, grow: form?.grow, star };
-  if (typing && form) { form.reply.focus({ preventScroll: true }); form.reply.setSelectionRange(...typing); }
+  shown = { key, id, editor: form?.reply || null, star };
+  if (typing && form) form.reply.focus();
 }
 const backButton = () => el('button', { type: 'button', class: 'back text', onclick: toList }, icon('left', 24, 2), '목록');
 
@@ -299,11 +335,11 @@ function openMe() {
 
 // ── 전체 화면 ──
 function paintNav(page, s) {
-  $('nav').hidden = !s.admin;
-  if (!s.admin) return;
-  $('nav').replaceChildren(...ADMIN_PAGES.map(p => {
-    const count = p.id === 'asks' ? s.requests.length : 0;
-    return el('a', { href: `#admin=${p.id}`, 'aria-current': p.id === page ? 'page' : null }, icon(p.icon, 26), p.name, count ? el('b', { class: 'count', 'aria-label': `기다리는 신청 ${count}건` }, String(count)) : null);
+  $('nav').hidden = s.view !== 'in';
+  const manage = ADMIN_PAGES.some(p => p.id === page), items = s.admin ? [...PAGES, { id: 'churches', name: '관리', icon: 'gear' }] : PAGES;
+  $('nav').replaceChildren(...items.map(p => {
+    const count = p.id === 'churches' ? s.requests.length : 0;
+    return el('a', { href: `#admin=${count ? 'asks' : p.id}`, 'aria-current': p.id === page || (manage && p.id === 'churches') ? 'page' : null }, icon(p.icon, 26), p.name, count ? el('b', { class: 'count', 'aria-label': `기다리는 신청 ${count}건` }, String(count)) : null);
   }));
 }
 
@@ -315,10 +351,10 @@ function render(s) {
   if (uid !== who) {
     if (who) { store.clear(); closeSheets(); } // 세션 만료·계정 전환으로 바뀌어도 이전 계정의 임시 저장 글을 남기지 않음
     who = uid; session++; drafts.clear(); sending.clear(); sent = ''; listScroll = 0;
-    Object.assign(filter, { tab: 'waiting', church: 'mine', words: '' });
+    Object.assign(filter, { tab: 'waiting', church: 'mine', words: '', topic: '' }); resetShared(); resetStats();
     $('search').value = ''; say('');
   }
-  const inside = s.view === 'in', { question, page } = route(), admin = inside && s.admin && !question && page !== 'questions';
+  const inside = s.view === 'in', { question, page } = route(), extra = inside && !question && (page === 'shared' || page === 'stats'), admin = inside && s.admin && !question && ADMIN_PAGES.some(p => p.id === page), list = inside && !extra && !admin;
   Object.assign(document.body.dataset, { view: s.view, detail: question && inside ? 'open' : '', role: s.admin ? 'admin' : 'pastor' });
   $('gate').hidden = inside; $('top').hidden = !inside;
   $('login').hidden = s.view !== 'out';
@@ -333,11 +369,14 @@ function render(s) {
   if (s.failed.stars) say('즐겨찾기를 불러오지 못했습니다.');
 
   paintNav(question ? 'questions' : page, s);
-  $('inbox').hidden = !inside || admin;
+  $('inbox').hidden = !list;
+  $('page').hidden = !extra;
   $('admin').hidden = !admin;
-  if (inside && !admin) { paintList(question); paintDetail(question); }
-  else { $('questions').replaceChildren(); $('hero').replaceChildren(); $('detail').replaceChildren(); shown = { key: '', id: '', reply: null, star: null }; }
-  if (admin) paintAdmin($('admin'), page, s, { api, save, say, copy, when, showChurch: id => { Object.assign(filter, { tab: 'waiting', church: id, words: '' }); $('search').value = ''; location.hash = LIST; } });
+  if (list) { paintList(question); paintDetail(question); }
+  else { $('questions').replaceChildren(); $('hero').replaceChildren(); $('detail').replaceChildren(); shown = { key: '', id: '', star: null, editor: null }; }
+  const ctx = { api, save, say, copy, when, churchName, showTopic: (topic, church) => { Object.assign(filter, { tab: 'all', church: church || 'mine', words: '', topic }); $('search').value = ''; location.hash = LIST; } };
+  if (extra) (page === 'shared' ? paintShared : paintStats)($('page'), s, ctx); else $('page').replaceChildren();
+  if (admin) paintAdmin($('admin'), page, s, { ...ctx, showChurch: id => { Object.assign(filter, { tab: 'waiting', church: id, words: '', topic: '' }); $('search').value = ''; location.hash = LIST; } });
   else $('admin').replaceChildren();
 }
 
@@ -353,7 +392,6 @@ async function start() {
   $('church').onchange = () => { filter.church = $('church').value; render(last); };
   $('search').oninput = () => { filter.words = $('search').value; render(last); };
   window.addEventListener('popstate', () => { closeSheets(); moved(); }); // 뒤로 가기와 관리 메뉴. 열려 있던 확인 창도 닫습니다
-  window.addEventListener('resize', () => shown.grow?.());
   setInterval(() => { if (last?.view === 'in' && !document.hidden && !document.querySelector('dialog[open]') && !$('inbox').hidden) paintList(route().question); }, 60000); // 「5분 전」 갱신
   guardInApp({ auto: true }); // 카톡 등에서 열면 바로 외부 브라우저로 넘기고, 안 되면 큰 글씨 안내
   finishRedirect(a, auth);

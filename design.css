@@ -1563,3 +1563,63 @@ body.note-docked .sel-put{padding:0 12px}
 .plan-opt .plan-begin{min-height:50px;font-size:17px;font-weight:700;border-radius:14px;margin-top:6px}
 .plan-remove{display:block;width:100%;min-height:48px;margin-top:12px;font-size:16px;border:1px solid var(--line);border-radius:14px;background:transparent;color:var(--muted)}
 @media(min-width:700px){.plan-cards{grid-template-columns:1fr 1fr}}
+
+/* 나눈 질문과 답변 */
+.answer-text{white-space:normal}
+.answer-text>*{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.answer-text>*+*{margin-top:.8em}
+.answer-text ul{padding-left:1.3em;list-style:disc}
+.answer-text blockquote{margin:.6em 0;padding:4px 0 4px 14px;border-left:4px solid var(--accent)}
+.answer-text a{color:var(--accent);font-weight:600;text-decoration:underline;text-underline-offset:3px;padding:6px 0}
+.sq-item{border-top:1px solid var(--line);font-size:1.125rem}
+.card-head+.sq-item{border-top:0}
+.sq-item>summary{display:grid;grid-template-columns:1fr auto;gap:4px 12px;align-items:center;min-height:56px;padding:12px 0;cursor:pointer;list-style:none}
+.sq-item>summary::-webkit-details-marker{display:none}
+.sq-item .sq-q{font-size:1.125rem;font-weight:650;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.sq-item:not([open]) .sq-q{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.sq-item summary small{grid-column:1;font-size:1rem;color:var(--sq-soft);line-height:1.5;font-weight:400}
+.sq-item summary svg{grid-column:2;grid-row:1}
+.sq-item[open] summary svg{transform:rotate(180deg)}
+.sq-body{display:grid;gap:12px;padding:0 0 16px}
+.sq-body .small,#sqDlg .small{font-size:1rem;margin:0;color:var(--sq-soft);line-height:1.6}
+.sq-answer{font-size:1.25rem;line-height:1.7;margin-top:4px}
+.sq-body .nl-refbtn{min-height:48px;font-size:1rem;padding:0 14px}
+.sq-acts button{min-height:48px;font-size:1rem;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.sermons .more{min-height:48px;font-size:1rem}
+.sq-tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,8rem),1fr));gap:8px;margin:12px 0}
+.sq-tools input{grid-column:1/-1}
+.sq-tools input,.sq-tools select{width:100%;min-height:48px;margin:0;font-size:1.125rem}
+#sqLimit{min-height:48px;font-size:1rem;margin-bottom:8px}
+#sqNeedLogin{font-size:1.125rem}
+.sq-today{display:flex;align-items:center;gap:12px;width:100%;min-height:64px;text-align:left;color:var(--fg);background:var(--card);font-size:1.125rem}
+.sq-today[hidden]{display:none}
+.sq-today span{flex:1;min-width:0;display:grid;gap:2px}
+.sq-today small{font-size:1rem;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sq-today svg{flex:none;color:var(--accent)}
+.pq-check{display:flex;gap:12px;align-items:flex-start;min-height:48px;padding:10px 0;font-size:1.125rem;cursor:pointer}
+.pq-check input[type=checkbox]{flex:none;width:24px;height:24px;min-height:0;padding:0;margin:2px 0 0;box-shadow:none;background:none;accent-color:var(--accent)}
+.pq-check small{display:block;font-size:1rem;color:var(--muted);font-weight:400;line-height:1.5}
+.fb .pq-check span{font-size:1.125rem;color:var(--fg);font-weight:600;line-height:1.5}
+.fb .pq-check small{font-size:1rem;color:var(--muted);font-weight:400}
+#sharedQa .card-head small{font-size:1rem;color:var(--muted)}
+#sqDlg .x-btn{width:48px;height:48px}
+#sqDlg,#pqDlg,#sharedQa{--sq-soft:color-mix(in srgb,var(--fg) 84%,var(--bg))}
+#sqDlg h2,#pqDlg h2{font-size:1.375rem}
+#sqDlg input::placeholder,#pqDlg textarea::placeholder,#pqDlg input::placeholder{color:var(--sq-soft);opacity:1}
+.sq-answer,.sq-acts{max-width:45rem}
+.sq-acts button{flex:1 1 9rem}
+/* 목사님께 질문: 무엇이 누구에게 보이는지 읽고 정하는 화면이라 또렷하게 */
+#pqDlg .small,#pqDlg label:not(.pq-check)>span{font-size:1rem;line-height:1.6;color:var(--sq-soft)}
+#pqDlg textarea{font:inherit;font-size:1.125rem;line-height:1.6;padding:14px 16px}
+#pqDlg .chip,#pqTabs button{min-height:48px;font-size:1rem}
+#pqDlg .chips{gap:8px}
+#pqDlg .x-btn{width:48px;height:48px}
+#pqDlg .fb-body,#pqDlg .fb-reply>b{font-size:1.125rem;line-height:1.6}
+#pqDlg .fb-badge{font-size:1rem}
+#pqDlg .row button{min-height:48px;border-radius:14px;font-size:1rem}
+#pqDlg .pq-check small,#sqDlg .empty-state,#sqDlg .empty-state p,#pqTabs button{color:var(--sq-soft)}
+#pqTabs button[aria-pressed=true]{color:var(--fg)}
+#pqDlg .danger{color:color-mix(in srgb,#b3261e 72%,var(--fg))}
+#pqSend{border-radius:14px;min-height:52px;font-size:1.125rem}
+.sq-tools input,.sq-tools select{border:1px solid color-mix(in srgb,var(--fg) 45%,var(--bg))}
+:root[lang=es] .sq-tools{grid-template-columns:1fr}

@@ -6,8 +6,7 @@ import { AUDIT, CHURCH_STATUS, ago, churchProblem, churchRows, inviteText } from
 import { confirmSheet, formSheet } from './sheet.js';
 
 export const ADMIN_PAGES = [
-  { id: 'questions', name: '질문', icon: 'ask' }, { id: 'churches', name: '교회', icon: 'church' }, { id: 'pastors', name: '목사님', icon: 'user' },
-  { id: 'asks', name: '승인', icon: 'users' }, { id: 'log', name: '기록', icon: 'clock' },
+  { id: 'churches', name: '교회', icon: 'church' }, { id: 'pastors', name: '목사님', icon: 'user' }, { id: 'asks', name: '승인', icon: 'users' }, { id: 'log', name: '기록', icon: 'clock' },
 ];
 const PORTAL = 'https://ilhwan-moon.github.io/church-admin/'; // 교회 통합 관리자: 교회별 쓰는 앱, 처리함
 const btn = (name, text, onclick, cls = 'soft') => el('button', { type: 'button', class: cls, onclick }, name ? icon(name, 22) : null, text);
@@ -146,7 +145,8 @@ const VIEWS = { churches, pastors, asks, log };
 export function paintAdmin(box, page, s, ctx) {
   // 새 자료가 와서 다시 그려도 누르려던 단추를 잃지 않게 합니다
   const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, a')].indexOf(document.activeElement) : -1, label = document.activeElement?.textContent;
-  box.replaceChildren(...VIEWS[page](s, ctx).flat().filter(Boolean));
+  const tabs = el('nav', { class: 'sub', 'aria-label': '관리' }, ...ADMIN_PAGES.map(p => el('a', { href: `#admin=${p.id}`, 'aria-current': p.id === page ? 'page' : null }, p.name, p.id === 'asks' && s.requests.length ? el('b', { class: 'count', 'aria-label': `기다리는 신청 ${s.requests.length}건` }, String(s.requests.length)) : null)));
+  box.replaceChildren(tabs, ...VIEWS[page](s, ctx).flat().filter(Boolean));
   const next = at < 0 ? null : box.querySelectorAll('button, a')[at];
   if (next?.textContent === label) next.focus({ preventScroll: true });
 }

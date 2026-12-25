@@ -9,8 +9,8 @@
 ## 공개 범위
 | | 비공개(익명) | 공개 |
 | --- | --- | --- |
-| 보는 사람 | 본인, 그 교회 목사님 | 로그인한 앱 사용자 누구나 |
-| 이름 | 저장하지 않음 | 구글 계정 이름 |
+| 보는 사람 | 본인, 그 교회 목사님 | 질문 승인을 받은 같은 교회 교인, 그 교회 목사님 |
+| 이름 | 저장하지 않음 | 본인이 동의할 때만 구글 계정 이름 |
 | 소속 교회 | 표시 | 표시 |
 
 소속 교회는 질문을 보낼 때 설정에서 고른 교회(`church`)다. 비공개 질문에도 질문 카드에 보인다.
@@ -18,8 +18,9 @@
 공개 글은 검토 없이 바로 보인다. 교회 선택은 본인이 하는 설정이라 규칙으로 교인만 막을 수는 없다.
 
 ## 저장 (Firestore)
-- `pastorQuestions/{id}`: church, visibility, name, text, passage, createdAt, thread, answer, answeredAt, answeredBy, notified. **작성자 UID 없음.**
+- `pastorQuestions/{id}`: church, visibility, name, text, passage, createdAt, thread, answer, answeredAt, answeredBy, notified, (있으면) shareOk 나눔 동의·topic 주제. **작성자 UID 없음.**
   - `thread`: `{from: asker|pastor, by, text, at}` 목록. 끝에 덧붙이기만 하고 지난 글은 못 고친다. `answer*` 는 마지막 목사님 답. 대화가 없거나 마지막이 asker 면 답 기다림.
+- `pastorShared/{질문 id}`: 나눈 문답 사본. [PASTOR_SITE.md](PASTOR_SITE.md) 의 「나눔」
 - `pastorQuestions/{id}/owner/{uid}`: 빈 문서. 본인만 읽음. 읽기·지우기 권한 확인용.
 - `users/{uid}/asked/{id}`: 내 질문 목록 (본인만).
 - `pastors/{이메일}`: name, church, at. 목사님 계정과 소속 교회. 앱 주인만 등록.

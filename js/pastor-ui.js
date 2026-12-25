@@ -4,6 +4,7 @@ import { CHURCHES } from './config.js';
 import { DEMO } from './demo-boot.js';
 import { $, el, options } from './dom.js';
 import { PQ_ANSWER_MAX, PQ_THREAD_MAX, askChurchName, askShareText, askState, canAskPastor, makeAsk, makeMessage } from './pastor.js';
+import { answerView } from './answer-text.js';
 import { state, t } from './store.js';
 import { OWNER_UID } from './config.js';
 
@@ -38,7 +39,7 @@ function paint() {
   $('pqForm').hidden = tab !== 'ask';
   $('pqList').hidden = tab === 'ask' || tab === 'inbox' || !signed;
   $('pqNotifyBox').hidden = tab !== 'inbox';
-  $('pqVisibility').replaceChildren(...['private', 'public'].map(v => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(v === visibility), onclick: () => { visibility = v; paint(); } }, t('pq_' + v))));
+  $('pqVisibility').replaceChildren(...['private', 'public'].map(v => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(v === visibility), onclick: () => { visibility = v; paint(); } }, v === visibility ? '✓ ' : '', t('pq_' + v))));
   $('pqVisibilityHelp').textContent = t(visibility === 'public' ? 'pqPublicHelp' : 'pqPrivateHelp');
   $('pqPassage').textContent = passage;
   $('pqText').placeholder = t('pqPh');
@@ -72,7 +73,7 @@ function card(item, kind) {
     el('span', { class: `fb-badge${status === 'answered' ? ' fb-done' : ''}` }, t(STATE_KEY[status])));
   const times = [`${t('pqQuestion')} ${when(item.createdAt)}`, item.answeredAt ? `${t('pqAnswer')} ${when(item.answeredAt)}` : ''].filter(Boolean).join(' · ');
   const thread = (item.thread || []).map(m => el('div', { class: m.from === 'pastor' ? 'fb-reply' : '' },
-    el('b', {}, [t(m.from === 'pastor' ? 'pqAnswer' : 'pqFollow'), m.by, when(m.at)].filter(Boolean).join(' · ')), el('p', { class: 'fb-body' }, m.text)));
+    el('b', {}, [t(m.from === 'pastor' ? 'pqAnswer' : 'pqFollow'), m.by, when(m.at)].filter(Boolean).join(' · ')), m.from === 'pastor' ? answerView(m.text, 'fb-body answer-text') : el('p', { class: 'fb-body' }, m.text)));
   const parts = [head, el('p', { class: 'small' }, times), item.passage ? el('p', { class: 'small' }, item.passage) : null, el('p', { class: 'fb-body' }, item.text), ...thread];
   const done = el('span', { class: 'small', role: 'status' });
   const run = (button, job) => async () => {
@@ -105,6 +106,18 @@ function card(item, kind) {
       await load();
     });
     acts.push(remove);
+    // 나눔 동의: 언제든 켜고 끌 수 있고, 끄면 나눈 글도 바로 사라집니다
+    const agree = el('input', { type: 'checkbox' });
+    agree.checked = item.shareOk === true;
+    agree.onchange = run(agree, async () => {
+      const ok = agree.checked;
+      try {
+        if (!navigator.onLine) throw new Error('offline');
+        await within(session().auth.pastorApi.setShareOk(item.id, ok));
+        item.shareOk = ok; done.textContent = t(ok ? 'pqShareOn' : 'pqShareOff');
+      } catch (e) { agree.checked = !ok; throw e; }
+    });
+    parts.push(el('label', { class: 'pq-check' }, agree, el('span', {}, t('pqShareOk'), el('small', {}, t('pqShareHelp')))));
   }
   return el('article', { class: 'card fb-item' }, parts, el('div', { class: 'row' }, ...acts, done));
 }
@@ -163,7 +176,7 @@ export async function refreshPastor() {
     requestingApproval = false;
     $('pqAdmin').replaceChildren(); $('pqAdmin').hidden = true;
     $('pqRequestChurch').value = $('pqIntro').value = '';
-    $('pqText').value = ''; $('pqList').replaceChildren();
+    $('pqText').value = ''; $('pqShareOk').checked = false; $('pqList').replaceChildren();
   }
   paintButtons();
   if ($('pqDlg').open) { paint(); load(); }
@@ -203,13 +216,13 @@ export function initPastor(getSession, login, push, setChurch) {
     e.preventDefault();
     const { user, auth } = session();
     if (busy || !user || !auth || DEMO) return;
-    const item = makeAsk({ church: state.church, visibility, text: $('pqText').value, passage, name: user.displayName, showName: $('pqShowName').checked });
+    const item = makeAsk({ church: state.church, visibility, text: $('pqText').value, passage, name: user.displayName, showName: $('pqShowName').checked, shareOk: $('pqShareOk').checked });
     if (!item) { message = t(askEnabled() ? 'qNeedText' : 'pqNoChurch'); paint(); return; }
     if (!navigator.onLine) { message = t('fbOffline'); paint(); return; }
     busy = true; message = t('fbSending'); paint();
     try {
       await within(auth.pastorApi.send(item, user.uid));
-      $('pqText').value = ''; passage = ''; busy = false; $('pqShowName').checked = false; // 실명 공개는 질문마다 다시 동의
+      $('pqText').value = ''; passage = ''; busy = false; $('pqShowName').checked = $('pqShareOk').checked = false; // 실명 공개는 질문마다 다시 동의
       openPastor('mine');
       $('pqSentNote').textContent = t('pqSent');
     } catch (err) { busy = false; message = failText(err); paint(); } // 쓴 글은 그대로 둡니다

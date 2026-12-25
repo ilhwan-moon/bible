@@ -5,7 +5,7 @@ import { ago, churchProblem, churchRows, createGate, editFields, inviteText, lon
 import { OWNER_UID } from '../js/config.js';
 
 function fake() {
-  const subs = { pastor: [], questions: [], stars: [], pastors: [], all: [], trash: [], churches: [], requests: [], members: [], audit: [] };
+  const subs = { pastor: [], questions: [], stars: [], pastors: [], all: [], trash: [], churches: [], requests: [], members: [], audit: [], shares: [], allShares: [] };
   const watch = (kind, extra) => (...args) => {
     const [next, fail] = args.slice(extra);
     const sub = { next, fail, key: args[0], closed: false };
@@ -13,7 +13,7 @@ function fake() {
     return () => { sub.closed = true; };
   };
   let last;
-  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchAllQuestions: watch('all', 0), watchTrash: watch('trash', 0), watchPastors: watch('pastors', 0), watchChurches: watch('churches', 0), watchRequests: watch('requests', 0), watchMembers: watch('members', 0), watchAudit: watch('audit', 0) }, s => { last = s; });
+  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchAllQuestions: watch('all', 0), watchTrash: watch('trash', 0), watchPastors: watch('pastors', 0), watchChurches: watch('churches', 0), watchRequests: watch('requests', 0), watchMembers: watch('members', 0), watchAudit: watch('audit', 0), watchShares: watch('shares', 1), watchAllShares: watch('allShares', 0) }, s => { last = s; });
   return { subs, gate, state: () => last };
 }
 const user = (extra = {}) => ({ uid: 'u1', email: 'Pastor@Example.com', emailVerified: true, ...extra });
@@ -46,7 +46,9 @@ test('답변 사이트: 등록되면 들어오고, 삭제하면 바로 비움', 
   f.subs.pastor[0].next(false);
   assert.equal(f.state().view, 'denied');
   assert.deepEqual(f.state().questions, []);
-  assert.equal(f.subs.questions[0].closed, true);
+  assert.equal(f.subs.questions[0].closed && f.subs.shares[0].closed, true);
+  f.subs.shares[0].next([{ id: 'a' }]);
+  assert.deepEqual(f.state().shares, []);
   f.subs.questions[0].next(q); // 늦은 응답
   assert.deepEqual(f.state().questions, []);
 });
@@ -172,7 +174,7 @@ test('답변 사이트: 어르신도 읽고 누르기 쉬운 크기·다크 모�
 });
 
 test('답변 사이트: 브라우저 기본 창(prompt·confirm)을 쓰지 않음 (여러 줄 글의 줄바꿈이 지워짐)', () => {
-  for (const name of ['app', 'admin', 'sheet']) assert.doesNotMatch(readFileSync(new URL(`../pastor/${name}.js`, import.meta.url), 'utf8'), /(^|[^\w.])(prompt|confirm|alert)\(/, name);
+  for (const name of ['app', 'admin', 'sheet', 'share', 'stats', 'editor']) assert.doesNotMatch(readFileSync(new URL(`../pastor/${name}.js`, import.meta.url), 'utf8'), /(^|[^\w.])(prompt|confirm|alert)\(/, name);
 });
 
 test('답변 사이트: 관리 목록 하나가 실패해도 나머지는 보이고, 계정이 바뀌면 모두 비움', () => {
