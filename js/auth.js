@@ -100,11 +100,28 @@ export async function initAuth(onChange) {
       follow: (id, message) => f.updateDoc(f.doc(db, 'pastorQuestions', id), { thread: f.arrayUnion(message), notified: false }),
       remove: (id, uid) => {
         const doc = f.doc(db, 'pastorQuestions', id), batch = f.writeBatch(db);
+        batch.delete(f.doc(db, 'pastorShared', id)); // 나눈 글도 함께 (없어도 됩니다)
         batch.delete(doc);
         batch.delete(f.doc(doc, 'owner', uid));
         batch.delete(f.doc(db, 'users', uid, 'asked', id));
         return batch.commit();
       },
+      // 이름 없이 나눠도 좋다는 동의. 거두면 이미 나눈 글도 같이 지웁니다
+      setShareOk: (id, ok) => {
+        const batch = f.writeBatch(db);
+        batch.update(f.doc(db, 'pastorQuestions', id), { shareOk: ok });
+        if (!ok) batch.delete(f.doc(db, 'pastorShared', id));
+        return batch.commit();
+      },
+    },
+    // 나눈 문답(pastorShared): 모든 성도에게 나눈 글과, 질문 승인을 받은 교회에 나눈 글만. 한 번에 300개까지
+    sharedApi: {
+      list: async uid => {
+        const shared = f.collection(db, 'pastorShared'), rows = async (...w) => (await f.getDocsFromServer(f.query(shared, ...w, f.limit(300)))).docs.map(d => ({ ...d.data(), id: d.id }));
+        const church = (await f.getDocFromServer(f.doc(db, 'askMembers', uid))).data()?.church;
+        return (await Promise.all([rows(f.where('scope', '==', 'all')), church ? rows(f.where('scope', '==', 'church'), f.where('church', '==', church)) : []])).flat();
+      },
+      get: async id => { const d = await f.getDocFromServer(f.doc(db, 'pastorShared', id)); return d.exists() ? { ...d.data(), id } : null; },
     },
     // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
     tovApi: {

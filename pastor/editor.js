@@ -58,7 +58,7 @@ const fromText = text => [...answerView(text).childNodes].flatMap((n, i, all) =>
 export async function verseText(input) {
   const ref = verseRef(input);
   if (!ref) return null;
-  const chapter = (await loadBook('krv', ref.book))[ref.chapter - 1] || [], to = Math.min(ref.to || ref.verse, ref.verse + 9, chapter.length);
+  const chapter = (await loadBook('krv', ref.book, '../'))[ref.chapter - 1] || [], to = Math.min(ref.to || ref.verse, ref.verse + 9, chapter.length);
   const text = chapter.slice(ref.verse - 1, to).filter(Boolean).join(' ');
   return text ? { label: `${BOOKS[ref.book][0]} ${ref.chapter}:${ref.verse}${to > ref.verse ? `-${to}` : ''}`, text } : null;
 }
