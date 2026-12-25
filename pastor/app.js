@@ -28,7 +28,8 @@ const store = {
   set(id, text) { try { if (text) localStorage.setItem(this.key(id), text); else localStorage.removeItem(this.key(id)); } catch { /* 저장 공간이 막힌 브라우저: 화면 안 임시 저장만 */ } },
   clear() { try { Object.keys(localStorage).filter(k => k.startsWith(DRAFT)).forEach(k => localStorage.removeItem(k)); } catch { /* 위와 같음 */ } },
 };
-const draftOf = id => drafts.get(id) ?? store.get(id);
+const sending = new Set(); // 보내는 중인 질문: 저장이 확인될 때까지 이 기기의 글은 남기고, 칸에만 보이지 않게 합니다
+const draftOf = id => (sending.has(id) ? '' : drafts.get(id) ?? store.get(id));
 const filter = { tab: 'waiting', church: 'mine', words: '' };
 let who = '', session = 0; // session: 계정이 바뀌면 늘어나, 이전 계정의 늦은 결과를 버립니다
 let last = null, api = null;
@@ -82,7 +83,9 @@ function openQuestion(id) {
 function moved() {
   render(last);
   const { question, page } = route();
-  window.scrollTo(0, question || page !== 'questions' ? 0 : listScroll);
+  const wide = matchMedia('(min-width: 900px)').matches;
+  if (question && wide) $('detail').scrollTop = 0; // 넓은 화면은 목록이 옆에 있으므로 목록 자리를 지킵니다
+  else window.scrollTo(0, question || page !== 'questions' ? 0 : listScroll);
   if (question) $('detail').focus({ preventScroll: true });
 }
 
@@ -178,12 +181,20 @@ async function editText(item, index, button) {
   save(button, () => api.edit(item, index, text), '고쳤습니다.');
 }
 
+const thread = item => item.thread || [];
 function composer(item, me) {
   const again = askState(item) === 'answered';
   const reply = el('textarea', { rows: '5', maxlength: String(PQ_ANSWER_MAX), id: 'reply', placeholder: '여기를 눌러 적어 주세요. 자판의 마이크를 누르면 말로도 쓸 수 있습니다.' });
   const note = el('p', { class: 'small', role: 'status' }), send = el('button', { type: 'submit', class: 'primary big' }, again ? '덧붙여 보내기' : '답변 보내기');
-  const grow = () => { reply.style.height = 'auto'; reply.style.height = `${reply.scrollHeight + 4}px`; };
+  // 높이를 재는 동안 화면이 짧아져 읽던 자리가 튀지 않게 스크롤을 되돌립니다
+  const grow = () => {
+    const y = window.scrollY, box = $('detail'), top = box.scrollTop;
+    reply.style.height = 'auto'; reply.style.height = `${reply.scrollHeight + 4}px`;
+    if (window.scrollY !== y) window.scrollTo(0, y);
+    if (box.scrollTop !== top) box.scrollTop = top;
+  };
   const tell = saved => { note.textContent = reply.value ? saved : '쓰는 동안 이 기기에 저장됩니다. 로그아웃하면 지워집니다.'; send.disabled = !reply.value.trim(); };
+  if (!sending.has(item.id) && thread(item).some(m => m.from === 'pastor' && m.text === draftOf(item.id).trim())) { drafts.delete(item.id); store.set(item.id, ''); } // 보냈지만 확인 전에 화면이 닫혔던 글
   reply.value = draftOf(item.id);
   tell('쓰시던 글을 불러왔습니다.');
   reply.oninput = () => { drafts.set(item.id, reply.value); store.set(item.id, reply.value); tell('이 기기에 저장됨'); grow(); };
@@ -199,19 +210,23 @@ function composer(item, me) {
     const msg = makeMessage('pastor', reply.value, me.name);
     if (!ok || !msg || mine !== session) return;
     const done = await save(send, async () => {
-      drafts.delete(item.id); store.set(item.id, ''); // 목록이 먼저 새로 와도 보낸 글이 칸에 남지 않게
-      try { await api.reply(item, msg); }
-      catch (err) {
+      sending.add(item.id); // 목록이 먼저 새로 와도 보낸 글이 칸에 남지 않게
+      try {
+        await api.reply(item, msg);
+        if (mine === session) { drafts.delete(item.id); store.set(item.id, ''); } // 서버가 받은 뒤에만 지웁니다
+        sending.delete(item.id);
+      } catch (err) {
+        sending.delete(item.id);
         if (mine !== session) throw err; // 계정이 바뀐 뒤의 실패: 이전 계정이 쓴 글을 되살리지 않음
         drafts.set(item.id, msg.text); store.set(item.id, msg.text);
         if (shown.id === item.id && shown.reply) shown.reply.value = msg.text;
         throw err;
       }
     }, '답변을 보냈습니다.');
-    if (done) { sent = item.id; say(''); render(last); } // 결과는 그 자리의 안내 칸이 보여 줍니다
+    if (done && route().question === item.id) { sent = item.id; say(''); render(last); } // 결과는 그 자리의 안내 칸이 보여 줍니다. 다른 화면으로 옮겼으면 아래 알림으로
   };
   requestAnimationFrame(grow);
-  return { form, reply };
+  return { form, reply, grow };
 }
 
 function sentPanel() {
@@ -246,7 +261,7 @@ function paintDetail(id) {
   }
   if (me.admin) {
     const del = el('button', { type: 'button', class: 'soft' }, icon('trash', 22), '휴지통으로');
-    del.onclick = async () => { if (await confirmSheet('휴지통으로 옮길까요?', '질문과 답변이 목록에서 사라집니다. 휴지통에서 되돌릴 수 있습니다.', '옮기기', true) && await save(del, () => api.trash(item), '휴지통으로 옮겼습니다.')) toList(); };
+    del.onclick = async () => { if (await confirmSheet('휴지통으로 옮길까요?', '질문과 답변이 목록에서 사라집니다. 휴지통에서 되돌릴 수 있습니다.', '옮기기', true) && await save(del, () => api.trash(item), '휴지통으로 옮겼습니다.') && route().question === id) toList(); };
     more.push(del);
   }
   const form = ours && sent !== id && thread.length < PQ_THREAD_MAX ? composer(item, me) : null;
@@ -259,7 +274,7 @@ function paintDetail(id) {
     ...(sent === id ? [sentPanel()] : form ? [form.form] : [el('p', { class: 'small' }, ours ? '이 질문에는 더 답할 수 없습니다. 대화가 60개를 채웠습니다.' : '다른 교회 질문은 보기만 할 수 있습니다.')]),
     el('div', { class: 'acts' }, copyBtn, ...more),
   ].filter(Boolean));
-  shown = { key, id, reply: form?.reply || null, star };
+  shown = { key, id, reply: form?.reply || null, grow: form?.grow, star };
   if (typing && form) { form.reply.focus({ preventScroll: true }); form.reply.setSelectionRange(...typing); }
 }
 const backButton = () => el('button', { type: 'button', class: 'back text', onclick: toList }, icon('left', 24, 2), '목록');
@@ -300,7 +315,7 @@ function render(s) {
   if (s.pastor === false) { drafts.clear(); store.clear(); closeSheets(); } // 등록이 삭제되면 쓰던 답도 지웁니다
   if (uid !== who) {
     if (who) { store.clear(); closeSheets(); } // 세션 만료·계정 전환으로 바뀌어도 이전 계정의 임시 저장 글을 남기지 않음
-    who = uid; session++; drafts.clear(); sent = ''; listScroll = 0;
+    who = uid; session++; drafts.clear(); sending.clear(); sent = ''; listScroll = 0;
     Object.assign(filter, { tab: 'waiting', church: 'mine', words: '' });
     $('search').value = ''; say('');
   }
@@ -338,7 +353,8 @@ async function start() {
   for (const b of $('tabs').querySelectorAll('button')) b.onclick = () => { filter.tab = b.dataset.tab; filter.words = $('search').value = ''; say(''); render(last); };
   $('church').onchange = () => { filter.church = $('church').value; render(last); };
   $('search').oninput = () => { filter.words = $('search').value; render(last); };
-  window.addEventListener('popstate', moved); // 뒤로 가기와 관리 메뉴
+  window.addEventListener('popstate', () => { closeSheets(); moved(); }); // 뒤로 가기와 관리 메뉴. 열려 있던 확인 창도 닫습니다
+  window.addEventListener('resize', () => shown.grow?.());
   setInterval(() => { if (last?.view === 'in' && !document.hidden && !document.querySelector('dialog[open]') && !$('inbox').hidden) paintList(route().question); }, 60000); // 「5분 전」 갱신
   guardInApp({ auto: true }); // 카톡 등에서 열면 바로 외부 브라우저로 넘기고, 안 되면 큰 글씨 안내
   finishRedirect(a, auth);

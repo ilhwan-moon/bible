@@ -16,7 +16,7 @@ const blank = text => el('div', { class: 'empty' }, el('p', {}, text));
 const failedNote = (s, ...keys) => (keys.some(k => s.failed[k]) ? el('p', { class: 'warn-box', role: 'alert' }, '일부 내용을 불러오지 못했습니다. 인터넷 연결을 확인하고 새로고침해 주세요.') : null);
 const churchOptions = s => churchRows(s).filter(c => c.status !== 'suspended').map(c => [c.id, c.name]);
 const online = () => (navigator.onLine ? '' : '인터넷 연결을 확인해 주세요.');
-const attempt = async job => { try { await job(); return ''; } catch { return '저장하지 못했습니다. 다시 시도해 주세요.'; } };
+const attempt = async job => { try { await job(); return ''; } catch (e) { return e?.message === 'exists' ? '이미 있는 교회입니다.' : '저장하지 못했습니다. 다시 시도해 주세요.'; } };
 
 // ── 교회 ──
 function churches(s, ctx) {
@@ -37,7 +37,9 @@ function churches(s, ctx) {
     ], '저장', v => {
       const problem = churchProblem({ name: v.name, region: v.region }, ids) || online();
       if (problem) return problem;
-      const { name, region, status } = v, patch = c.fixedName ? { region, status } : { name, region, status };
+      const { name, region, status } = v;
+      if (!c.registered) return attempt(() => ctx.api.addChurch({ id: c.id, name, region, status })); // 앱에는 있지만 교회 목록 문서가 없던 교회
+      const patch = c.fixedName ? { region, status } : { name, region, status };
       return attempt(() => ctx.api.updateChurch(c.id, patch, patch.name && patch.name !== c.name ? s.pastors.filter(p => p.church === c.id).map(p => p.email) : []));
     });
     if (ok) ctx.say('교회 정보를 고쳤습니다.');
@@ -53,7 +55,7 @@ function churches(s, ctx) {
       c.asking && !c.pastors && !s.failed.pastors ? el('p', { class: 'warn-box' }, '답할 목사님이 없습니다. 목사님을 등록해 주세요.') : null,
       c.asking ? null : el('p', { class: 'small' }, '매일 성경 앱에서 아직 질문을 받지 않는 교회입니다.'),
       el('div', { class: 'acts' }, btn('ask', '질문 보기', () => ctx.showChurch(c.id)),
-        c.registered ? btn('pen', '고치기', () => edit(c)) : null)))),
+        s.failed.churches ? null : btn('pen', '고치기', () => edit(c)))))),
     el('p', { class: 'small foot' }, '교회별로 쓰는 앱과 처리함은 ', el('a', { href: PORTAL, target: '_blank', rel: 'noopener' }, '교회 통합 관리자'), '에서 봅니다. 교회 목록은 두 화면이 함께 씁니다.'),
   ];
 }
@@ -142,5 +144,9 @@ function log(s, ctx) {
 const VIEWS = { churches, pastors, asks, log };
 /** ctx: { api, save, say, copy, when, showChurch } */
 export function paintAdmin(box, page, s, ctx) {
+  // 새 자료가 와서 다시 그려도 누르려던 단추를 잃지 않게 합니다
+  const at = box.contains(document.activeElement) ? [...box.querySelectorAll('button, a')].indexOf(document.activeElement) : -1, label = document.activeElement?.textContent;
   box.replaceChildren(...VIEWS[page](s, ctx).flat().filter(Boolean));
+  const next = at < 0 ? null : box.querySelectorAll('button, a')[at];
+  if (next?.textContent === label) next.focus({ preventScroll: true });
 }

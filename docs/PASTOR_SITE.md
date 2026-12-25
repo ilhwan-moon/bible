@@ -21,6 +21,7 @@
 `core.js` 권한·목록 계산(시험이 함께 씀) · `api.js` Firestore 읽기·쓰기 · `app.js` 질문 화면 · `admin.js` 관리 화면 · `sheet.js` 아래에서 올라오는 창
 
 ## 그 밖에
+- 디자인 규칙 원본: ai-devteam-shared/docs/design/ (이 저장소에는 복사하지 않음)
 - 지난 답은 고칠 수 없고, 바로잡을 때는 답을 하나 더 보냅니다.
 - 삭제하면 열려 있는 화면의 질문도 바로 비워지고, 이후 읽기·답변은 규칙이 거절합니다.
 - 화면 파일 자체는 누구나 열 수 있습니다(GitHub Pages). 데이터는 `firestore.rules` 가 막습니다.

@@ -43,9 +43,12 @@ export function createApi(f, db, auth, isAdmin) {
     removePastor: (email, church) => batch(b => { b.delete(f.doc(pastors, email)); audit(b, 'pastor-remove', email, church); }),
 
     // 교회 목록은 교회 통합 관리자(church-admin)와 같은 문서·같은 모양을 씁니다
-    addChurch: ({ id, name, region }) => batch(b => {
-      b.set(f.doc(col('platformChurches'), id), { name, region, status: 'draft', apps: {}, createdAt: Date.now() });
-      audit(b, 'church-add', id, id);
+    // 이미 있는 교회를 새 문서로 덮어쓰지 않게 서버의 최신 문서를 먼저 확인합니다
+    addChurch: ({ id, name, region, status = 'draft' }) => f.runTransaction(db, async tx => {
+      const ref = f.doc(col('platformChurches'), id);
+      if ((await tx.get(ref)).exists()) throw new Error('exists');
+      tx.set(ref, { name, region, status, apps: {}, createdAt: Date.now() });
+      audit(tx, 'church-add', id, id);
     }),
     /** renamed: 이름을 함께 고쳐야 하는 목사님 이메일 목록 */
     updateChurch: (id, patch, renamed = []) => batch(b => {
