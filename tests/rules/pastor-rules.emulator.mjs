@@ -147,6 +147,62 @@ for (const col of ['platformChurches','platformAudit','askRequests','askMembers'
 }
 ok('기록은 관리자도 고치거나 지우지 못함', st(await batch(owner,[put('platformAudit/l2',{summary:'x'},['summary'])]))!==200 && st(await batch(owner,[del('platformAudit/l2')]))!==200);
 }
+// 나눔: 목사님이 다듬은 사본만 나누고, 질문자 정보는 어디에도 없으며, 로그인한 분만 봅니다
+{
+const batch=(t,writes)=>call(t,'POST',`${B}:commit`,{writes}), put=(path,d,mask)=>({update:{name:`${R}/${path}`,fields:F(d)},...(mask?{updateMask:{fieldPaths:mask}}:{})}), del=path=>({delete:`${R}/${path}`});
+const answered={thread:[{from:'pastor',by:'목사',text:'답',at:5}],answer:'답',answeredAt:5,answeredBy:'목사'};
+const make=async(id,extra={},reply=true)=>{const a=st(await create(A,'A',id,{...q,...extra}));if(reply)await batch(pastor,[put('pastorQuestions/'+id,answered,Object.keys(answered))]);return a===200;};
+const share={scope:'church',church:'lacc',question:'다듬은 질문',answer:'답',passage:'',refs:['42.3'],topic:'prayer',by:'목사',at:6,updatedAt:6};
+const doShare=async(t,id,d={})=>st(await batch(t,[put('pastorShared/'+id,{...share,...d})]))===200;
+const all={scope:'all',church:''}, peers={scope:'pastors',church:''};
+const see=async(t,id)=>st(await call(t,'GET',`${B}/pastorShared/${id}`))===200;
+const find=(t,scope,church)=>call(t,'POST',`${B}:runQuery`,{structuredQuery:{from:[{collectionId:'pastorShared'}],where:{compositeFilter:{op:'AND',filters:[['scope',scope],...(church?[['church',church]]:[])].map(([k,v])=>({fieldFilter:{field:{fieldPath:k},op:'EQUAL',value:V(v)}}))}}}});
+const patch=(t,id,d)=>batch(t,[put('pastorQuestions/'+id,d,Object.keys(d))]);
+
+ok('나눔 동의 칸을 넣은 질문 등록', await make('s1',{shareOk:true}));
+ok('동의 칸이 참·거짓이 아니면 거절', !await make('sx',{shareOk:'yes'},false));
+ok('비공개(동의 안 함) 질문', await make('s2')); ok('공개(동의 안 함) 질문', await make('s3',{visibility:'public'})); ok('답 없는 질문(동의함)', await make('s4',{shareOk:true},false));
+
+ok('목사님: 동의한 질문 우리 교회에 나누기', await doShare(pastor,'s1'));
+ok('목사님: 모든 성도로 넓히기', await doShare(pastor,'s1',all));
+ok('동의 없는 비공개 질문 나누기 거절', !await doShare(pastor,'s2') && !await doShare(pastor,'s2',peers) && !await doShare(owner,'s2',all));
+ok('동의 없는 공개 질문: 같은 교회에만', await doShare(pastor,'s3') && !await doShare(pastor,'s3',all) && !await doShare(pastor,'s3',peers));
+ok('답 없는 질문 나누기 거절', !await doShare(pastor,'s4'));
+ok('다른 교회 목사님·성도·비로그인은 나누지 못함', !await doShare(far,'s1') && !await doShare(A,'s1') && !await doShare(A2,'s1') && !await doShare(null,'s1'));
+ok('없는 질문 id 로 나누기 거절', !await doShare(pastor,'nope'));
+for (const [k,v] of Object.entries({uid:'A',name:'가상성도',createdAt:1,askedAt:1})) ok(`질문자를 짐작할 칸(${k}) 거절`, !await doShare(pastor,'s1',{...all,[k]:v}));
+ok('넓은 나눔에 교회 적기 거절', !await doShare(pastor,'s1',{scope:'all'}) && !await doShare(pastor,'s1',{scope:'pastors'}));
+ok('교회 나눔에 다른 교회 적기 거절', !await doShare(pastor,'s1',{church:'other'}));
+ok('답한 목사님이 아닌 이름 거절', !await doShare(pastor,'s1',{by:'가상성도'}));
+ok('너무 긴 글·없는 범위 거절', !await doShare(pastor,'s1',{question:'가'.repeat(2001)}) && !await doShare(pastor,'s1',{answer:'가'.repeat(8001)}) && !await doShare(pastor,'s1',{scope:'web',church:''}));
+ok('관리자도 나눌 수 있음', await doShare(owner,'s1',all));
+
+ok('모든 성도: 미승인·다른 교회 계정도 로그인하면 봄', await see(U,'s1') && await see(O,'s1') && listed(await find(U,'all'))===1);
+ok('비로그인은 단건·목록 모두 거절', !await see(null,'s1') && st(await find(null,'all'))!==200);
+ok('우리 교회: 승인 교인과 목사님만', await see(A2,'s3') && await see(pastor,'s3') && !await see(U,'s3') && !await see(O,'s3') && !await see(far,'s3'));
+ok('우리 교회 목록 조회', listed(await find(A2,'church','lacc'))===1 && st(await find(U,'church','lacc'))!==200 && st(await find(O,'church','lacc'))!==200);
+ok('범위를 정하지 않은 전체 목록 거절', st(await call(A2,'GET',`${B}/pastorShared`))!==200 && st(await call(owner,'GET',`${B}/pastorShared`))===200);
+ok('목사님끼리: 등록된 목사님만', await doShare(pastor,'s1',peers) && await see(far,'s1') && !await see(A,'s1') && !await see(U,'s1') && listed(await find(far,'pastors'))===1 && st(await find(A,'pastors'))!==200);
+ok('이메일 미인증 목사님 계정은 목사님 나눔 거절', st(await find(tok('p2','pastor@example.com',false),'pastors'))!==200);
+ok('나눈 뒤에도 원래 비공개 질문은 다른 목사님·성도가 못 봄', st(await call(far,'GET',`${B}/pastorQuestions/s1`))!==200 && st(await call(A2,'GET',`${B}/pastorQuestions/s1`))!==200);
+ok('나눈 글의 id 로 질문자 표시를 조회하지 못함', st(await call(far,'GET',`${B}/pastorQuestions/s1/owner/A`))!==200 && st(await call(pastor,'GET',`${B}/pastorQuestions/s1/owner`))!==200 && st(await call(owner,'GET',`${B}/pastorQuestions/s1/owner/A`))!==200);
+
+ok('목사님·관리자·다른 성도는 동의를 대신 켜지 못함', st(await patch(pastor,'s2',{shareOk:true}))!==200 && st(await patch(owner,'s2',{shareOk:true}))!==200 && st(await patch(A2,'s2',{shareOk:true}))!==200);
+ok('질문자가 나중에 동의하면 나눌 수 있음', st(await patch(A,'s2',{shareOk:true}))===200 && await doShare(pastor,'s2',all));
+ok('나눈 글을 남긴 채 동의 거두기 거절', st(await patch(A,'s2',{shareOk:false}))!==200);
+const off=(id,d)=>[put('pastorQuestions/'+id,d,Object.keys(d)),del('pastorShared/'+id)];
+ok('동의를 거두면 나눈 글도 함께 사라짐', st(await batch(A,off('s2',{shareOk:false})))===200 && st(await call(owner,'GET',`${B}/pastorShared/s2`))===404);
+ok('동의를 거둔 뒤 다시 나누기 거절', !await doShare(pastor,'s2',all));
+const hidden={visibility:'private',name:'',showName:false};
+ok('공개 글 내리기: 나눈 글이 남으면 거절, 함께 지우면 통과', st(await patch(pastor,'s3',hidden))!==200 && st(await batch(pastor,off('s3',hidden)))===200);
+ok('나눈 글이 없어도 지우기를 함께 보낼 수 있음', st(await batch(A,off('s2',{shareOk:false})))===200);
+ok('다른 교회 목사님·다른 성도는 나눈 글을 지우지 못함', st(await batch(far,[del('pastorShared/s1')]))!==200 && st(await batch(A2,[del('pastorShared/s1')]))!==200);
+ok('목사님이 나눔 그만두기', st(await batch(pastor,[del('pastorShared/s1')]))===200 && await doShare(pastor,'s1',all));
+ok('질문자가 질문을 지우면 나눈 글도 함께', st(await batch(A,[del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))!==200 && st(await batch(A,[del('pastorShared/s1'),del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))===200 && !await see(U,'s1'));
+ok('주제 나누기: 그 교회 목사님·관리자만', st(await patch(pastor,'s4',{topic:'prayer'}))===200 && st(await patch(owner,'s4',{topic:'faith'}))===200 && st(await patch(far,'s4',{topic:'x'}))!==200 && st(await patch(A,'s4',{topic:'x'}))!==200 && st(await patch(pastor,'s4',{topic:'가'.repeat(21)}))!==200);
+await doShare(pastor,'s4'); await batch(pastor,[put('pastorQuestions/s4',answered,Object.keys(answered))]); await doShare(pastor,'s4',all);
+ok('관리자 휴지통: 나눈 글도 함께 지워야 통과', st(await batch(owner,[del('pastorQuestions/s4')]))!==200 && st(await batch(owner,[del('pastorQuestions/s4'),del('pastorShared/s4')]))===200);
+}
 // 승인 취소 후
 let n=0; const follow=()=>call(A,'PATCH',`${B}/pastorQuestions/p1?updateMask.fieldPaths=thread&updateMask.fieldPaths=notified`,{fields:F({thread:[{from:'pastor',by:'목사',text:'답',at:5},...Array.from({length:++n},(_,i)=>({from:'asker',by:'',text:'추가'+i,at:9+i}))],notified:false})});
 ok('승인 중 질문자 추가 질문', st(await follow())===200);

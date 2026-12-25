@@ -34,7 +34,7 @@ export function switchVersions(versions, from, to) {
 
 /** 책 한 권: chapters[장-1][절-1]. 빈 문자열은 그 번역에 없는 절입니다. */
 export function loadBook(version, book) {
-  const url = `data/${version}/${book + 1}.json`;
+  const url = new URL(`../data/${version}/${book + 1}.json`, import.meta.url).href; // 목사님 답변 사이트(pastor/)에서 불러도 같은 자리
   if (!memory.has(url)) memory.set(url, request(url).catch(e => { memory.delete(url); throw e; }));
   return memory.get(url);
 }

@@ -1,5 +1,6 @@
 // 목사님께 질문: 보낼 문서·공유 글·알림 글. 화면과 무관해 시험과 scripts/notify.mjs 가 함께 씁니다.
 // 질문 pastorQuestions/{id} 에는 작성자 UID 를 넣지 않습니다. 소유 표시는 pastorQuestions/{id}/owner/{uid} (본인만 읽음, firestore.rules)
+import { plainText } from './answer-text.js';
 import { CHURCHES } from './config.js';
 
 export const PQ_MAX = 2000;
@@ -16,13 +17,14 @@ export const askChurchName = (item, lang) => {
 };
 
 /** 보낼 문서. 비공개는 이름도 넣지 않습니다. 칸을 바꾸면 firestore.rules 도 함께 */
-export function makeAsk({ church, visibility, text, passage, name, showName = false }, now = Date.now()) {
+export function makeAsk({ church, visibility, text, passage, name, showName = false, shareOk = false }, now = Date.now()) {
   const body = String(text || '').trim().slice(0, PQ_MAX);
   if (!body || !canAskPastor(church) || !PQ_VISIBILITY.includes(visibility)) return null;
   return {
     // 이름은 공개 글이면서 질문자가 직접 동의한 경우에만 (기본 비공개)
     church, visibility, showName: visibility === 'public' && showName === true, name: visibility === 'public' && showName === true ? String(name || '') : '', text: body, passage: String(passage || '').slice(0, 200),
     createdAt: now, thread: [], answer: '', answeredAt: 0, answeredBy: '', notified: false,
+    ...(shareOk === true ? { shareOk: true } : {}), // 이름 없이 나눠도 좋다는 동의. 켠 질문에만 칸이 있습니다
   };
 }
 
@@ -40,7 +42,7 @@ export const askState = item => (!isWaiting(item) ? 'answered' : threadOf(item).
 
 /** 공유·복사하는 글: 질문과 대화만. 이름은 넣지 않습니다 */
 export function askShareText(item, { question, answer }) {
-  return [item.passage, `${question}: ${item.text}`, ...threadOf(item).map(m => `${m.from === 'pastor' ? answer : question}: ${m.text}`)].filter(Boolean).join('\n\n');
+  return [item.passage, `${question}: ${item.text}`, ...threadOf(item).map(m => `${m.from === 'pastor' ? answer : question}: ${m.from === 'pastor' ? plainText(m.text) : m.text}`)].filter(Boolean).join('\n\n');
 }
 
 const PUSH = {

@@ -50,16 +50,18 @@
         <label id="churchPick" class="pick"><span class="small">교회</span><select id="church"></select></label>
         <label id="searchPick" class="field"><input id="search" type="search" placeholder="질문과 답변에서 찾기" aria-label="질문과 답변에서 찾기" autocomplete="off" enterkeyhint="search"></label>
       </div>
+      <button id="topicClear" type="button" class="soft" hidden></button>
       <button id="copyAll" type="button" class="soft" hidden>즐겨찾기 모두 복사</button>
       <div id="questions"></div>
     </div>
     <div id="detail" class="detail" tabindex="-1" aria-label="질문 내용"></div>
   </section>
 
+  <section id="page" class="admin" hidden></section>
   <section id="admin" class="admin" hidden></section>
 </main>
 
-<nav id="nav" class="nav" aria-label="관리 메뉴" hidden></nav>
+<nav id="nav" class="nav" aria-label="메뉴" hidden></nav>
 <p id="inboxStatus" class="toast" role="status"></p>
 <script type="module" src="app.js"></script>
 </body>
