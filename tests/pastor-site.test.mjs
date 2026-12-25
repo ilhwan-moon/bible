@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createGate, editFields, pick, sortQuestions } from '../pastor/core.js';
+import { ago, churchProblem, churchRows, createGate, editFields, inviteText, longestWaiting, pick, searchQuestions, sortQuestions, waitingSince } from '../pastor/core.js';
 import { OWNER_UID } from '../js/config.js';
 
 function fake() {
-  const subs = { pastor: [], questions: [], stars: [], pastors: [], all: [], trash: [] };
+  const subs = { pastor: [], questions: [], stars: [], pastors: [], all: [], trash: [], churches: [], requests: [], members: [], audit: [] };
   const watch = (kind, extra) => (...args) => {
     const [next, fail] = args.slice(extra);
     const sub = { next, fail, key: args[0], closed: false };
@@ -13,7 +13,7 @@ function fake() {
     return () => { sub.closed = true; };
   };
   let last;
-  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchAllQuestions: watch('all'), watchTrash: watch('trash'), watchPastors: watch('pastors', 0) }, s => { last = s; });
+  const gate = createGate({ watchPastor: watch('pastor', 1), watchQuestions: watch('questions', 1), watchStars: watch('stars', 1), watchAllQuestions: watch('all', 0), watchTrash: watch('trash', 0), watchPastors: watch('pastors', 0), watchChurches: watch('churches', 0), watchRequests: watch('requests', 0), watchMembers: watch('members', 0), watchAudit: watch('audit', 0) }, s => { last = s; });
   return { subs, gate, state: () => last };
 }
 const user = (extra = {}) => ({ uid: 'u1', email: 'Pastor@Example.com', emailVerified: true, ...extra });
@@ -100,7 +100,7 @@ test('답변 사이트: 일반·목사님 계정은 전체 질문 구독을 열�
   const f = fake();
   f.gate.setUser(user());
   f.subs.pastor[0].next(me);
-  assert.equal(f.subs.all.length + f.subs.trash.length, 0);
+  for (const kind of ['all', 'trash', 'pastors', 'churches', 'requests', 'members', 'audit']) assert.equal(f.subs[kind].length, 0, kind);
   assert.equal(f.state().admin, false);
 });
 
@@ -131,14 +131,14 @@ test('답변 사이트: 소속 교회가 바뀌면 이전 교회 구독을 닫�
 
 test('답변 사이트: 순서·탭·교회 거르기·화면 연결', () => {
   const p = [{ from: 'pastor' }];
-  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, thread: p }, { id: 2, createdAt: 1, thread: [] }, { id: 3, createdAt: 2 }]).map(x => x.id), [3, 2, 1]);
+  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, thread: p }, { id: 2, createdAt: 1, thread: [] }, { id: 3, createdAt: 2 }]).map(x => x.id), [2, 3, 1]);
   const list = [{ id: 'a', church: 'lacc', createdAt: 1, thread: [] }, { id: 'b', church: 'lacc', createdAt: 2, thread: p }, { id: 'c', church: 'x', createdAt: 3, thread: [] }];
   const ids = (tab, church = 'mine') => pick(list, { tab, church, mine: 'lacc', stars: ['c'] }).map(x => x.id);
   assert.deepEqual(ids('waiting'), ['a']);
   assert.deepEqual(ids('answered'), ['b']);
   assert.deepEqual(ids('all'), ['a', 'b']);
   assert.deepEqual(ids('all', 'x'), ['c']);
-  assert.deepEqual(ids('waiting', 'all'), ['c', 'a']);
+  assert.deepEqual(ids('waiting', 'all'), ['a', 'c']);
   assert.deepEqual(ids('star'), ['c']); // 즐겨찾기는 교회와 상관없이
   const html = readFileSync(new URL('../pastor/index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');
@@ -159,12 +159,66 @@ test('답변 사이트: 첫 목록이 오기 전에는 loaded=false (질문 없�
 test('답변 사이트: 어르신도 읽고 누르기 쉬운 크기·다크 모드·임시 저장 점검', () => {
   const css = readFileSync(new URL('../pastor/style.css', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');
-  assert.match(css, /body\{[^}]*font:(1[7-9]|[2-9]\d)px/);
+  assert.match(css, /body\{[^}]*font:1\.(0625|[1-9]\d*)rem/); // 17px 이상
   assert.match(css, /button,input,textarea,select\{[^}]*min-height:(4[4-9]|[5-9]\d)px/);
-  assert.match(css, /\.small\{font-size:(1[5-9]|[2-9]\d)px/);
+  assert.match(css, /\.small\{font-size:1(\.\d+)?rem/);
+  for (const [, n] of css.matchAll(/font-size:(0?\.\d+)rem/g)) assert.ok(Number(n) * 16 >= 15, n);
   assert.match(css, /prefers-color-scheme:dark/);
-  assert.match(css, /viewport|\*\{box-sizing:border-box;min-width:0\}/); // 긴 글이 화면 밖으로 밀지 않게
+  assert.match(css, /prefers-reduced-motion/);
+  assert.match(css, /\*\{box-sizing:border-box;min-width:0\}/); // 긴 글이 화면 밖으로 밀지 않게
   assert.doesNotMatch(css, /nowrap/);
   assert.match(app, /localStorage/); // 임시 저장
   assert.match(app, /store\.clear\(\)/); // 로그아웃하면 지움
+});
+
+test('답변 사이트: 브라우저 기본 창(prompt·confirm)을 쓰지 않음 (여러 줄 글의 줄바꿈이 지워짐)', () => {
+  for (const name of ['app', 'admin', 'sheet']) assert.doesNotMatch(readFileSync(new URL(`../pastor/${name}.js`, import.meta.url), 'utf8'), /(^|[^\w.])(prompt|confirm|alert)\(/, name);
+});
+
+test('답변 사이트: 관리 목록 하나가 실패해도 나머지는 보이고, 계정이 바뀌면 모두 비움', () => {
+  const f = fake();
+  f.gate.setUser(user({ uid: OWNER_UID }));
+  f.subs.churches[0].next([{ id: 'sf' }]);
+  f.subs.audit[0].fail();
+  assert.equal(f.state().failed.audit, true);
+  assert.equal(f.state().churches.length, 1);
+  f.subs.requests[0].next([{ id: 'u', church: 'lacc' }]); f.subs.members[0].next([{ id: 'm', church: 'lacc' }]);
+  f.gate.setUser(user({ uid: 'other' }));
+  assert.equal(f.subs.requests[0].closed && f.subs.members[0].closed && f.subs.churches[0].closed && f.subs.audit[0].closed, true);
+  assert.deepEqual([f.state().requests, f.state().members, f.state().churches, f.state().audit, f.state().failed], [[], [], [], [], {}]);
+});
+
+test('답변 사이트: 기다린 시간은 마지막 추가 질문부터, 오래 기다린 순', () => {
+  const again = { id: 'b', createdAt: 1, thread: [{ from: 'pastor', at: 2 }, { from: 'asker', at: 50 }] };
+  assert.equal(waitingSince(again), 50);
+  assert.equal(longestWaiting([again, { id: 'a', createdAt: 10, thread: [] }, { id: 'c', createdAt: 0, thread: [{ from: 'pastor', at: 1 }] }]).id, 'a');
+  assert.equal(longestWaiting([]), undefined);
+  const min = 60000;
+  assert.deepEqual([0, 5 * min, 119 * min, 49 * 60 * min].map(x => ago(0, x)), ['방금', '5분 전', '1시간 전', '2일 전']);
+  assert.equal(ago(1000, 0), '방금'); // 기기 시계가 조금 늦어도 음수로 보이지 않음
+});
+
+test('답변 사이트: 찾기는 질문·대화·말씀을 띄어쓰기 없이', () => {
+  const list = [{ id: 'a', text: '기도가 안 됩니다', thread: [] }, { id: 'b', text: 'x', passage: '요한복음 3:5', thread: [{ text: '물과 성령' }] }];
+  const ids = w => searchQuestions(list, w).map(x => x.id);
+  assert.deepEqual([ids('안됩'), ids('요한 복음'), ids('성령'), ids(' '), ids('없음')], [['a'], ['b'], ['b'], ['a', 'b'], []]);
+});
+
+test('답변 사이트: 교회 목록 합치기·새 교회 확인·안내 글', () => {
+  const rows = churchRows({ churches: [{ id: 'sf', name: '샌프란시스코 교회', region: 'SF', status: 'active' }], pastors: [{ church: 'sf' }, { church: 'gone' }], questions: [{ church: 'lacc', thread: [] }, { church: 'lacc', thread: [{ from: 'pastor' }] }], members: [{ church: 'lacc' }] });
+  assert.deepEqual(rows.map(r => r.id), ['lacc', 'sf', 'gone']);
+  assert.deepEqual([rows[0].waiting, rows[0].total, rows[0].members, rows[0].asking, rows[0].registered], [1, 2, 1, true, false]);
+  assert.deepEqual([rows[1].name, rows[1].pastors, rows[1].asking, rows[2].name], ['샌프란시스코 교회', 1, false, 'gone']);
+  const ok = { id: 'lv', name: '라스베가스 교회', region: 'NV' };
+  assert.equal(churchProblem(ok, ['lacc']), '');
+  for (const bad of [{ id: 'LV' }, { id: '-a' }, { id: 'a' }, { id: 'la' }, { id: 'lacc' }, { name: '교' }, { region: '' }]) assert.notEqual(churchProblem({ ...ok, ...bad }, ['lacc']), '', JSON.stringify(bad));
+  const text = inviteText({ name: '김목사', email: 'p@example.com' }, 'https://example.com/pastor/');
+  assert.ok(text.includes('https://example.com/pastor/') && text.includes('p@example.com'));
+});
+
+test('답변 사이트: 관리자 기록에는 이메일·질문 내용이 요약에 들어가지 않고, 승인 뒤 신청서를 지움', () => {
+  const api = readFileSync(new URL('../pastor/api.js', import.meta.url), 'utf8');
+  assert.match(api, /summary: `목사님 답변 사이트: \$\{AUDIT\[action\] \|\| action\}`/);
+  assert.match(api, /approveAsk:.*askMembers.*b\.delete\(f\.doc\(col\('askRequests'\)/);
+  assert.doesNotMatch(api, /'owner'\)|collectionGroup|\/owner/); // 질문자 신원(owner 하위 문서)은 읽지 않음
 });
