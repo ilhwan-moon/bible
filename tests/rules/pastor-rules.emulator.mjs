@@ -129,6 +129,24 @@ ok('목사님 기록 읽기 거절', st(await call(pastor,'GET',`${B}/platformAu
 ok('관리자 목사님 추가', st(await set(owner,'pastors/new@example.com',{name:'새',church:'lacc',at:1}))===200);
 ok('목사님이 목사님 추가 거절', st(await set(pastor,'pastors/evil@example.com',{name:'x',church:'lacc',at:1}))!==200);
 ok('관리자 목사님 삭제', st(await call(owner,'DELETE',`${B}/pastors/new@example.com`))===200);
+{
+// 답변 사이트의 관리 화면(교회·승인·기록)이 쓰는 문서: 최상위 관리자만
+await set(owner,'askRequests/N',{church:'lacc',intro:'가상 소개',at:1});
+const batch=(t,writes)=>call(t,'POST',`${B}:commit`,{writes}), put=(path,d,mask)=>({update:{name:`${R}/${path}`,fields:F(d)},...(mask?{updateMask:{fieldPaths:mask}}:{})}), del=path=>({delete:`${R}/${path}`});
+const log=id=>put(`platformAudit/${id}`,{at:1,by:'owner',action:'church-add',target:'sf',church:'sf',actor:'최상위 관리자',targetType:'church',targetId:'sf',summary:'교회 등록'});
+const newChurch=id=>[put(`platformChurches/${id}`,{name:'가상 교회',region:'CA',status:'draft',apps:{},createdAt:1}),log('l-'+id)];
+ok('목사님이 교회 추가 거절', st(await batch(pastor,newChurch('sf')))!==200);
+ok('관리자 교회 추가+기록', st(await batch(owner,newChurch('sf')))===200);
+ok('관리자 교회 이름 변경+목사님 문서 이름 함께', st(await batch(owner,[put('platformChurches/sf',{name:'새 이름'},['name']),put('pastors/far@example.com',{churchName:'새 이름'},['churchName']),log('l2')]))===200);
+ok('목사님이 자기 등록 문서 고치기 거절', st(await batch(pastor,[put('pastors/pastor@example.com',{church:'other'},['church'])]))!==200);
+ok('목사님이 신청 승인 거절', st(await batch(pastor,[put('askMembers/N',{church:'lacc',at:1}),del('askRequests/N')]))!==200);
+ok('관리자 신청 승인: 승인 등록+신청서 삭제+기록', st(await batch(owner,[put('askMembers/N',{church:'lacc',at:1}),del('askRequests/N'),log('l3')]))===200 && st(await call(owner,'GET',`${B}/askRequests/N`))===404);
+for (const col of ['platformChurches','platformAudit','askRequests','askMembers']) {
+  ok(`목사님 ${col} 목록 거절`, st(await call(pastor,'GET',`${B}/${col}`))!==200);
+  ok(`관리자 ${col} 목록`, st(await call(owner,'GET',`${B}/${col}`))===200);
+}
+ok('기록은 관리자도 고치거나 지우지 못함', st(await batch(owner,[put('platformAudit/l2',{summary:'x'},['summary'])]))!==200 && st(await batch(owner,[del('platformAudit/l2')]))!==200);
+}
 // 승인 취소 후
 let n=0; const follow=()=>call(A,'PATCH',`${B}/pastorQuestions/p1?updateMask.fieldPaths=thread&updateMask.fieldPaths=notified`,{fields:F({thread:[{from:'pastor',by:'목사',text:'답',at:5},...Array.from({length:++n},(_,i)=>({from:'asker',by:'',text:'추가'+i,at:9+i}))],notified:false})});
 ok('승인 중 질문자 추가 질문', st(await follow())===200);
