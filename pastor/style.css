@@ -53,7 +53,8 @@ textarea{display:block;width:100%;min-height:10rem;resize:none;line-height:1.7;f
 
 /* 머리 */
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;max-width:1180px;margin:0 auto;padding:calc(10px + env(safe-area-inset-top)) 16px 10px}
-.top button{flex:none}
+.top button,.logo{flex:none}
+.who{flex:1;min-width:0}
 main{max-width:1180px;margin:0 auto}
 .list-pane,.detail,.admin{padding:0 16px calc(40px + env(safe-area-inset-bottom))}
 body[data-role=admin] .list-pane,body[data-role=admin] .detail,body[data-role=admin] .admin{padding-bottom:calc(8rem + env(safe-area-inset-bottom))}
