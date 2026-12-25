@@ -40,24 +40,6 @@ export function refsInText(text) {
 export const LIST_HEAD = { ko: '이 설교에 나온 구절', en: 'Verses in this sermon', es: 'Versículos de este sermón' };
 export const isListHead = line => new RegExp(`^\\s*■\\s*(${Object.values(LIST_HEAD).join('|')})\\s*$`).test(line);
 
-/**
- * 줄 목록(편집기 한 줄이 한 항목) → 「■ 이 설교에 나온 구절」 항목을 새로 만든 줄 목록.
- * 목록 항목은 맨 끝에 둡니다. 나온 구절이 없으면 항목을 지웁니다. labelOf(ref) → 글자.
- */
-export function withVerseList(lines, lang, labelOf) {
-  const out = [];
-  let skipping = false;
-  for (const l of lines) {
-    if (isListHead(l)) { skipping = true; continue; }
-    if (skipping && /^\s*■/.test(l)) skipping = false;
-    if (!skipping) out.push(l);
-  }
-  const refs = refsInText(out.join('\n'));
-  while (out.length && !out.at(-1).trim()) out.pop();
-  if (!refs.length) return out;
-  return [...out, '', '■ ' + (LIST_HEAD[lang] || LIST_HEAD.ko), ...refs.map(r => '- ' + labelOf(r))];
-}
-
 /** 같은 설교자가 다시 나오도록: 설교 노트에 적은 설교자를 많이 쓴 순서로 */
 export function recentSpeakers(notes, limit = 4) {
   const count = new Map();

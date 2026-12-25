@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addressText, insertHtml, pushRecent, quickFind, recentSpeakers, refsInText, verseRanges, withVerseList } from '../js/sermon-logic.js';
+import { addressText, insertHtml, pushRecent, quickFind, recentSpeakers, refsInText, verseRanges } from '../js/sermon-logic.js';
 import { findRefs, parseRef, verseRef } from '../js/ref.js';
 
 const find = q => quickFind(q, { verseRef, parseRef });
@@ -29,13 +29,9 @@ test('넣은 주소는 글 속 주소 찾기가 알아본다 (링크가 됨)', (
   assert.match(insertHtml({ bookLabel: 'a', chapter: 1, ranges: [{ verse: 1 }], verses: ['<b>&'], version: 'v' }), /&lt;b&gt;&amp;/); // 본문 이스케이프
 });
 
-test('이 설교에 나온 구절 목록: 중복 없이 맨 끝에, 다시 만들어도 한 번만', () => {
-  const lines = ['■ 말씀 내용', '요 3:16 을 읽고', '롬8:28-30', '요 3:16 다시', '', '■ 적용·결단', '순종'];
-  const once = withVerseList(lines, 'ko', r => `${r.book}:${r.chapter}:${r.verse}`);
-  assert.deepEqual(once.slice(-3), ['■ 이 설교에 나온 구절', '- 42:3:16', '- 44:8:28']);
-  const twice = withVerseList(once, 'ko', r => `${r.book}:${r.chapter}:${r.verse}`);
-  assert.deepEqual(twice, once);
-  assert.deepEqual(withVerseList(['■ 말씀 내용', '아무 말씀 없음'], 'ko', String), ['■ 말씀 내용', '아무 말씀 없음']);
+test('설교 구절 추출: 처음 나온 순서로 중복 제거', () => {
+  const refs = refsInText('요 3:16 을 읽고\n롬8:28-30\n요 3:16 다시');
+  assert.deepEqual(refs, [{ book: 42, chapter: 3, verse: 16 }, { book: 44, chapter: 8, verse: 28, to: 30 }]);
   assert.equal(refsInText('2026년 12월 3:16').length, 0);
 });
 
