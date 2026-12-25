@@ -251,7 +251,7 @@ function paintDetail(id) {
 
   const editBtn = index => { const b = el('button', { type: 'button', class: 'text' }, icon('pen', 20), '고치기'); b.onclick = () => editText(item, index, b); return b; };
   const bubble = (from, name, at, text, index) => el('div', { class: `msg ${from}` }, el('p', { class: 'small' }, el('b', {}, name), ` ${when(at)}`), el('p', { class: 'body' }, text), me.admin ? editBtn(index) : null);
-  const copyBtn = el('button', { type: 'button', class: 'soft', onclick: () => copy(copyText(item), '이름을 빼고 복사했습니다.') }, icon('copy', 22), '복사');
+  const copyBtn = el('button', { type: 'button', class: 'soft', onclick: () => copy(copyText(item), '이름을 빼고 복사했습니다.') }, icon('copy', 22), '복사하기');
   const more = [];
   if (ours && item.visibility === 'public') {
     const hide = el('button', { type: 'button', class: 'soft' }, icon('eyeOff', 22), '비공개로 바꾸기');

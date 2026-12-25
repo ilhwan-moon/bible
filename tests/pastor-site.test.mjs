@@ -131,14 +131,14 @@ test('답변 사이트: 소속 교회가 바뀌면 이전 교회 구독을 닫�
 
 test('답변 사이트: 순서·탭·교회 거르기·화면 연결', () => {
   const p = [{ from: 'pastor' }];
-  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, thread: p }, { id: 2, createdAt: 1, thread: [] }, { id: 3, createdAt: 2 }]).map(x => x.id), [3, 2, 1]);
+  assert.deepEqual(sortQuestions([{ id: 1, createdAt: 9, thread: p }, { id: 2, createdAt: 1, thread: [] }, { id: 3, createdAt: 2 }]).map(x => x.id), [2, 3, 1]);
   const list = [{ id: 'a', church: 'lacc', createdAt: 1, thread: [] }, { id: 'b', church: 'lacc', createdAt: 2, thread: p }, { id: 'c', church: 'x', createdAt: 3, thread: [] }];
   const ids = (tab, church = 'mine') => pick(list, { tab, church, mine: 'lacc', stars: ['c'] }).map(x => x.id);
   assert.deepEqual(ids('waiting'), ['a']);
   assert.deepEqual(ids('answered'), ['b']);
   assert.deepEqual(ids('all'), ['a', 'b']);
   assert.deepEqual(ids('all', 'x'), ['c']);
-  assert.deepEqual(ids('waiting', 'all'), ['c', 'a']);
+  assert.deepEqual(ids('waiting', 'all'), ['a', 'c']);
   assert.deepEqual(ids('star'), ['c']); // 즐겨찾기는 교회와 상관없이
   const html = readFileSync(new URL('../pastor/index.html', import.meta.url), 'utf8');
   const app = readFileSync(new URL('../pastor/app.js', import.meta.url), 'utf8');

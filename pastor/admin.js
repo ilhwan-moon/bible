@@ -56,7 +56,7 @@ function churches(s, ctx) {
       c.asking ? null : el('p', { class: 'small' }, '매일 성경 앱에서 이 교회로는 아직 질문을 보낼 수 없습니다.'),
       el('div', { class: 'acts' }, btn('ask', '질문 보기', () => ctx.showChurch(c.id)),
         s.failed.churches ? null : btn('pen', '고치기', () => edit(c)))))),
-    el('p', { class: 'small foot' }, '교회별로 쓰는 앱과 처리함은 ', el('a', { href: PORTAL, target: '_blank', rel: 'noopener' }, '교회 통합 관리자'), '에서 봅니다. 교회 목록은 두 화면이 함께 씁니다.'),
+    el('p', { class: 'small foot' }, '교회마다 쓰는 앱은 ', el('a', { href: PORTAL, target: '_blank', rel: 'noopener' }, '교회 통합 관리자'), '에서 정합니다.'),
   ];
 }
 
@@ -102,8 +102,8 @@ function pastors(s, ctx) {
       el('h3', {}, p.name || '이름 없음'),
       el('p', {}, byId.get(p.church)?.name || p.church),
       el('p', { class: 'small wrap' }, p.email),
-      el('div', { class: 'acts lead' }, btn('copy', '안내 글 복사', () => ctx.copy(inviteText(p, url), '안내 글을 복사했습니다. 카톡에 붙여 넣어 보내 주세요.')),
-        btn('pen', '고치기', () => edit(p)), btn('trash', '삭제', e => remove(p, e.currentTarget), 'soft bad')))))
+      el('div', { class: 'acts lead' }, btn('copy', '안내 글 복사하기', () => ctx.copy(inviteText(p, url), '안내 글을 복사했습니다. 카톡에 붙여 넣어 보내 주세요.')),
+        btn('pen', '고치기', () => edit(p)), btn('trash', '삭제하기', e => remove(p, e.currentTarget), 'soft bad')))))
       : s.failed.pastors ? null : blank('등록된 목사님이 없습니다. 위의 「목사님 등록」을 눌러 주세요.'),
   ];
 }
@@ -119,8 +119,8 @@ function asks(s, ctx) {
     requests.length ? el('div', { class: 'cards' }, ...requests.map(r => el('article', { class: 'plain' },
       el('p', { class: 'small' }, `${name(r.church)} · ${ago(r.at)}`), el('p', { class: 'body' }, r.intro),
       el('div', { class: 'pair' },
-        btn('', '거절', async e => { const b = e.currentTarget; if (await confirmSheet('이 신청을 거절할까요?', '신청서가 지워집니다. 본인이 다시 신청할 수 있습니다.', '거절', true)) ctx.save(b, () => ctx.api.rejectAsk(r), '신청을 거절했습니다.'); }),
-        btn('check', '승인', e => ctx.save(e.currentTarget, () => ctx.api.approveAsk(r), '승인했습니다.'), 'primary')))))
+        btn('', '거절하기', async e => { const b = e.currentTarget; if (await confirmSheet('이 신청을 거절할까요?', '신청서가 지워집니다. 본인이 다시 신청할 수 있습니다.', '거절', true)) ctx.save(b, () => ctx.api.rejectAsk(r), '신청을 거절했습니다.'); }),
+        btn('check', '승인하기', e => ctx.save(e.currentTarget, () => ctx.api.approveAsk(r), '승인했습니다.'), 'primary')))))
       : s.failed.requests ? null : blank('기다리는 신청이 없습니다.'),
     el('h3', {}, `승인된 교인 ${members.length}명`),
     el('p', { class: 'small' }, '익명 약속을 지키려고 승인한 뒤에는 이름과 소개 글을 남기지 않습니다. 그래서 교회와 승인한 날만 보입니다.'),

@@ -133,8 +133,8 @@ export function churchProblem({ id, name, region }, existing) {
 /** 목사님께 카톡 등으로 보낼 안내 글 */
 export const inviteText = (pastor, url) => [`${pastor.name}님, 성도들의 질문에 답하시는 화면입니다.`, url, `위 주소를 열고 「구글로 로그인」을 누르신 뒤, 이 계정으로 들어오시면 됩니다.\n${pastor.email}`].join('\n\n');
 
-/** 답을 기다리는 것부터, 그 안에서는 새 것부터 */
-export const sortQuestions = list => [...list].sort((a, b) => isWaiting(b) - isWaiting(a) || b.createdAt - a.createdAt);
+/** 답을 기다리는 것부터(오래 기다린 순), 답한 것은 새 것부터 */
+export const sortQuestions = list => [...list].sort((a, b) => isWaiting(b) - isWaiting(a) || (isWaiting(a) ? waitingSince(a) - waitingSince(b) : b.createdAt - a.createdAt));
 
 /** tab: 'waiting' | 'answered' | 'star' | 'all'. church: 'mine' | 'all' | 교회 id. 즐겨찾기는 교회와 상관없이 모읍니다 */
 export function pick(list, { tab, church, mine, stars }) {
