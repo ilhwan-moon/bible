@@ -121,10 +121,9 @@ function empty(title, text, retry) {
 function paintHero(waiting) {
   if (filter.tab !== 'waiting' || !last.loaded || !waiting.length) return $('hero').replaceChildren();
   const oldest = longestWaiting(waiting), days = span(Date.now() - waitingSince(oldest));
-  const go = el('button', { type: 'button', onclick: () => openQuestion(oldest.id) }, waiting.length > 1 ? '오래 기다린 질문부터 답하기' : '답하러 가기', icon('right', 20, 2));
+  const go = el('button', { type: 'button', onclick: () => openQuestion(oldest.id) }, days === '방금' ? '방금 온 질문에 답하기' : `${days} 기다린 질문부터 답하기`, icon('right', 20, 2));
   $('hero').replaceChildren(el('div', { class: 'hero' },
-    el('p', { class: 'hero-num' }, `답을 기다리는 질문 ${waiting.length}개`),
-    el('p', {}, days === '방금' ? '방금 새 질문이 왔습니다.' : `가장 오래된 질문은 ${days} 전에 왔습니다.`), go));
+    el('p', { class: 'hero-num' }, `답을 기다리는 질문 ${waiting.length}개`), go));
 }
 
 function paintList(current) {
@@ -193,7 +192,7 @@ function composer(item, me) {
     if (window.scrollY !== y) window.scrollTo(0, y);
     if (box.scrollTop !== top) box.scrollTop = top;
   };
-  const tell = saved => { note.textContent = reply.value ? saved : '쓰는 동안 이 기기에 저장됩니다. 로그아웃하면 지워집니다.'; send.disabled = !reply.value.trim(); };
+  const tell = saved => { note.textContent = reply.value ? saved : '로그아웃하기 전까지 이 기기에 저장됩니다.'; };
   if (!sending.has(item.id) && thread(item).some(m => m.from === 'pastor' && m.text === draftOf(item.id).trim())) { drafts.delete(item.id); store.set(item.id, ''); } // 보냈지만 확인 전에 화면이 닫혔던 글
   reply.value = draftOf(item.id);
   tell('쓰시던 글을 불러왔습니다.');
@@ -201,7 +200,7 @@ function composer(item, me) {
   const form = el('form', { class: 'composer' },
     el('label', { for: 'reply' }, again ? '덧붙일 말씀' : '답변 쓰기'),
     el('p', { class: 'small' }, item.visibility === 'public' ? '공개 질문입니다. 승인된 교인 모두가 답변을 봅니다.' : '질문한 분만 답변을 봅니다.'),
-    reply, note, send);
+    reply, el('div', { class: 'send-bar' }, note, send));
   form.onsubmit = async e => {
     e.preventDefault();
     if (!reply.value.trim()) return say('답변을 적어 주세요.');

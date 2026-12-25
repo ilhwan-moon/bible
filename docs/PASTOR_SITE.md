@@ -27,3 +27,4 @@
 - 화면 파일 자체는 누구나 열 수 있습니다(GitHub Pages). 데이터는 `firestore.rules` 가 막습니다.
 
 켜는 순서는 [PASTOR_QA.md](PASTOR_QA.md). 교회를 늘리려면 `js/config.js` 의 `CHURCHES` 에 추가합니다.
+- 화면은 한국어만 둡니다(목사님·관리자용). 성도가 보는 매일 성경 앱은 한국어·영어·스페인어입니다.

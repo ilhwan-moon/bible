@@ -49,11 +49,11 @@ function churches(s, ctx) {
     head('교회', '교회마다 목사님, 질문, 승인된 교인을 한눈에 봅니다.', btn('plus', '교회 추가', add, 'primary')),
     failedNote(s, 'churches', 'pastors', 'questions', 'members'),
     el('div', { class: 'cards' }, ...rows.map(c => el('article', { class: 'plain' },
-      el('div', { class: 'card-head' }, el('h3', {}, c.name), el('b', { class: `badge ${c.status === 'active' ? 'answered' : 'quiet'}` }, CHURCH_STATUS[c.status] || '목록에 없음')),
-      c.region ? el('p', { class: 'small' }, c.region) : null,
+      el('div', { class: 'card-head' }, el('h3', {}, c.name), el('b', { class: `badge ${c.asking ? 'answered' : 'quiet'}` }, c.asking ? '질문 받는 중' : '질문 안 받음')),
+      el('p', { class: 'small' }, [c.region, CHURCH_STATUS[c.status] || '교회 목록에 없음'].filter(Boolean).join(' · ')),
       el('div', { class: 'nums' }, num(c.waiting, '답할 질문'), num(c.pastors, '목사님'), num(c.members, '승인 교인')),
       c.asking && !c.pastors && !s.failed.pastors ? el('p', { class: 'warn-box' }, '답할 목사님이 없습니다. 목사님을 등록해 주세요.') : null,
-      c.asking ? null : el('p', { class: 'small' }, '매일 성경 앱에서 아직 질문을 받지 않는 교회입니다.'),
+      c.asking ? null : el('p', { class: 'small' }, '매일 성경 앱에서 이 교회로는 아직 질문을 보낼 수 없습니다.'),
       el('div', { class: 'acts' }, btn('ask', '질문 보기', () => ctx.showChurch(c.id)),
         s.failed.churches ? null : btn('pen', '고치기', () => edit(c)))))),
     el('p', { class: 'small foot' }, '교회별로 쓰는 앱과 처리함은 ', el('a', { href: PORTAL, target: '_blank', rel: 'noopener' }, '교회 통합 관리자'), '에서 봅니다. 교회 목록은 두 화면이 함께 씁니다.'),
@@ -103,7 +103,7 @@ function pastors(s, ctx) {
       el('p', {}, byId.get(p.church)?.name || p.church),
       el('p', { class: 'small wrap' }, p.email),
       el('div', { class: 'acts lead' }, btn('copy', '안내 글 복사', () => ctx.copy(inviteText(p, url), '안내 글을 복사했습니다. 카톡에 붙여 넣어 보내 주세요.')),
-        btn('pen', '고치기', () => edit(p)), btn('trash', '삭제', e => remove(p, e.currentTarget))))))
+        btn('pen', '고치기', () => edit(p)), btn('trash', '삭제', e => remove(p, e.currentTarget), 'soft bad')))))
       : s.failed.pastors ? null : blank('등록된 목사님이 없습니다. 위의 「목사님 등록」을 눌러 주세요.'),
   ];
 }
