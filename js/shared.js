@@ -41,6 +41,8 @@ export function identityHints(text) {
   ])];
 }
 
+/** 받은 문서의 말씀 자리를 다듬습니다. 모양이 틀린 값 하나가 목록 전체를 멈추지 않게 */
+export const tidyShare = x => ({ ...x, refs: (Array.isArray(x.refs) ? x.refs : []).filter(r => /^\d{1,2}\.\d{1,3}$/.test(r) && parseInt(r, 10) < 66) });
 const flat = t => String(t || '').replace(/\s/g, '').toLowerCase();
 /** 새 것부터. words 띄어쓰기 무시, topic 주제 id, book 책 번호 */
 export function findShared(list, { words = '', topic = '', book = '' } = {}) {

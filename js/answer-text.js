@@ -3,7 +3,7 @@
 // 화면에는 요소를 직접 만들어 넣습니다. HTML 로 해석하지 않으므로 글에 태그나 스크립트를 적어도 글자로만 보입니다.
 import { el } from './dom.js';
 
-const INLINE = /\*\*(?=\S)([^\n]+?)(?<=\S)\*\*|\[([^\]\n]{1,200})\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<>"')\]]+)/g;
+const INLINE = /(?<!\*)\*\*(?=[^\s*])([^\n]+?)(?<=[^\s*])\*\*(?!\*)|\[([^\]\n]{1,200})\]\((https:\/\/[^\s)]+)\)|(https:\/\/[^\s<>"')\]]+)/g;
 
 /** https 주소만 받습니다. 아이디를 끼워 다른 곳으로 속이는 주소(https://a@b)도 거절. 아니면 '' */
 export function safeUrl(raw) {
@@ -22,7 +22,7 @@ export function inline(line, bold = false) {
     push(line.slice(at, m.index));
     at = m.index + m[0].length;
     if (m[1]) { if (bold) push(m[1]); else out.push(...inline(m[1], true)); continue; }
-    const tail = m[4] ? /(?<=[\x21-\x7e])(?:에서는|에서도|에서|에는|으로|이나|을|를|은|는|이|가|에|로|의|와|과|도)?[.,!?;:]*$/.exec(m[4])?.[0] || '' : ''; // 붙여 쓴 조사와 문장 끝의 마침표는 주소에서 뺍니다
+    const tail = m[4] ? /(?:(?<=[\x21-\x2e\x30-\x7e])(?:에서[는도요]?|에[는도]?|으로|이나|까지|부터|입니다|이에요|예요|[을를은는이가로의와과도]))?[.,!?;:]*$/.exec(m[4])[0] : ''; // 붙여 쓴 조사와 문장 끝의 마침표는 주소에서 뺍니다
     const url = safeUrl(m[3] || m[4].slice(0, m[4].length - tail.length));
     if (!url) push(m[0]);
     else { push(m[2] || m[4].slice(0, m[4].length - tail.length), { url }); push(tail); }

@@ -1,5 +1,6 @@
 // 목사님 답변 사이트의 Firestore 읽기·쓰기. 접근 통제는 firestore.rules 가 합니다. (이 파일은 규칙이 이미 허용한 일만 합니다)
 import { memberEmail } from '../js/tov-share.js';
+import { tidyShare } from '../js/shared.js';
 import { AUDIT, editFields } from './core.js';
 
 const AUDIT_SHOWN = 100;
@@ -28,13 +29,13 @@ export function createApi(f, db, auth, isAdmin) {
     watchStars: (email, next, fail) => f.onSnapshot(f.collection(pastors, email, 'stars'), q => next(q.docs.map(d => d.id)), fail),
     // 나눈 문답: 우리 교회 것 · 모든 성도 것 · 목사님끼리 것을 따로 구독해 하나로 합칩니다 (규칙이 범위를 정한 조회만 허용)
     watchShares: (church, next, fail) => {
-      const parts = [], put = i => rowsNow => { parts[i] = rowsNow; if (parts.filter(Boolean).length === 3) next(parts.flat()); };
+      const parts = [], put = i => rowsNow => { parts[i] = rowsNow; if (parts.filter(Boolean).length === 3) next(parts.flat().map(tidyShare)); };
       const stops = [[f.where('scope', '==', 'church'), f.where('church', '==', church)], [f.where('scope', '==', 'all')], [f.where('scope', '==', 'pastors')]]
         .map((w, i) => list(f.query(shares, ...w), put(i), fail));
       return () => stops.forEach(stop => stop());
     },
     // 최상위 관리자만
-    watchAllShares: (next, fail) => list(shares, next, fail),
+    watchAllShares: (next, fail) => list(shares, x => next(x.map(tidyShare)), fail),
     watchPastors: (next, fail) => list(pastors, x => next(x.map(({ id, ...p }) => ({ ...p, email: id })).sort((a, b) => a.email.localeCompare(b.email))), fail),
     watchAllQuestions: (next, fail) => list(questions, next, fail),
     watchTrash: (next, fail) => list(trash, next, fail),

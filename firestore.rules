@@ -145,7 +145,7 @@ service cloud.firestore {
           && d.question is string && d.question.size() > 0 && d.question.size() <= 2000
           && d.answer is string && d.answer.size() > 0 && d.answer.size() <= 8000
           && d.passage is string && d.passage.size() <= 200
-          && d.refs is list && d.refs.size() <= 20 && d.refs.join(',').matches('([0-9]{1,2}[.][0-9]{1,3}(,[0-9]{1,2}[.][0-9]{1,3})*)?')
+          && d.refs is list && d.refs.size() <= 20 && d.refs.join(',').matches('(([0-9]|[1-5][0-9]|6[0-5])[.][0-9]{1,3}(,([0-9]|[1-5][0-9]|6[0-5])[.][0-9]{1,3})*)?')
           && d.topic is string && d.topic.size() <= 20
           && (d.by == '' || d.by == q.answeredBy) && d.at is int && d.updatedAt is int;
       }
@@ -159,7 +159,9 @@ service cloud.firestore {
     match /pastorTrash/{id} {
       allow read, delete: if owner();
       // 지금 있는 질문을 그대로만 보관합니다 (보관함을 거쳐 나눔 동의나 내용을 꾸며 넣지 못하게)
-      allow create: if owner() && request.resource.data.diff(get(/databases/$(database)/documents/pastorQuestions/$(id)).data).affectedKeys().hasOnly(['trashedAt']);
+      // 질문을 지우는 것과 한 번에만: 질문이 남아 있는 채 옛 사본을 만들어 두었다가 거둔 동의를 되살리지 못하게
+      allow create: if owner() && !existsAfter(/databases/$(database)/documents/pastorQuestions/$(id))
+        && request.resource.data.diff(get(/databases/$(database)/documents/pastorQuestions/$(id)).data).affectedKeys().hasOnly(['trashedAt']);
       allow update: if false;
     }
     // 질문 승인: askRequests/{uid} = {church, intro, at} 본인이 신청(이름·이메일 없음), 본인과 앱 주인만 읽음.

@@ -208,9 +208,9 @@ function composer(item, me) {
   const note = el('p', { class: 'small', role: 'status' }), send = el('button', { type: 'submit', class: 'primary big' }, again ? '덧붙여 보내기' : '답변 보내기');
   const tell = saved => { note.textContent = reply.over ? `답변이 너무 깁니다. ${reply.value.length - PQ_ANSWER_MAX}자를 줄여 주세요.` : reply.value ? saved : '쓰는 글은 이 기기에 저장됩니다.'; };
   if (!sending.has(item.id) && thread(item).some(m => m.from === 'pastor' && m.text === draftOf(item.id).trim())) { drafts.delete(item.id); store.set(item.id, ''); } // 보냈지만 확인 전에 화면이 닫혔던 글
-  if (reply.value !== draftOf(item.id)) reply.value = draftOf(item.id);
+  if (reply.source !== draftOf(item.id)) reply.value = reply.source = draftOf(item.id); // source: 마지막으로 맞춘 저장 글. 같으면 칸과 커서를 건드리지 않습니다
   tell('쓰시던 글을 불러왔습니다.');
-  reply.onchange = () => { drafts.set(item.id, reply.value); store.set(item.id, reply.value); tell('이 기기에 저장됨'); };
+  reply.onchange = () => { drafts.set(item.id, reply.source = reply.value); store.set(item.id, reply.value); tell('이 기기에 저장됨'); };
   const form = el('form', { class: 'composer' },
     el('h3', {}, again ? '덧붙일 말씀' : '답변 쓰기'),
     el('p', { class: 'small' }, item.visibility === 'public' ? '공개 질문입니다. 승인된 교인 모두가 답변을 봅니다.' : '질문한 분만 답변을 봅니다.'),
@@ -233,7 +233,7 @@ function composer(item, me) {
         sending.delete(item.id);
         if (mine !== session) throw err; // 계정이 바뀐 뒤의 실패: 이전 계정이 쓴 글을 되살리지 않음
         drafts.set(item.id, msg.text); store.set(item.id, msg.text);
-        if (shown.id === item.id && shown.editor) shown.editor.value = msg.text;
+        if (shown.id === item.id && shown.editor) shown.editor.value = shown.editor.source = msg.text;
         throw err;
       }
     }, '답변을 보냈습니다.');

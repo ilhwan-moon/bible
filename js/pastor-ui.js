@@ -39,7 +39,7 @@ function paint() {
   $('pqForm').hidden = tab !== 'ask';
   $('pqList').hidden = tab === 'ask' || tab === 'inbox' || !signed;
   $('pqNotifyBox').hidden = tab !== 'inbox';
-  $('pqVisibility').replaceChildren(...['private', 'public'].map(v => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(v === visibility), onclick: () => { visibility = v; paint(); } }, t('pq_' + v))));
+  $('pqVisibility').replaceChildren(...['private', 'public'].map(v => el('button', { type: 'button', class: 'chip', 'aria-pressed': String(v === visibility), onclick: () => { visibility = v; paint(); } }, v === visibility ? '✓ ' : '', t('pq_' + v))));
   $('pqVisibilityHelp').textContent = t(visibility === 'public' ? 'pqPublicHelp' : 'pqPrivateHelp');
   $('pqPassage').textContent = passage;
   $('pqText').placeholder = t('pqPh');

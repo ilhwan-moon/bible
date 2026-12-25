@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 import { blocks, inline, plainText, safeUrl } from '../js/answer-text.js';
 import { ASK_TOPICS, guessTopic, topicOf } from '../js/ask-topics.js';
 import { makeAsk } from '../js/pastor.js';
-import { booksOf, chaptersIn, findShared, identityHints, inChapter, makeShare, shareBlock, sharedText } from '../js/shared.js';
+import { booksOf, chaptersIn, findShared, identityHints, inChapter, makeShare, shareBlock, sharedText, tidyShare } from '../js/shared.js';
 import { median, statsCsv, summarize } from '../pastor/insight.js';
 const read = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const q = { id: 'q1', church: 'lacc', visibility: 'private', shareOk: true, name: '', text: '기도가 어렵습니다', passage: '빌 4:6', createdAt: 1000, answer: '답', answeredAt: 5000, answeredBy: '김목사', thread: [{ from: 'pastor', by: '김목사', text: '답', at: 5000 }] };
@@ -17,6 +17,8 @@ test('답변 서식: 굵게·목록·인용·링크, 예전 글은 그대로', (
   assert.deepEqual(inline('[설교](https://youtu.be/a) 끝'), [{ text: '설교', url: 'https://youtu.be/a' }, { text: ' 끝' }]);
   assert.deepEqual(inline('주소 https://a.com/b. 끝').map(x => x.text), ['주소 ', 'https://a.com/b', '.', ' 끝']);
   assert.deepEqual(inline('https://youtu.be/abc를 보세요').map(x => x.text), ['https://youtu.be/abc', '를', ' 보세요']);
+  for (const [t, link] of [['https://a.com/x입니다.', 'https://a.com/x'], ['https://a.com/x까지 보세요', 'https://a.com/x'], ['https://ko.wikipedia.org/wiki/예수.', 'https://ko.wikipedia.org/wiki/예수'], ['https://a.com/가이드', 'https://a.com/가이드'], ['https://a.com/가', 'https://a.com/가']]) assert.equal(inline(t)[0].text, link);
+  assert.deepEqual(inline('비번은 ****, 아이디는 ****'), [{ text: '비번은 ****, 아이디는 ****' }]);
   assert.deepEqual(inline('**2 * 3**'), [{ text: '2 * 3', bold: true }]);
   assert.deepEqual(inline('**[글](https://a.com/)**'), [{ text: '글', bold: true, url: 'https://a.com/' }]);
   assert.deepEqual(inline('2 * 3 ** 4 -5'), [{ text: '2 * 3 ** 4 -5' }]);
@@ -59,6 +61,7 @@ test('나눔: 찾기·장별·권별', () => {
   assert.deepEqual(findShared(list, { words: '용 서' }).map(x => x.id), ['a']);
   assert.deepEqual(findShared(list, { book: '49' }).map(x => x.id), ['b']);
   assert.deepEqual(inChapter(list, 39, 18).map(x => x.id), ['a']);
+  assert.deepEqual(tidyShare({ refs: ['42.3', '99.1', 7, { a: 1 }] }).refs, ['42.3']);
   assert.deepEqual(booksOf(list), [[39, 1], [49, 1]]);
   assert.deepEqual(chaptersIn('요 3:16, 시편 23편', '요한복음 3:5'), ['42.3', '18.23']);
   assert.equal(sharedText({ ...list[0], by: '김목사' }, { question: '질문', answer: '답변' }), '질문: 용서란?\n\n답변 (김목사): 마음');

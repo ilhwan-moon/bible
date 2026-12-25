@@ -1,3 +1,4 @@
+import { tidyShare } from './shared.js';
 import { FIREBASE_CONFIG, VAPID_KEY } from './config.js';
 import { finishRedirect, guardInApp, signIn } from './login.js';
 
@@ -123,10 +124,9 @@ export async function initAuth(onChange) {
       list: async uid => {
         const shared = f.collection(db, 'pastorShared'), rows = async (...w) => (await f.getDocsFromServer(f.query(shared, ...w, f.limit(300)))).docs.map(d => ({ ...d.data(), id: d.id }));
         const church = (await f.getDocFromServer(f.doc(db, 'askMembers', uid))).data()?.church;
-        const tidy = x => ({ ...x, refs: (Array.isArray(x.refs) ? x.refs : []).filter(r => /^\d{1,2}\.\d{1,3}$/.test(r)) });
-        return (await Promise.all([rows(f.where('scope', '==', 'all')), church ? rows(f.where('scope', '==', 'church'), f.where('church', '==', church)) : []])).flat().map(tidy);
+        return (await Promise.all([rows(f.where('scope', '==', 'all')), church ? rows(f.where('scope', '==', 'church'), f.where('church', '==', church)) : []])).flat().map(tidyShare);
       },
-      get: async id => { const d = await f.getDocFromServer(f.doc(db, 'pastorShared', id)); return d.exists() ? { ...d.data(), id } : null; },
+      get: async id => { const d = await f.getDocFromServer(f.doc(db, 'pastorShared', id)); return d.exists() ? tidyShare({ ...d.data(), id }) : null; },
     },
     // 교인 전용 토브 사전: tov/{낱말} 은 승인된 계정만 한 낱말씩 읽고, 목록·쓰기는 관리자만 (firestore.rules)
     tovApi: {

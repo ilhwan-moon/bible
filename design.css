@@ -1617,3 +1617,9 @@ body.note-docked .sel-put{padding:0 12px}
 #pqDlg .fb-body,#pqDlg .fb-reply>b{font-size:1.125rem;line-height:1.6}
 #pqDlg .fb-badge{font-size:1rem}
 #pqDlg .row button{min-height:48px;border-radius:14px;font-size:1rem}
+#pqDlg .pq-check small,#sqDlg .empty-state,#sqDlg .empty-state p,#pqTabs button{color:var(--sq-soft)}
+#pqTabs button[aria-pressed=true]{color:var(--fg)}
+#pqDlg .danger{color:color-mix(in srgb,#b3261e 72%,var(--fg))}
+#pqSend{border-radius:14px;min-height:52px;font-size:1.125rem}
+.sq-tools input,.sq-tools select{border:1px solid color-mix(in srgb,var(--fg) 45%,var(--bg))}
+:root[lang=es] .sq-tools{grid-template-columns:1fr}
