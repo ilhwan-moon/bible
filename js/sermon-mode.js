@@ -7,7 +7,7 @@ import { icon } from './icons.js';
 import { VERSIONS, loadBook } from './data.js';
 import { findRefs, parseRef, verseRef } from './ref.js';
 import { bookName, state, t } from './store.js';
-import { addressText, insertHtml, pushRecent, quickFind, recentSpeakers, verseRanges, withVerseList } from './sermon-logic.js';
+import { addressText, insertHtml, isListHead, LIST_HEAD, pushRecent, quickFind, recentSpeakers, refsInText, verseRanges } from './sermon-logic.js';
 
 const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
@@ -44,7 +44,7 @@ export function initSermon(d) {
         el('button', { type: 'button', id: 'spList', class: 'ghost' }, t('spList')))));
   // 버튼을 눌러도 노트의 커서·키보드가 풀리지 않게 (입력칸은 제외)
   host.addEventListener('mousedown', e => { if (!e.target.closest('input,select')) e.preventDefault(); });
-  $('spVer').onchange = e => { pos.v = e.target.value; savePos(); renderBody(); };
+  $('spVer').onchange = e => { pos.v = e.target.value; load(null, true, sel); };
   $('spClose').onclick = close;
   // 휴대폰에서 글을 쓰느라 내려 둔 성경 창은 닫지 않고 다시 올림
   $('sermonBtn').onclick = () => (!open() ? openPane() : host.classList.contains('down') ? raise() : close());
@@ -101,6 +101,7 @@ export function openPane(ref, { pick = true } = {}) {
 }
 export function close() {
   const dlg = $('noteDlg'), host = $('sermonPane');
+  ++seq;
   clearInterval(autoTimer); autoTimer = 0;
   dlg.classList.remove('sermon-on');
   host.hidden = true; host.classList.remove('down');
@@ -154,23 +155,39 @@ function dragHeight(grip) {
 
 // ── 성경 보기
 const savePos = () => lsSet(POS, { v: pos.v, book: pos.book, chapter: pos.chapter });
-async function load(mark, pick = true) {
+async function load(mark, pick = true, selection = []) {
   const mine = ++seq;
+  const { book, chapter } = pos;
+  const version = ver();
   savePos();
   mode = 'verses';
-  sel = new Set();
+  verses = [];
+  sel = new Set(selection);
   renderNav();
+  renderSelection();
   $('spBody').replaceChildren(el('p', { class: 'small' }, '…'));
-  try { verses = (await loadBook(ver(), pos.book))[pos.chapter - 1] || []; } catch { verses = []; }
+  const chapters = await loadBook(version, book).catch(() => []);
   if (mine !== seq) return;
+  verses = chapters?.[chapter - 1] || [];
+  for (const n of sel) if (n > verses.length) sel.delete(n);
   if (mark?.verse && pick) for (let n = mark.verse; n <= Math.min(mark.to || mark.verse, verses.length, mark.verse + 29); n++) sel.add(n);
   renderBody(mark?.verse);
+}
+function chooseBook(book) {
+  ++seq;
+  pos.book = book;
+  pos.chapter = 1;
+  verses = [];
+  sel.clear();
+  mode = 'chapters';
+  renderSelection();
+  renderBody();
 }
 function renderBody(scrollTo) {
   const body = $('spBody');
   renderNav();
   if (mode === 'books') {
-    body.replaceChildren(el('div', { class: 'sp-grid books' }, ...BOOKS.map((b, i) => el('button', { type: 'button', class: i === pos.book ? 'on' : '', onclick: () => { pos.book = i; pos.chapter = 1; mode = 'chapters'; renderBody(); } }, short(i)))));
+    body.replaceChildren(el('div', { class: 'sp-grid books' }, ...BOOKS.map((b, i) => el('button', { type: 'button', class: i === pos.book ? 'on' : '', onclick: () => chooseBook(i) }, short(i)))));
     return;
   }
   if (mode === 'chapters') {
@@ -198,7 +215,7 @@ function toggle(n) {
 }
 function labelOfSel() { return verseRanges([...sel]).map(r => addressText(bk(pos), pos.chapter, r)).join(', '); }
 function renderSelection() {
-  const n = sel.size;
+  const n = verses.length ? sel.size : 0;
   $('spSel').textContent = n ? labelOfSel() : t('spPick');
   for (const id of ['spInsert', 'spAddr']) $(id).disabled = !n;
 }
@@ -235,7 +252,7 @@ function showFind(q, go) {
     chips.replaceChildren(el('button', { type: 'button', class: 'chip on', onclick: () => { $('spFind').value = ''; show(r.ref); } }, '→ ' + deps.rangeLabel(r.ref)));
     return;
   }
-  const pick = b => () => { $('spFind').value = ''; pos.book = b; pos.chapter = 1; mode = 'chapters'; $('sermonPane').classList.remove('down'); renderBody(); renderChips(); };
+  const pick = b => () => { $('spFind').value = ''; $('sermonPane').classList.remove('down'); chooseBook(b); renderChips(); };
   if (go && r.books.length === 1) { pick(r.books[0])(); return; }
   chips.hidden = false;
   chips.replaceChildren(...r.books.slice(0, 8).map(b => el('button', { type: 'button', class: 'chip', onclick: pick(b) }, bookName(b))));
@@ -243,7 +260,7 @@ function showFind(q, go) {
 
 // ── 노트에 넣기
 function put(addrOnly) {
-  if (!sel.size) return;
+  if (!verses.length || !sel.size) return;
   const ranges = verseRanges([...sel]);
   const html = insertHtml({ bookLabel: bk(pos), chapter: pos.chapter, ranges, verses, version: VERSIONS[ver()].short, addrOnly });
   deps.rich.insertHtml(html);
@@ -277,26 +294,38 @@ function speakerLine() { return lineEls().find(c => SPEAKER.test(c.textContent))
 function fillSpeaker(name) { const l = speakerLine(); if (l) { l.textContent = `${l.textContent.replace(/[:：]\s*$/, '')}: ${name}`; $('noteBody').dispatchEvent(new Event('input', { bubbles: true })); } }
 
 // ── 「이 설교에 나온 구절」 목록 (노트 끝에 다시 만듦)
+const plainLine = node => node.tagName === 'DIV' && !node.hasAttributes()
+  && node.childNodes.length === 1 && node.firstChild.nodeType === 3 ? node.textContent : '';
+
+function generatedVerseLine(line) {
+  if (!line.startsWith('- ')) return false;
+  const label = line.slice(2);
+  const to = Number(/–(\d+)절?$/.exec(label)?.[1]);
+  return parseRef(label).some(ref => ref.chapter && Object.keys(LIST_HEAD).some(lang =>
+    deps.rangeLabel(to ? { ...ref, to } : ref, lang) === label));
+}
+
 export function refreshList(silent) {
-  const ed = $('noteBody'), kids = lineEls();
-  if (!kids.length) return;
-  const lines = kids.map(c => c.textContent);
-  const out = withVerseList(lines, state.lang, r => deps.rangeLabel(r));
-  const same = out.length === lines.length && out.every((l, i) => l === lines[i]);
-  if (same) { if (silent !== true) deps.toast(t('spListNone')); return; }
-  // 목록 항목(「■ 이 설교에 나온 구절」부터 다음 「■」 전까지)만 지우고 맨 끝에 새로 붙임
-  let skip = false;
-  for (const c of kids) {
-    const tx = c.textContent;
-    if (/^\s*■\s*(이 설교에 나온 구절|Verses in this sermon|Versículos de este sermón)\s*$/.test(tx)) skip = true;
-    else if (skip && /^\s*■/.test(tx)) skip = false;
-    if (skip) c.remove();
+  const ed = $('noteBody');
+  const nodes = [...ed.childNodes], old = [], prose = [];
+  let inList = false;
+  for (const node of nodes) {
+    const line = plainLine(node);
+    // 구형 목록은 제목과 바로 다음의 자동 생성 구절만 지웁니다.
+    inList = isListHead(line) || (inList && generatedVerseLine(line));
+    (inList ? old : prose).push(node);
   }
-  let tail = [...ed.children].at(-1);
-  while (tail && !tail.textContent.trim() && !tail.querySelector('img,table,hr')) { tail.remove(); tail = [...ed.children].at(-1); }
-  const mk = x => { const d = document.createElement('div'); if (x) d.textContent = x; else d.append(document.createElement('br')); return d; };
-  const at = out.lastIndexOf(''), block = out.slice(at);
-  if (block.some(x => x.trim())) ed.append(...block.map(mk));
+  const refs = refsInText(prose.map(node => node.textContent).join('\n'));
+  const lines = refs.length
+    ? ['■ ' + (LIST_HEAD[state.lang] || LIST_HEAD.ko), ...refs.map(ref => '- ' + deps.rangeLabel(ref))]
+    : [];
+  const atEnd = old.every((node, i) => node === nodes[nodes.length - old.length + i]);
+  if (atEnd && old.length === lines.length && old.every((node, i) => node.textContent === lines[i])) {
+    if (silent !== true) deps.toast(t('spListNone'));
+    return;
+  }
+  for (const node of old) node.remove();
+  ed.append(...lines.map(line => el('div', {}, line)));
   ed.dispatchEvent(new Event('input', { bubbles: true }));
   if (silent !== true) deps.toast(t('spListDone'));
 }
