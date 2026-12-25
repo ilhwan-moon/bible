@@ -10,7 +10,11 @@ import { due, message } from '../js/notify-text.js';
 import { askPush } from '../js/pastor.js';
 import { prepare } from '../js/plans.js';
 
-initializeApp({ credential: cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)) });
+// 키가 없거나 깨졌을 때 오류에 키 내용이 섞여 나오지 않게, 정해 둔 글만 남깁니다 (공개 저장소라 로그도 공개)
+const stop = why => { console.error(`${why} README 의 「매일 알림이 멈췄을 때」를 봐 주세요.`); process.exit(1); };
+let credential;
+try { credential = cert(JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT)); } catch { stop('FIREBASE_SERVICE_ACCOUNT 비밀값이 없거나 서비스 계정 키 JSON 이 아닙니다.'); }
+initializeApp({ credential });
 const db = getFirestore(), fcm = getMessaging();
 const now = new Date();
 const APP_URL = 'https://ilhwan-moon.github.io/bible/';
@@ -18,7 +22,11 @@ const memoryCache = new Map();
 const memory = url => { if (!memoryCache.has(url)) memoryCache.set(url, fetch(url).then(r => r.json()).catch(() => null)); return memoryCache.get(url); };
 
 // 'on' 으로 거르려면 컬렉션 그룹 색인이 따로 필요해서, 모두 읽고 여기서 거릅니다 (알림 설정 문서는 사람마다 하나)
-const snap = await db.collectionGroup('notify').get();
+const snap = await db.collectionGroup('notify').get().catch(err => {
+  if (err.code === 16) stop('파이어베이스가 이 키를 받아 주지 않습니다 (지워졌거나 바뀐 키).');
+  throw err;
+});
+if (process.env.CHECK_ONLY === 'true') { console.log(`key ok, checked ${snap.size}, nothing sent`); process.exit(0); }
 let sent = 0;
 for (const doc of snap.docs) {
   const prefs = doc.data();

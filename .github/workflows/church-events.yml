@@ -6,6 +6,7 @@ on:
 permissions:
   contents: write
   issues: write
+  actions: read # 지난 실행이 실패였는지 보기
 concurrency: church-events
 jobs:
   fetch:
@@ -21,7 +22,10 @@ jobs:
       - run: pip install icalendar recurring-ical-events
       - name: 받아오기
         run: python3 scripts/church/events.py
+      # 유튜브가 안 돼도 위에서 받은 일정은 올리고, 실패는 맨 뒤에서 표시합니다
       - name: 설교 영상 받아오기 (유튜브 RSS)
+        id: youtube
+        continue-on-error: true
         run: python3 scripts/church/youtube.py
       - name: 바뀐 것이 있으면 올리기
         run: |
@@ -31,12 +35,23 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "교회 일정 갱신"
           git push
-      - name: 실패하면 알림(이슈) 남기기
+      - name: 유튜브 실패 표시
+        if: steps.youtube.outcome == 'failure'
+        run: echo "설교 영상을 받지 못했습니다. 화면에는 지난번에 받은 영상이 그대로 나옵니다."; exit 1
+      # 유튜브는 가끔 한 번씩 503 을 주고 다음 실행에서 저절로 풀리므로, 두 번 이어서 실패했을 때만 알립니다
+      - name: 이어서 실패하면 주인에게 알리기
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
         run: |
-          title="교회 일정·설교 영상 갱신 실패"
-          n=$(gh issue list --state open --search "$title in:title" --json number --jq '.[0].number')
-          body="실행: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
-          if [ -n "$n" ]; then gh issue comment "$n" --body "$body"; else gh issue create --title "$title" --body "$body"; fi
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/church-events.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""')
+          if [ "$last" != failure ]; then echo "이번 한 번만 실패: 다음 실행에서 다시 봅니다"; exit 0; fi
+          bash scripts/ops/alert.sh fail "교회 일정·설교 영상 갱신 실패" "두 번 이어서 실패했습니다."
+      - name: 다시 되면 닫기
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: bash scripts/ops/alert.sh ok "교회 일정·설교 영상 갱신 실패"
