@@ -1,7 +1,14 @@
 {
   "source": "https://jbch.org/ko/mcontent/list.php?cId=437",
-  "updated": "2026-12-25T21:59:21.900Z",
+  "updated": "2026-12-26T20:58:41.427Z",
   "items": [
+    {
+      "id": "5102824",
+      "title": "<잡념 없애기>",
+      "date": "2026-12-27",
+      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13216.jpg",
+      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5102824&cId=437"
+    },
     {
       "id": "5099084",
       "title": "<모세의 종에서 하나님의 종으로>",
@@ -71,13 +78,6 @@
       "date": "2026-10-18",
       "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13118.jpg",
       "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5073033&cId=437"
-    },
-    {
-      "id": "5064853",
-      "title": "<온전한 신뢰>",
-      "date": "2026-10-11",
-      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13112.png",
-      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5064853&cId=437"
     }
   ]
 }
