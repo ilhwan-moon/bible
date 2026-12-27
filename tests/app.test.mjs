@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { BOOKS } from '../js/books.js';
+import { BOOKS, ZH_BOOKS } from '../js/books.js';
 import { groupChurchWeeks } from '../js/progress-sum.js';
 import { addBookmarks, MAX_BOOKMARKS } from '../js/bookmarks.js';
 import { parsePlanEntry, parseRef, matchBooks } from '../js/ref.js';
@@ -90,8 +90,8 @@ test('언어를 바꿔도 나란히 보는 번역 수는 그대로', () => {
   assert.deepEqual(switchVersions(['kjv', 'krv'], 'ko', 'es'), ['kjv', 'krv']);
 });
 
-test('본문 파일: 4개 번역 × 66권, 장 수 일치', () => {
-  for (const v of ['krv', 'kjv', 'web', 'rvr']) BOOKS.forEach((b, i) => {
+test('본문 파일: 5개 번역 × 66권, 장 수 일치', () => {
+  for (const v of ['krv', 'kjv', 'web', 'rvr', 'cuv']) BOOKS.forEach((b, i) => {
     const chapters = JSON.parse(read(`data/${v}/${i + 1}.json`));
     assert.equal(chapters.length, b[3], `${v} ${b[1]}`);
     assert.ok(chapters.every(c => c.some(Boolean)), `${v} ${b[1]}`);
@@ -610,4 +610,22 @@ test('읽기표 도움말·안내 문구가 한·영·스 모두 있다', async 
   const { T } = await import('../js/i18n.js');
   for (const l of ['ko', 'en', 'es']) for (const k of ['planStartBtn', 'planBegin', 'planAddMore', 'planHow', 'planAdded', 'planRemoveAsk2', 'todayNoPlan2', 'planPerDay', 'planPerDayOpen']) assert.ok(T[l][k], `${l}.${k}`);
   assert.ok(T.ko.planRemoveAsk2.includes('{name}') && T.ko.planRemoveAsk2.includes('기록'));
+});
+
+test('중국어 성경: 절 번호가 KJV와 맞고, 태그·원본 찌꺼기가 없고, 중국어로 찾을 수 있다', () => {
+  BOOKS.forEach((b, i) => {
+    const [cuv, kjv] = ['cuv', 'kjv'].map(v => JSON.parse(read(`data/${v}/${i + 1}.json`)));
+    cuv.forEach((c, n) => {
+      const extra = c.length - kjv[n].length;
+      assert.ok(extra === 0 || (extra === 1 && ['63.0', '65.11'].includes(`${i}.${n}`)), `${b[1]} ${n + 1}`); // 요삼 15절, 계 12:18
+      assert.ok(!c.some(t => /[A-Za-z0-9&<>\u3000]|\s$/.test(t.replace('29-30两节', ''))), `${b[1]} ${n + 1}`);
+    });
+  });
+  const verse = (b, c, v) => JSON.parse(read(`data/cuv/${b}.json`))[c - 1][v - 1];
+  assert.match(verse(45, 8, 22), /^我们知道，一切受造之物一同叹息/);
+  assert.equal(verse(43, 7, 53), '于是各人都回家去了；');
+  assert.match(verse(43, 8, 1), /^耶稣却往橄榄山去/);
+  const text = verse(1, 1, 1), q = parseQuery('神创造', 'zh-Hans');
+  assert.ok(matches(makeEntry(text, 'zh-Hans'), q));
+  assert.equal(ZH_BOOKS.length, 66);
 });

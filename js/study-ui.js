@@ -611,7 +611,7 @@ async function drawImage() {
     ctx.fillStyle = g; ctx.fillRect(0, 0, S, S);
   }
   const css = getComputedStyle(document.documentElement);
-  const family = (imageLang === 'ko' ? css.getPropertyValue('--font-ko') : css.getPropertyValue('--font-latin')) || 'serif';
+  const family = imageLang === 'zh' ? '"Songti SC", "Noto Serif SC", "Noto Serif CJK SC", SimSun, serif' : (imageLang === 'ko' ? css.getPropertyValue('--font-ko') : css.getPropertyValue('--font-latin')) || 'serif';
   const text = img.text;
   let size = 64, lines;
   for (; size > 26; size -= 2) { ctx.font = `${size}px ${family}`; lines = wrap(ctx, text, S - 200); if (lines.length * size * 1.55 < S - 380) break; }

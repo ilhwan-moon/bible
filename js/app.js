@@ -1,6 +1,6 @@
 import { DEMO, demoSeeded, leaveDemo } from './demo-boot.js'; // 반드시 맨 먼저
 import { authReady, initAuth } from './auth.js';
-import { BOOKS } from './books.js';
+import { BOOKS, ZH_BOOKS } from './books.js';
 import { addBookmarks, MAX_BOOKMARKS } from './bookmarks.js';
 import { initPane, renderPane, syncPane, WIDE } from './sidepane.js';
 import { EXTERNAL, VERSIONS, loadBook, saveAll } from './data.js';
@@ -11,7 +11,7 @@ import { prepare, today } from './plans.js';
 import { markRead, readOn, remember, unmarkRead } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
-import { bookName, clean, onSave, refLabel, save, state, t } from './store.js';
+import { adopt, bookName, clean, lendVersion, onSave, ownState, prefersChinese, refLabel, rememberPick, save, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
@@ -30,7 +30,7 @@ import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
 import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
-import { passageFromSearch } from './deep-link.js';
+import { passageFromSearch, versionFromSearch } from './deep-link.js';
 import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './finds.js';
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
@@ -111,11 +111,13 @@ function renderUI() {
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); });
   paintIcons();
-  $('where').replaceChildren(refLabel({ book: state.book, chapter: state.chapter }), icon('down', 16));
+  const zhText = VERSIONS[state.versions[0]].lang === 'zh-Hans'; // 중국어 본문이면 책 이름도 중국어로
+  const chapterName = r => (zhText ? `${ZH_BOOKS[r.book]} ${r.chapter}` : refLabel(r));
+  $('where').replaceChildren(chapterName({ book: state.book, chapter: state.chapter }), icon('down', 16));
   const nb = (b, c) => { let book = b, ch = state.chapter + c; if (ch < 1) { if (!book) return null; book--; ch = BOOKS[book][3]; } if (ch > BOOKS[book][3]) { if (book === BOOKS.length - 1) return null; book++; ch = 1; } return { book, chapter: ch }; };
   const pv = nb(state.book, -1), nx = nb(state.book, 1);
-  $('prevName').textContent = pv ? refLabel(pv) : '—'; $('nextName').textContent = nx ? refLabel(nx) : '—';
-  $('chapTitle').replaceChildren(el('span', { class: 'no' }, String(state.chapter)), el('span', { class: 'bk' }, bookName(state.book)));
+  $('prevName').textContent = pv ? chapterName(pv) : '—'; $('nextName').textContent = nx ? chapterName(nx) : '—';
+  $('chapTitle').replaceChildren(el('span', { class: 'no' }, String(state.chapter)), zhText ? el('span', { class: 'bk', lang: 'zh-Hans' }, ZH_BOOKS[state.book]) : el('span', { class: 'bk' }, bookName(state.book)));
   $('prev').disabled = $('prevTop').disabled = state.book === 0 && state.chapter === 1;
   $('next').disabled = $('nextTop').disabled = state.book === BOOKS.length - 1 && state.chapter === BOOKS[state.book][3];
   $('quickInput').placeholder = t('quickPlaceholder');
@@ -191,7 +193,8 @@ async function enablePastorPush() {
 }
 
 function reveal(verse) {
-  const row = verse && $('text').querySelector(`[data-v="${verse}"]`);
+  let row = null; // 앞 절에 합쳐져 없는 절이면 그 앞 절로
+  for (let v = verse; v > 0 && !row; v--) row = $('text').querySelector(`[data-v="${v}"]`);
   if (!row) { scrollTo(0, 0); return; }
   row.scrollIntoView({ block: 'center' });
   syncPane(verse);
@@ -300,6 +303,7 @@ function step(d) {
 
 function update(patch, reload) {
   Object.assign(state, patch);
+  if (patch.versions) rememberPick(patch.versions);
   if (patch.churchCount || patch.church) setTimeout(joinChurch);
   if (patch.lang && user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => {});
   save();
@@ -451,7 +455,7 @@ let synced = false, pushTimer = 0, seenAt = 0;
 async function pullMerge() {
   const remote = await auth.pull(user.uid);
   if (!remote || !(remote.updatedAt > seenAt)) return false;
-  Object.assign(state, clean(mergeRemote(state, remote)));
+  adopt(clean(mergeRemote(ownState(), remote)));
   seenAt = remote.updatedAt;
   save({ touch: false });
   renderUI();
@@ -463,7 +467,7 @@ const push = async () => {
   try {
     await pullMerge();
     if (user !== u) return;
-    await auth.push(u.uid, { ...state });
+    await auth.push(u.uid, { ...ownState() });
     seenAt = Math.max(seenAt, state.updatedAt);
   } catch { renderAuth('syncFail'); }
 };
@@ -491,7 +495,7 @@ async function signedIn(u) {
     if (user !== u) return;
     // 받는 동안 이미 읽고 있던 자리: 링크로 연 절(교회 소식 암송 말씀 등)이 다시 그리면서 1절로 돌아가지 않게
     const place = { book: state.book, chapter: state.chapter, verse: state.verse }, spot = viewSpot(), drawn = viewRows().length > 0;
-    Object.assign(state, clean(reconcile(state, remote, u.uid)));
+    adopt(clean(reconcile(ownState(), remote, u.uid)));
     if (linkedPassage) Object.assign(state, place);
     const same = state.book === place.book && state.chapter === place.chapter;
     const back = !isView('read') ? null : same && drawn ? spot : state.verse > 1 ? state.verse : null;
@@ -536,7 +540,7 @@ renderOffline();
 // 고른 번역 전체를 조용히 받아 둡니다 (한 번역 약 4MB, 한 번만). 데이터 절약 모드면 하지 않습니다.
 async function saveBibleForOffline() {
   if (DEMO || !navigator.onLine || navigator.connection?.saveData || !('caches' in self)) return;
-  for (const v of state.versions || []) {
+  for (const v of ownState().versions || []) {
     const k = 'dailybible.saved.' + v;
     if (localStorage.getItem(k)) continue;
     try { await saveAll(v); localStorage.setItem(k, '1'); } catch { return; }
@@ -556,6 +560,8 @@ if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
 }
 const linkedPassage = passageFromSearch(location.search);
 if (linkedPassage) Object.assign(state, linkedPassage);
+const openIn = versionFromSearch(location.search) || (prefersChinese() ? 'cuv' : null);
+if (openIn && !DEMO) lendVersion(openIn);
 showView(linkedPassage ? 'read' : new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);

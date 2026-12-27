@@ -1,19 +1,21 @@
-// 검색 규칙: 여러 낱말은 모두 포함(AND), "따옴표"는 정확히. 한국어는 띄어쓰기를 무시합니다.
+// 검색 규칙: 여러 낱말은 모두 포함(AND), "따옴표"는 정확히. 한국어·중국어는 띄어쓰기를 무시합니다.
 const marks = /[̀-ͯ]/g;
 const lower = s => s.normalize('NFD').replace(marks, '').normalize('NFC').toLowerCase();
+
+const packs = lang => lang === 'ko' || lang === 'zh-Hans'; // 띄어쓰기를 무시하는 언어
 
 export function parseQuery(query, lang) {
   const terms = [];
   String(query).normalize('NFC').replace(/["“”]([^"“”]*)["“”]|([^\s"“”]+)/g, (_, exact, word) => {
     const text = lower(exact ?? word).trim();
-    if (text) terms.push({ text: exact === undefined && lang === 'ko' ? text.replace(/\s/g, '') : text, exact: exact !== undefined });
+    if (text) terms.push({ text: exact === undefined && packs(lang) ? text.replace(/\s/g, '') : text, exact: exact !== undefined });
   });
   return terms;
 }
 
 export function makeEntry(text, lang) {
   const plain = lower(text);
-  return { plain, packed: lang === 'ko' ? plain.replace(/\s/g, '') : plain };
+  return { plain, packed: packs(lang) ? plain.replace(/\s/g, '') : plain };
 }
 
 export const matches = (entry, terms) => terms.every(q => (q.exact ? entry.plain : entry.packed).includes(q.text));
@@ -25,7 +27,7 @@ export function ranges(text, terms, lang) {
     let norm = '';
     const at = [];
     for (let i = 0; i < text.length; i++) {
-      if (!q.exact && lang === 'ko' && /\s/.test(text[i])) continue;
+      if (!q.exact && packs(lang) && /\s/.test(text[i])) continue;
       for (const c of lower(text[i])) { norm += c; at.push(i); }
     }
     for (let p = norm.indexOf(q.text); p >= 0; p = norm.indexOf(q.text, p + q.text.length)) out.push([at[p], at[p + q.text.length - 1] + 1]);

@@ -4,6 +4,7 @@ export const VERSIONS = {
   kjv: { lang: 'en', short: 'KJV', name: 'King James Version' },
   web: { lang: 'en', short: 'WEB', name: 'World English Bible' },
   rvr: { lang: 'es', short: 'RV1909', name: 'Reina-Valera 1909' },
+  cuv: { lang: 'zh-Hans', short: '和合本', name: '和合本 (Chinese Union Version, 1919)' },
 };
 export const DEFAULT_VERSION = { ko: 'krv', en: 'web', es: 'rvr' };
 export const EXTERNAL = [{ id: 'NKJV' }, { id: 'RVR1960' }];
