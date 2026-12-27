@@ -21,6 +21,7 @@ export const INK_LANGS = [
   ['web', ['web'], { ko: 'WEB (영어)', en: 'WEB', es: 'WEB (inglés)' }],
   ['kjv', ['kjv'], { ko: 'KJV (영어)', en: 'KJV', es: 'KJV (inglés)' }],
   ['rvr', ['rvr'], { ko: 'RV1909 (스페인어)', en: 'RV1909 (Spanish)', es: 'RV1909' }],
+  ['cuv', ['cuv'], { ko: '和合本 (중국어)', en: '和合本 (Chinese)', es: '和合本 (chino)' }],
   ['rvr-web', ['rvr', 'web'], { ko: 'RV1909 + WEB', en: 'RV1909 + WEB', es: 'RV1909 + WEB' }],
 ];
 export const langOf = id => INK_LANGS.find(l => l[0] === id) || INK_LANGS[0];

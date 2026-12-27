@@ -1,7 +1,7 @@
 // 말씀 이해 가이드 창: 고른 절 → 본문, 앞뒤 문맥, 책 갈래 읽기 안내, 주제 목록의 관련 구절, (검토된) 책 배경. 해석은 새로 만들지 않는다.
 import { VERSIONS, loadBook, verseVersion } from './data.js';
 import { $, el } from './dom.js';
-import { refLabel, state } from './store.js';
+import { ownState, refLabel, state } from './store.js';
 import { backgroundFor, contextOf, genreTip, relatedFromTopics } from './understand.js';
 
 const L = {
@@ -53,7 +53,7 @@ export async function openUnderstand(p) {
     const rel = relatedFromTopics(await topics, p.book, p.chapter, sel);
     if (my !== req) return;
     if (!rel.length) { relBox.replaceChildren(el('p', { class: 'small' }, s.relNone)); return; }
-    const col = ['ko', 'en', 'es'].indexOf(lang), version = verseVersion(state.versions, lang);
+    const col = ['ko', 'en', 'es'].indexOf(lang), version = verseVersion(ownState().versions, lang);
     const rows = await Promise.all(rel.map(async ({ ref: r, topic }) => {
       let text = '';
       try { text = (await loadBook(version, r.book))[r.chapter - 1].slice(r.verse - 1, r.to || r.verse).filter(Boolean).join(' '); } catch {}

@@ -9,7 +9,7 @@
 매일 성경(임시 이름) — https://ilhwan-moon.github.io/bible/ · 설계: [docs/SPEC.md](docs/SPEC.md)
 
 ## 1단계
-- 성경 읽기: 개역한글 · KJV · WEB · Reina-Valera 1909, 최대 3개 나란히. NKJV·RVR1960 은 Bible Gateway 링크
+- 성경 읽기: 개역한글 · KJV · WEB · Reina-Valera 1909 · 和合本(중국어 간체), 최대 3개 나란히. NKJV·RVR1960 은 Bible Gateway 링크
 - 화면 언어 한국어 · English · Español
 - 성경 찾기(한 줄 입력, 책→장→절), 이어 읽기·오늘 읽을 곳·최근·책갈피, 스와이프/←→
 - 성경 검색: 범위·번역 선택, 책별 개수, 여러 낱말 AND, "따옴표" 정확히, 한국어는 띄어쓰기 무시
@@ -76,6 +76,7 @@
 | --- | --- |
 | 개역한글(1961), 저작재산권 소멸 | ilhwan-moon/jungang-bulletin `bible/krv` (원자료 bluesaurel/Korean-Bible-1961-KRV). 본문 수정 없음 |
 | KJV, Reina-Valera 1909 (퍼블릭 도메인) | scrollmapper/bible_databases. KJV 는 낱말 안 줄표(–)만 하이픈으로 |
+| 和合本 1919 간체 (퍼블릭 도메인) | scrollmapper/bible_databases `sources/zh-hans/ChiUns.zip` (CrossWire ChiUns 3.1). `scripts/convert_cuv.py`. 글자는 고치지 않음 |
 | World English Bible (퍼블릭 도메인, 이름은 eBible.org 상표) | https://ebible.org/Scriptures/engwebp_vpl.zip |
 
 Reina-Valera 1909 는 일부 장(민 12–13, 욥 38–41, 욘 1–2 등)의 절 나눔이 다른 번역과 달라 나란히 볼 때 어긋날 수 있습니다.

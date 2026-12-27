@@ -17,14 +17,22 @@ function links(word, lang) {
     ['토브성경 사전 열기', TOV_DICTIONARY],
   ];
   if (lang === 'es') return [['RAE', `https://dle.rae.es/${q}`], ['WordReference', `https://www.wordreference.com/es/en/translation.asp?spen=${q}`]];
+  if (lang === 'zh') return [['汉典', `https://www.zdic.net/hans/${q}`]];
   return [['Merriam-Webster', `https://www.merriam-webster.com/dictionary/${q}`], ['네이버 영어사전', `https://en.dict.naver.com/#/search?query=${q}`]];
+}
+
+// 중국어는 띄어쓰기가 없어 브라우저의 낱말 나누기를 씁니다 (없으면 글자마다)
+function tokens(text, lang) {
+  if (lang !== 'zh') return text.split(/\s+/).filter(Boolean);
+  if (!Intl.Segmenter) return [...text];
+  return [...new Intl.Segmenter('zh', { granularity: 'word' }).segment(text)].map(s => s.segment);
 }
 
 /** 고른 절: { book, chapter, verses: [{ n, text }], lang: 본문 언어 } */
 export function openDict(p) {
   cur = { ...p, word: '', verse: null, rows: [] };
   $('dictText').replaceChildren(...p.verses.map(v => el('p', { class: 'dc-verse', lang: p.lang }, el('sup', {}, String(v.n)), ' ',
-    v.text.split(/\s+/).filter(Boolean).flatMap((tok, i) => [i ? ' ' : null, el('button', { type: 'button', class: `dc-w${p.lang === 'ko' && glossOf(tok).length ? ' gl' : ''}`, onclick: () => look(tok, v) }, tok)]))));
+    tokens(v.text, p.lang).flatMap((tok, i) => p.lang === 'zh' && /^[\p{P}\s]+$/u.test(tok) ? [tok] : [i && p.lang !== 'zh' ? ' ' : null, el('button', { type: 'button', class: `dc-w${p.lang === 'ko' && glossOf(tok).length ? ' gl' : ''}`, onclick: () => look(tok, v) }, tok)]))));
   $('dictOut').replaceChildren(el('p', { class: 'small' }, t('dictHelp')));
   $('dictDlg').showModal();
   if (p.word && p.verses[0]) look(p.word, p.verses[0]); // 본문의 어려운 낱말을 눌렀을 때 바로 그 뜻

@@ -11,7 +11,7 @@ import { schoolCard } from './school.js';
 import { churchCard } from './church.js';
 import { meditationsCard } from './meditations.js';
 import { day, readOn, setDone, stats, summary } from './progress.js';
-import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
+import { ownState, bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { listMarks, listNotes, markDate, noteLabel } from './study.js';
 import { notes } from './notes-store.js';
 import { PHOTOS, editNote, openImageFor, openNotes, rangeLabel } from './study-ui.js';
@@ -59,7 +59,7 @@ function miniRing(v) {
 }
 
 export async function renderToday() {
-  const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(state.versions, state.lang);
+  const now = today(), picked = state.myVerses.find(x => x.d === now), r = picked || verseOfDay(now), v1 = verseVersion(ownState().versions, state.lang);
   const label = rangeLabel(r);
   const text = el('p', { class: 'hero-verse', lang: VERSIONS[v1].lang }, '…');
   const share = async () => {

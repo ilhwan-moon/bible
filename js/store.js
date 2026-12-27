@@ -12,15 +12,22 @@ import { cleanMemorized } from './memory.js';
 const KEY = 'dailybible.v2';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
-/** 처음 여는 사람의 언어: 주보·성구암송에서 고른 언어 → 브라우저 언어 목록 중 되는 것 → 카카오톡이면 한국어 → 한국어 */
-function firstLang() {
-  const ok = l => l && LANG_COL[l] !== undefined;
+/** 주보·성구암송에서 고른 언어 (같은 주소를 씁니다) */
+function sharedLang() {
   let shared = null;
   try { shared = localStorage.getItem('bb_lang'); } catch {}
   if (!shared && typeof document !== 'undefined') shared = (document.cookie.match(/(?:^|; )bb_lang=([a-z]{2})/) || [])[1];
+  return shared;
+}
+
+/** 처음 여는 사람의 언어: 주보·성구암송에서 고른 언어 → 브라우저 언어 목록 중 되는 것 → 중국어면 영어 화면 → 한국어 */
+function firstLang() {
+  const ok = l => l && LANG_COL[l] !== undefined;
+  const shared = sharedLang();
   if (ok(shared)) return shared;
+  if (shared === 'zh') return 'en'; // 화면 글은 아직 중국어가 없습니다
   const nav = typeof navigator === 'undefined' ? {} : navigator;
-  for (const l of nav.languages?.length ? nav.languages : [nav.language]) { const c = (l || '').slice(0, 2).toLowerCase(); if (ok(c)) return c; }
+  for (const l of nav.languages?.length ? nav.languages : [nav.language]) { const c = (l || '').slice(0, 2).toLowerCase(); if (ok(c)) return c; if (c === 'zh') return 'en'; }
   return 'ko';
 }
 
@@ -32,7 +39,7 @@ export function clean(s) {
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
   st.versions = [...new Set(Array.isArray(st.versions) ? st.versions.filter(v => VERSIONS[v]) : [])].slice(0, 3);
-  if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
+  if (!st.versions.length) st.versions = [sharedLang() === 'zh' ? 'cuv' : DEFAULT_VERSION[st.lang]]; // 주보를 중국어로 보던 사람이 처음 열면 중국어 본문
   if (!VERSIONS[st.pane] && st.pane !== 'notes') st.pane = '';
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
   st.churchCount = st.churchCount !== false;
@@ -65,11 +72,38 @@ function initial() {
 }
 
 export const state = clean(initial());
+
+// 링크가 고른 번역으로 잠깐 여는 동안: 화면에는 그 번역을, 기기와 계정에는 본인이 고른 번역을 남깁니다.
+let lent = null; // { shown, own }
+export const lending = () => Boolean(lent) && state.versions.join() === lent.shown.join();
+const show = list => { lent.shown = list; state.versions = [...list]; };
+export function lendVersion(v) {
+  if (!VERSIONS[v]) return;
+  const own = state.versions; // 이미 이 번역이 본문이어도: 로그인해 받은 설정이 화면을 바꾸지 않게
+  lent = { shown: [], own };
+  show(own[0] === v ? own : [v]);
+}
+/** 잠깐 연 번역 옆에 다른 번역을 나란히: 이 화면에서만. 잠깐 연 것이 아니면 false */
+export function lendBeside(list) { if (!lending() || lent.own[0] === lent.shown[0]) return false; show(list); return true; }
+/** 저장·동기화에 쓸 상태 */
+export const ownState = () => (lending() ? { ...state, versions: lent.own } : state);
+/** 계정에서 받은 상태를 넣습니다. 잠깐 연 번역은 화면에 그대로 둡니다. */
+export function adopt(next) {
+  const on = lending();
+  Object.assign(state, next);
+  if (on) { lent.own = state.versions; show(lent.shown); }
+}
+/** 본인이 번역을 고름. byLang: 화면 언어를 바꿔 따라 바뀐 것이면 잠깐 연 번역은 화면에 그대로 둡니다. */
+export function setVersions(versions, byLang) {
+  if (byLang && lending()) { lent.own = versions; return; }
+  lent = null;
+  state.versions = versions;
+}
 const listeners = [];
 export const onSave = fn => listeners.push(fn);
 export function save({ touch = true } = {}) {
   if (touch) state.updatedAt = Date.now();
-  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  try { localStorage.setItem(KEY, JSON.stringify(ownState())); } catch {}
   if (touch) listeners.forEach(fn => fn(state));
 }
 

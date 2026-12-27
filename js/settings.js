@@ -4,7 +4,7 @@ import { CHURCHES } from './config.js';
 import { VERSIONS, loadAll, loadBook, switchVersions } from './data.js';
 import { $, el, options } from './dom.js';
 import { LANGS } from './i18n.js';
-import { refLabel, state, t } from './store.js';
+import { ownState, refLabel, state, t } from './store.js';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
 const font = (list, id) => list.find(f => f.id === id);
@@ -49,7 +49,7 @@ export function renderSettings() {
   $('churchEventsBox').hidden = !hasChurchFeed(state.church);
   $('churchEvents').checked = state.churchEvents;
   const versions = Object.entries(VERSIONS).map(([k, v]) => [k, v.short]);
-  ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, state.versions[i] || ''));
+  ['v1', 'v2', 'v3'].forEach((id, i) => options($(id), i ? [['', t('none')], ...versions] : versions, ownState().versions[i] || ''));
   options($('pane'), [['', t('none')], ['notes', t('notes')], ...versions], state.pane);
   options($('theme'), names(THEMES), state.theme);
   options($('accent'), names(ACCENTS), state.accent);
@@ -70,7 +70,7 @@ export function initSettings(update) {
   const on = (id, fn) => { $(id).onchange = e => update(fn(e.target.value), false); };
   $('lang').onchange = e => {
     const lang = e.target.value;
-    update({ lang, versions: switchVersions(state.versions, state.lang, lang) }, true);
+    update({ lang, versions: switchVersions(ownState().versions, state.lang, lang) }, true);
   };
   on('church', church => ({ church }));
   $('churchCount').onchange = e => update({ churchCount: e.target.checked }, false);

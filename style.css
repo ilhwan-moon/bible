@@ -481,3 +481,6 @@ body.selecting .tabbar{display:none}
 .meditation-card-body b{font-size:.94rem;line-height:1.35;overflow-wrap:anywhere}
 .meditation-card-body small,.meditation-source{color:var(--muted)}
 .meditation-source{margin:0}
+
+/* 중국어(간체) 본문: 한글 글꼴로는 간체 글자가 빠지거나 섞여 보여 기기의 중국어 글꼴을 씁니다 */
+[lang=zh-Hans],.ink-text[lang=zh-Hans]{font-family:"Songti SC","Noto Serif SC","Noto Serif CJK SC",SimSun,serif!important;word-break:normal;overflow-wrap:anywhere}
