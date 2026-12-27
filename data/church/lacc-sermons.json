@@ -1,19 +1,12 @@
 {
  "channel": "UC3g04WOzL8r_g45tASh3xFw",
- "updated": "2026-12-27T19:48Z",
+ "updated": "2026-12-27T23:54Z",
  "videos": [
   {
    "id": "0qWaPNb629w",
    "title": "Los encomiendo a Dios y al mensaje de su gracia - P. Ezra Lee",
    "date": "2026-12-27",
    "at": "2026-12-27T11:09",
-   "sun": true
-  },
-  {
-   "id": "avnpHAUkAGs",
-   "title": "Los encomiendo a Dios y al mensaje de su gracia - P. Ezra Lee",
-   "date": "2026-12-27",
-   "at": "2026-12-27T10:42",
    "sun": true
   },
   {
@@ -56,6 +49,13 @@
    "title": "2026 WC Winter Retreat Sermon 2 미주서부 동계수련회 말씀 2 - P. Bae Taek Woo 배택우 목사",
    "date": "2026-11-28",
    "at": "2026-11-28T23:30",
+   "sun": false
+  },
+  {
+   "id": "lfF3OV6gRQo",
+   "title": "2026 WC Winter Retreat Sermon 1 미주서부 동계수련회 말씀 1 - P. Lee Jeong Kuk 이정국 목사",
+   "date": "2026-11-28",
+   "at": "2026-11-28T10:24",
    "sun": false
   }
  ]
