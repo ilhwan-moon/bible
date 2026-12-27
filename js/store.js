@@ -13,11 +13,16 @@ const KEY = 'dailybible.v2';
 const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } };
 
 /** 주보·성구암송에서 고른 언어 (같은 주소를 씁니다) */
-function sharedLang() {
+export function sharedLang() {
   let shared = null;
   try { shared = localStorage.getItem('bb_lang'); } catch {}
   if (!shared && typeof document !== 'undefined') shared = (document.cookie.match(/(?:^|; )bb_lang=([a-z]{2})/) || [])[1];
   return shared;
+}
+
+/** 주일 소식지에서 정한 「내 교회」 (같은 주소를 씁니다). 이 앱에 없는 교회면 '' */
+function sharedChurch() {
+  try { const id = localStorage.getItem('bb_church'); return CHURCHES.some(c => c.id === id) ? id : ''; } catch { return ''; }
 }
 
 /** 처음 여는 사람의 언어: 주보·성구암송에서 고른 언어 → 브라우저 언어 목록 중 되는 것 → 중국어면 영어 화면 → 한국어 */
@@ -33,7 +38,7 @@ function firstLang() {
 
 /** 저장된 값이나 계정에서 받은 값을 안전한 상태로 바꿉니다. */
 export function clean(s) {
-  const st = { lang: firstLang(), versions: null, book: 42, chapter: 1, verse: 1, church: 'lacc', theme: 'paper', accent: 'blue',
+  const st = { lang: firstLang(), versions: null, book: 42, chapter: 1, verse: 1, church: 'lacc', churchSet: false, theme: 'paper', accent: 'blue',
     fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, churchEvents: true, pane: '', memorized: {}, notify: false, notifyTime: '07:00', ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
@@ -42,6 +47,9 @@ export function clean(s) {
   if (!st.versions.length) st.versions = [sharedLang() === 'zh' ? 'cuv' : DEFAULT_VERSION[st.lang]]; // 주보를 중국어로 보던 사람이 처음 열면 중국어 본문
   if (!VERSIONS[st.pane] && st.pane !== 'notes') st.pane = '';
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
+  st.churchSet = st.churchSet === true; // 설정에서 교회를 직접 골랐는지
+  // LA 는 처음 값이라, 직접 고른 적이 없고 LA 읽기표도 안 쓰면 소식지에서 정한 내 교회를 따릅니다
+  if (st.church === 'lacc' && !st.churchSet && !(Array.isArray(st.plans) && st.plans.some(p => p?.id === 'church:lacc'))) st.church = sharedChurch() || 'lacc';
   st.churchCount = st.churchCount !== false;
   st.churchEvents = st.churchEvents !== false;
   st.notify = st.notify === true;

@@ -305,6 +305,7 @@ function step(d) {
 
 function update(patch, reload) {
   const { versions, ...rest } = patch;
+  if (rest.church !== undefined) rest.churchSet = true;
   Object.assign(state, rest);
   if (versions) {
     setVersions(versions, Boolean(patch.lang));

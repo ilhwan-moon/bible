@@ -1,12 +1,12 @@
 // 오늘 화면의 「교회 소식」 카드: 설교·암송·다음 일정 제목 세 줄 + 말씀 영상 2개, 자세한 것은 주보 앱·성구암송 앱에서 (이 앱의 중심은 성경 읽기)
 //  일정 = 교회 공개 구글 캘린더를 GitHub Actions 가 받아 둔 data/church/<id>-events.json
-//  설교 제목 = 주일 소식지 앱(jungang-bulletin), 암송 = 성구암송 앱 자료
+//  설교 제목 = 주일 소식지 앱(jungang-bulletin), 암송 = 말씀은 보이지 않고 성구암송 앱 링크만 (내 교회 것으로 열림)
 //  영상 = 교회 유튜브를 GitHub Actions 가 받아 둔 data/church/<id>-sermons.json
 import { CHURCHES } from './config.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { addDays, today } from './plans.js';
-import { state, t } from './store.js';
+import { sharedLang, state, t } from './store.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
 export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.memoryVerses);
@@ -18,7 +18,6 @@ const hour = () => Math.floor(Date.now() / 36e5);
 
 export const loadEvents = c => once('ev:' + c.id + hour(), () => json(`${c.events}?h=${hour()}`));
 export const loadSermons = c => once('yt:' + c.id + hour(), () => json(`${c.sermons}?h=${hour()}`));
-export const loadMemory = c => once('mv:' + c.id + hour(), () => json(`${c.memoryVerses}?h=${hour()}`));
 export const loadBulletin = c => once('bl:' + c.id + hour(), () => json(`${c.bulletin.api}?t=${hour()}`));
 
 /** 그날 걸쳐 있는 일정, 그 뒤 일정 (며칠짜리는 한 번만) */
@@ -106,6 +105,12 @@ function sermonVideos(videos, box) {
   box.hidden = false;
 }
 
+/** 소식지·성구암송 앱을 내 교회로 여는 주소. LA 를 직접 고른 적이 없으면(처음 값) 교회를 적지 않아, 그 앱에서 정한 내 교회로 열립니다 */
+export function churchLink(base, c) {
+  const lang = c.zh && state.lang === 'en' && sharedLang() === 'zh' ? 'zh' : state.lang; // 이 앱 화면에는 중국어가 없어 영어로 보는 사람
+  return `${base}?${c.id !== 'lacc' || state.churchSet ? `church=${c.id}&` : ''}lang=${lang}`;
+}
+
 export function churchCard() {
   const c = churchOf(state.church);
   if (!c || !state.churchEvents || !hasChurchFeed(c.id)) return null;
@@ -122,7 +127,7 @@ export function churchCard() {
     if (list.length) sermonVideos(list, videos);
   }).catch(() => {});
 
-  if (c.bulletin) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
+  if (c.bulletin?.api) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
   if (c.events) loadEvents(c).then(d => {
     const e = nextEvent(d.events || [], now);
     if (e) fill(event, `${md(e.start > now ? e.start : now)} · ${e.title}`);
@@ -135,6 +140,6 @@ export function churchCard() {
     el('ul', { class: 'cf-lines' }, sermon, event),
     videos,
     el('div', { class: 'cf-more' },
-      c.bulletin ? link(`${c.bulletin.page}?lang=${state.lang}`, 'note', 'moreNews') : null,
-      c.memoryApp ? link(`${c.memoryApp}?lang=${state.lang}`, 'bookmark', 'moreMemory') : null));
+      c.bulletin ? link(churchLink(c.bulletin.page, c), 'note', 'moreNews') : null,
+      c.memoryApp ? link(churchLink(c.memoryApp, c), 'bookmark', 'moreMemory') : null));
 }

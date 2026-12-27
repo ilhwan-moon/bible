@@ -16,21 +16,29 @@ export const VAPID_KEY = 'BKqD7YOOQdQ-9T0lLQyZ8eCxzQZd8gCdkbuxTwyHxGXo7Zp_qtnPNO
 // 앱 주인 계정(Firebase 사용자 UID). 이 계정으로 로그인했을 때만 '마이홈 기록 가져오기'가 보입니다. (마이홈은 주인 가족만 쓰는 앱)
 export const OWNER_UID = '8KqGQJENsKbP3Bog4JYORSQn9qZ2';
 
-// 선택할 수 있는 교회. "교회 없음"은 항상 함께 나옵니다.
+// 성구암송 앱은 모든 교회가 하나를 함께 씁니다. 교회마다 다른 것은 순서(자료의 anchors / churches.<id>)뿐입니다.
+const MEMORY = {
+  memoryVerses: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/data.json', // 일요일 알림의 「이번 주 성구암송」
+  memoryApp: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/', // 성구암송 앱 (?church=sf&lang=ko#YYYY-MM-DD 로 그 교회의 그 주)
+};
+const BULLETIN = 'https://ilhwan-moon.github.io/jungang-bulletin/';
+
+// 선택할 수 있는 교회. "교회 없음"은 항상 함께 나옵니다. id 는 주일 소식지 앱(churches.js)과 같아야 합니다.
 export const CHURCHES = [
   {
     id: 'lacc',
     askPastor: true, // 「목사님께 질문」. 목사님 계정 등록은 docs/PASTOR_QA.md
     name: { ko: 'LA 중앙교회', en: 'LA Central Church', es: 'Iglesia Central de LA' },
     readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
-    memoryVerses: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/data.json', // 성구암송 앱 자료: 오늘 화면 「이번 주 성구암송」, 일요일 알림
-    memoryApp: 'https://ilhwan-moon.github.io/jungang-bulletin/memory/', // 성구암송 앱 (?lang=ko#YYYY-MM-DD 로 그 주)
+    ...MEMORY,
     sermons: 'data/church/lacc-sermons.json', // 교회 유튜브(@jbchlacentral) 최근 설교 영상 → GitHub Actions 가 3시간마다 받아 둠
     youtube: 'https://www.youtube.com/@jbchlacentral/streams',
     events: 'data/church/lacc-events.json', // 교회 구글 캘린더(laccc0691) → GitHub Actions 가 3시간마다 받아 둠
     bulletin: { // 주일 소식지 앱 (jungang-bulletin)
       api: 'https://script.google.com/macros/s/AKfycby_bK84XkJNhSuO4eb6KMV1RGGuZdv7bPvbfh4ZxMVkhE87T1g9Ux0Fs92ZjfNJ4XMhYw/exec',
-      page: 'https://ilhwan-moon.github.io/jungang-bulletin/',
+      page: BULLETIN,
     },
   },
+  { id: 'sf', name: { ko: '샌프란시스코 교회', en: 'San Francisco Church', es: 'Iglesia de San Francisco' }, ...MEMORY, bulletin: { page: BULLETIN } },
+  { id: 'corona', name: { ko: '코로나교회', en: 'Corona Church', es: 'Iglesia de Corona' }, zh: true, ...MEMORY, bulletin: { page: BULLETIN } }, // zh: 소식지·성구암송 앱에 중국어가 있음
 ];

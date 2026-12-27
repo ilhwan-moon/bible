@@ -110,11 +110,12 @@ export const AUDIT = {
   'church.create': '교회 등록', 'church.update': '교회 설정 변경', 'inbox.create': '접수 등록', 'inbox.reviewing': '접수 검토', 'inbox.done': '접수 처리', 'inbox.rejected': '접수 반려', // 교회 통합 관리자에서 한 일
 };
 
+const APP_CHURCHES = CHURCHES.filter(c => c.askPastor); // 질문을 받는 교회만. 나머지는 관리자가 등록해야 나옵니다
 /** 앱 설정·교회 목록 문서·목사님·질문에 나온 교회를 한 목록으로 합칩니다 */
 export function churchRows({ churches = [], pastors = [], questions = [], members = [], requests = [] }) {
   const saved = new Map(churches.map(c => [c.id, c])), used = [...pastors, ...questions, ...members, ...requests].map(x => x.church).filter(Boolean);
-  return [...new Set([...CHURCHES.map(c => c.id), ...saved.keys(), ...used])].map(id => {
-    const doc = saved.get(id), app = CHURCHES.find(c => c.id === id), here = list => list.filter(x => x.church === id);
+  return [...new Set([...APP_CHURCHES.map(c => c.id), ...saved.keys(), ...used])].map(id => {
+    const doc = saved.get(id), app = APP_CHURCHES.find(c => c.id === id), here = list => list.filter(x => x.church === id);
     return {
       id, name: app?.name.ko || doc?.name || id, region: doc?.region || '', status: doc?.status || '', registered: !!doc, fixedName: !!app,
       asking: !!app?.askPastor, // 매일 성경 앱에서 질문을 보낼 수 있는 교회인지

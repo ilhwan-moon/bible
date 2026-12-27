@@ -255,6 +255,11 @@ test('매일 알림 글과 보낼 때', async () => {
   assert.equal(weekVerse(memory, '2026-09-12', 'ko').ref, '살후 1:7~9'); // 같은 주 토요일
   assert.equal(weekVerse(memory, '2026-09-13', 'ko').ref, '다음');
   assert.match(message({ plans: [] }, '2026-09-13', 'ko', memory).body, /이번 주 성구암송: 다음 나/);
+  // 기준 주가 둘이면(주보가 한 주 건너뜀) 새 기준을 따르고, 교회마다 자기 순서를 쓴다
+  const multi = { ...memory, anchors: [...memory.anchors, { week: '2026-09-20', index: 1 }], churches: { sf: [{ week: '2026-09-20', index: 2 }] } };
+  assert.equal(weekVerse(multi, '2026-09-20', 'ko').ref, '살후 1:7~9');
+  assert.match(message({ plans: [], church: 'sf' }, '2026-09-20', 'ko', multi).body, /이번 주 성구암송: 다음 나/);
+  assert.equal(weekVerse(multi, '2026-09-20', 'ko', 'corona'), null); // 순서를 모르는 교회에는 다른 교회 말씀을 보내지 않음
   const at = iso => new Date(iso);
   assert.deepEqual(due({ time: '07:00', tz: 'America/Los_Angeles' }, at('2026-12-06T15:10:00Z')), { date: '2026-12-06', send: true });
   assert.equal(due({ time: '07:00', tz: 'America/Los_Angeles' }, at('2026-12-06T14:50:00Z')).send, false);

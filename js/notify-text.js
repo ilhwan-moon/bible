@@ -1,7 +1,8 @@
 // 매일 알림 글. 보내는 곳(scripts/notify.mjs, GitHub Actions)과 시험이 함께 씁니다. 화면과 무관한 순수 함수만 둡니다.
 import { BOOKS, LANG_COL } from './books.js';
 import { BRAND } from './brand.js';
-import { daysBetween, itemsOn, weekday } from './plans.js';
+import { memoryWeek } from './memory.js';
+import { itemsOn, weekday } from './plans.js';
 import { day } from './progress.js';
 
 const TEXT = {
@@ -16,18 +17,15 @@ export function label(it, lang) {
   return `${name} ${it.chapter}${it.from || it.to ? `:${it.from || 1}–${it.to || ''}` : ''}`;
 }
 
-/** 이번 주 성구암송: 기준 주(일요일)부터 한 주에 한 항목씩 */
-export function weekVerse(data, date, lang) {
-  const anchor = data?.anchors?.[0], list = data?.entries;
-  if (!anchor || !list?.length) return null;
-  const sunday = daysBetween(anchor.week, date) - weekday(date) + weekday(anchor.week);
-  const i = ((anchor.index + Math.floor(sunday / 7)) % list.length + list.length) % list.length;
-  const e = list[i], col = LANG_COL[lang];
+/** 그 교회의 이번 주 성구암송 (주를 세는 법은 memory.js 하나만 씁니다) */
+export function weekVerse(data, date, lang, church) {
+  const e = memoryWeek(data, date, church)?.entry, col = LANG_COL[lang];
+  if (!e) return null;
   return { ref: e.r[col], text: e.v.map(v => v[lang]).join(' ') };
 }
 
 /**
- * state: 계정에 저장된 상태, date: 그 사람의 오늘(YYYY-MM-DD), memory: 성구암송 자료(일요일에만)
+ * state: 계정에 저장된 상태, date: 그 사람의 오늘(YYYY-MM-DD), memory: 성구암송 자료(일요일에만). 말씀은 state.church 의 것
  * → { title, body } 또는 오늘 읽을 곳을 이미 다 읽었으면 null
  */
 export function message(state, date, lang, memory) {
@@ -36,7 +34,7 @@ export function message(state, date, lang, memory) {
   const items = plans.flatMap(p => day({ done: state.done || {} }, p, date));
   const scheduled = plans.some(p => itemsOn(p, date).length);
   const todo = items.filter(it => !it.done);
-  const verse = weekday(date) === 0 && memory ? weekVerse(memory, date, lang) : null;
+  const verse = weekday(date) === 0 && memory ? weekVerse(memory, date, lang, state.church) : null;
   if (scheduled && !todo.length && !verse) return null;
   const seen = new Set();
   const names = todo.filter(it => { const k = `${it.book}.${it.chapter}.${it.from || ''}`; if (seen.has(k)) return false; seen.add(k); return true; }).map(it => label(it, lang));
