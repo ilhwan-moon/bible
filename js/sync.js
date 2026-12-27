@@ -5,9 +5,12 @@ import { mergeInk } from './ink-model.js';
 // 로그인할 때 이 기기의 기록과 계정의 기록을 합칩니다.
 const union = (a, b, key) => [...new Map([...a, ...b].map(x => [key(x), x])).values()];
 
+/** 교회는 직접 고른 쪽을 씁니다 (처음 값이 고른 것을 덮지 않게). 둘 다 골랐거나 둘 다 아니면 first */
+const pickedChurch = (first, second) => { const s = !first.churchSet && second.churchSet ? second : first; return { church: s.church, churchSet: s.churchSet === true }; };
+
 /** 같은 계정을 다른 기기에서 고친 뒤: 설정·읽던 곳은 이 기기 것, 기록은 둘을 합칩니다 */
 export function mergeRemote(local, remote) {
-  return { ...local, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
+  return { ...local, ...pickedChurch(local, remote), ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
     hl: mergeMarks(remote.hl || {}, local.hl || {}),
     words: mergeWords(local.words || [], remote.words || []),
     myVerses: mergeMyVerses(local.myVerses || [], remote.myVerses || []),
@@ -28,7 +31,7 @@ export function reconcile(local, remote, uid) {
   }
   if (other) return { ...remote, owner: uid };
   // 이 기기에서 처음 로그인: 설정은 계정 것을 따르고, 책갈피·최근 본 곳은 합칩니다
-  return { ...remote, owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
+  return { ...remote, ...pickedChurch(remote, local), owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
     hl: mergeMarks(remote.hl || {}, local.hl || {}),
     words: mergeWords(remote.words || [], local.words || []),
     myVerses: mergeMyVerses(remote.myVerses || [], local.myVerses || []),

@@ -1,12 +1,12 @@
 // 오늘 화면의 「교회 소식」 카드: 설교·암송·다음 일정 제목 세 줄 + 말씀 영상 2개, 자세한 것은 주보 앱·성구암송 앱에서 (이 앱의 중심은 성경 읽기)
 //  일정 = 교회 공개 구글 캘린더를 GitHub Actions 가 받아 둔 data/church/<id>-events.json
-//  설교 제목 = 주일 소식지 앱(jungang-bulletin), 암송 = 성구암송 앱 자료
+//  설교 제목 = 주일 소식지 앱(jungang-bulletin), 암송 = 말씀은 보이지 않고 성구암송 앱 링크만 (내 교회 것으로 열림)
 //  영상 = 교회 유튜브를 GitHub Actions 가 받아 둔 data/church/<id>-sermons.json
 import { CHURCHES } from './config.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { addDays, today } from './plans.js';
-import { state, t } from './store.js';
+import { sharedChurch, sharedLang, state, t } from './store.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
 export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.memoryVerses);
@@ -18,7 +18,6 @@ const hour = () => Math.floor(Date.now() / 36e5);
 
 export const loadEvents = c => once('ev:' + c.id + hour(), () => json(`${c.events}?h=${hour()}`));
 export const loadSermons = c => once('yt:' + c.id + hour(), () => json(`${c.sermons}?h=${hour()}`));
-export const loadMemory = c => once('mv:' + c.id + hour(), () => json(`${c.memoryVerses}?h=${hour()}`));
 export const loadBulletin = c => once('bl:' + c.id + hour(), () => json(`${c.bulletin.api}?t=${hour()}`));
 
 /** 그날 걸쳐 있는 일정, 그 뒤 일정 (며칠짜리는 한 번만) */
@@ -106,10 +105,23 @@ function sermonVideos(videos, box) {
   box.hidden = false;
 }
 
-export function churchCard() {
+/** 소식지·성구암송 앱을 이 카드의 교회로 여는 주소. 처음 값(LA)이고 소식지에서 정한 교회도 없으면 적지 않습니다 (적으면 소식지에 LA 가 내 교회로 남음) */
+export function churchLink(base, c) {
+  const lang = c.zh && state.lang === 'en' && sharedLang() === 'zh' ? 'zh' : state.lang; // 이 앱 화면에는 중국어가 없어 영어로 보는 사람
+  return `${base}?${c.id !== 'lacc' || state.churchSet || sharedChurch() ? `church=${c.id}&` : ''}lang=${lang}`;
+}
+
+/** 처음 값(LA)으로 쓰고 있는데 소식지에서 정한 내 교회가 다르면 그 교회. 한 번 고르면 다시 묻지 않습니다 */
+export function churchToAsk() {
+  const id = sharedChurch();
+  return state.church === 'lacc' && !state.churchSet && id && id !== 'lacc' && !state.plans.some(p => p.id === 'church:lacc') ? churchOf(id) : null;
+}
+
+/** pickChurch(id): 설정에서 고른 것과 같게 저장 */
+export function churchCard(pickChurch) {
   const c = churchOf(state.church);
   if (!c || !state.churchEvents || !hasChurchFeed(c.id)) return null;
-  const now = today();
+  const now = today(), other = pickChurch && churchToAsk();
   // 줄 순서는 고정하고, 자료가 오는 대로 채웁니다 (없으면 그 줄은 숨김)
   const line = label => el('li', { hidden: true }, el('small', {}, t(label)), el('span', {}));
   const fill = (row, text) => { if (text) { row.lastChild.textContent = text; row.hidden = false; } };
@@ -122,7 +134,7 @@ export function churchCard() {
     if (list.length) sermonVideos(list, videos);
   }).catch(() => {});
 
-  if (c.bulletin) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
+  if (c.bulletin?.api) loadBulletin(c).then(d => fill(sermon, sermonHeadline(d.bulletin, state.lang))).catch(() => {});
   if (c.events) loadEvents(c).then(d => {
     const e = nextEvent(d.events || [], now);
     if (e) fill(event, `${md(e.start > now ? e.start : now)} · ${e.title}`);
@@ -132,9 +144,11 @@ export function churchCard() {
     el('div', { class: 'cf-head' },
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub')))),
+    other ? el('div', { class: 'cf-ask' }, el('p', {}, t('churchAsk').replace('{church}', other.name[state.lang])),
+      el('div', { class: 'cf-more' }, [other, c].map(x => el('button', { type: 'button', class: 'cf-open', onclick: () => pickChurch(x.id) }, x.name[state.lang])))) : null,
     el('ul', { class: 'cf-lines' }, sermon, event),
     videos,
     el('div', { class: 'cf-more' },
-      c.bulletin ? link(`${c.bulletin.page}?lang=${state.lang}`, 'note', 'moreNews') : null,
-      c.memoryApp ? link(`${c.memoryApp}?lang=${state.lang}`, 'bookmark', 'moreMemory') : null));
+      c.bulletin ? link(churchLink(c.bulletin.page, c), 'note', 'moreNews') : null,
+      c.memoryApp ? link(churchLink(c.memoryApp, c), 'bookmark', 'moreMemory') : null));
 }

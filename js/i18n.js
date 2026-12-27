@@ -122,3 +122,6 @@ Object.assign(T.es, { sqTitle: 'Preguntas y respuestas compartidas', sqHelp: 'Re
 T.ko.ownVersion = '내 번역으로 보기';
 T.en.ownVersion = 'Back to my translation';
 T.es.ownVersion = 'Volver a mi versión';
+T.ko.churchAsk = '교회소식 앱에는 {church}가 내 교회로 되어 있어요. 이 앱에서는 어느 교회로 볼까요?';
+T.en.churchAsk = 'In the church news app, your church is {church}. Which church should this app show?';
+T.es.churchAsk = 'En la app de noticias, su iglesia es {church}. ¿Qué iglesia desea ver en esta app?';
