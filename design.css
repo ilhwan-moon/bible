@@ -1568,11 +1568,13 @@ body.note-docked .sel-put{padding:0 12px}
   .nav-pop .bookmark-label,.nav-pop .recent-label{font-size:14px}
   .nav-pop .bookmark-add,.nav-pop .bookmark-tab{min-height:44px;font-size:15px}
   .nav-pop .recent-link{min-height:44px;min-width:44px;padding:6px 10px;border-bottom:0;color:var(--fg);font-size:16px}
-  .quick-find{display:none}
+  .quick-find:has(+.find-close){display:none} /* 예전 HTML이 저장돼 있으면 찾기 칸을 그대로 둠 */
   body.find-open .read-tools{display:flex;gap:6px;align-items:center}
   body.find-open .rtools{display:none}
   body.find-open .quick-find{display:flex;flex:1;height:44px;margin:0}
   body.find-open .find-close{display:inline-flex;flex:none;border-radius:6px}
+  /* 추천은 본문 위에 겹쳐서 (머리 높이가 바뀌지 않게) */
+  body.find-open #quickSuggest:not([hidden]){position:absolute;left:0;right:0;top:calc(100% + 6px);margin:0;padding:10px;max-height:46vh;overflow-y:auto;background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.35)}
   /* 필기 화면: 보기 도구는 숨기되 책갈피·찾기는 남김 */
   body:has(#inkArea:not([hidden])) .read-tools{display:block}
   body.find-open:has(#inkArea:not([hidden])) .read-tools{display:flex}

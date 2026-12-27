@@ -19,6 +19,7 @@ export function setTools(open) {
 /** 넓은 화면에서 펼칠 것: 'nav'(책갈피·최근 목록) · 'find'(찾기 칸) · ''(닫기) */
 export function setWide(what) {
   const on = isRead() && !COMPACT.matches ? what : '';
+  if (wideOpen('find') && on !== 'find') { $('quickInput').value = ''; $('quickInput').blur(); $('quickSuggest').hidden = true; } // 찾기 칸 없이 추천만 남지 않게
   document.body.classList.toggle('nav-open', on === 'nav');
   document.body.classList.toggle('find-open', on === 'find');
   $('navBtn').setAttribute('aria-expanded', String(on === 'nav'));
@@ -29,19 +30,23 @@ const wideOpen = what => document.body.classList.contains(what + '-open');
 function initWide() {
   const nav = $('navBtn'), find = $('findBtn'), input = $('quickInput');
   if (!nav) return; // 예전 화면(HTML)이 저장돼 있으면 건너뜁니다
-  nav.onclick = () => setWide(wideOpen('nav') ? '' : 'nav');
+  nav.onclick = e => {
+    setWide(wideOpen('nav') ? '' : 'nav');
+    if (e.detail === 0 && wideOpen('nav')) $('navPop').querySelector('button')?.focus(); // 키보드로 열면 목록 안으로
+  };
   find.onclick = () => { setWide('find'); input.focus(); };
-  const closeFind = back => { input.value = ''; input.blur(); $('quickSuggest').hidden = true; setWide(''); if (back) find.focus(); };
-  $('findClose').onclick = () => closeFind(true);
+  const closeFind = () => { setWide(''); find.focus(); };
+  $('findClose').onclick = closeFind;
   // 목록에서 고르면 닫습니다. '이 장 책갈피'는 달린 것을 볼 수 있게 열어 둡니다
   $('navPop').addEventListener('click', e => { if (e.target.closest('.bookmark-tab,.recent-link')) setWide(''); });
   document.addEventListener('pointerdown', e => {
     if (wideOpen('nav') && !e.target.closest('#navPop,#navBtn')) setWide('');
-    if (wideOpen('find') && !input.value.trim() && !e.target.closest('header')) closeFind(false);
   });
+  // 찾기 칸은 누르기가 끝난 뒤에 닫습니다 (누르는 도중 줄 높이가 바뀌면 옆 절이 눌림)
+  document.addEventListener('click', e => { if (wideOpen('find') && !input.value.trim() && !e.target.closest('header')) setWide(''); }, true);
   document.addEventListener('keydown', e => {
     if (e.key !== 'Escape' || document.querySelector('dialog[open]:not(.docked)')) return;
-    if (wideOpen('nav')) { setWide(''); nav.focus(); } else if (wideOpen('find')) closeFind(true);
+    if (wideOpen('nav')) { setWide(''); nav.focus(); } else if (wideOpen('find')) closeFind();
   });
   COMPACT.addEventListener('change', () => setWide(''));
   new MutationObserver(() => { if (!isRead()) setWide(''); }).observe(document.body, { attributes: true, attributeFilter: ['data-view'] });
