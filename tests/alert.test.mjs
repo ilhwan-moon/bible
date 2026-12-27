@@ -46,3 +46,20 @@ test('실패 알림: 휴대폰 알림이 안 돼도 멈추지 않고 주소를 �
   assert.equal(r.code, 0);
   assert.doesNotMatch(r.out, /secret-topic/);
 });
+
+test('유튜브 실패: 지난 3번도 모두 안 됐을 때만 실패로 끝냄', () => {
+  const script = new URL('../scripts/ops/youtube-failing.sh', import.meta.url).pathname;
+  const go = steps => { // steps: 새 실행부터, 지난 실행의 「유튜브 실패 표시」 결과
+    const dir = mkdtempSync(join(tmpdir(), 'yt-'));
+    writeFileSync(join(dir, 'gh'), `#!/usr/bin/env bash\ncase "$2" in *workflows*) printf '%s\\n' ${steps.map((_, i) => i + 1).join(' ')};; ${steps.map((s, i) => `*runs/${i + 1}/jobs) echo "${s}";;`).join(' ')} esac\n`);
+    chmodSync(join(dir, 'gh'), 0o755);
+    return spawnSync('bash', [script], { encoding: 'utf8', env: { PATH: `${dir}:${process.env.PATH}`, GITHUB_REPOSITORY: 'o/r' } });
+  };
+  assert.equal(go(['skipped', 'success', 'success']).status, 0);
+  assert.equal(go(['success', 'success', 'skipped']).status, 0);
+  assert.equal(go(['success', '', 'success']).status, 0); // 앞 단계에서 멈춰 이 단계가 없던 실행
+  assert.equal(go(['success', 'success', 'success']).status, 1);
+  assert.equal(go(['failure', 'success', 'success']).status, 1);
+  const yml = readFileSync(new URL('../.github/workflows/church-events.yml', import.meta.url), 'utf8');
+  assert.match(yml, /- name: 유튜브 실패 표시\n/); // 스크립트가 이 이름으로 찾음
+});

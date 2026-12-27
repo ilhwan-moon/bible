@@ -6,7 +6,7 @@ on:
 permissions:
   contents: write
   issues: write
-  actions: read # 지난 실행이 실패였는지 보기
+  actions: read # 지난 실행에서도 유튜브가 안 됐는지 보기
 concurrency: church-events
 jobs:
   fetch:
@@ -22,7 +22,7 @@ jobs:
       - run: pip install icalendar recurring-ical-events
       - name: 받아오기
         run: python3 scripts/church/events.py
-      # 유튜브가 안 돼도 위에서 받은 일정은 올리고, 실패는 맨 뒤에서 표시합니다
+      # 유튜브가 안 돼도 위에서 받은 일정은 올리고, 실패는 뒤에서 따로 표시합니다
       - name: 설교 영상 받아오기 (유튜브 RSS)
         id: youtube
         continue-on-error: true
@@ -35,21 +35,20 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git commit -m "교회 일정 갱신"
           git push
+      # 한두 번은 경고만 남기고, 하루쯤 이어질 때만 실패로 끝냅니다. 이 이름을 스크립트가 찾으므로 함께 고칩니다
       - name: 유튜브 실패 표시
         if: steps.youtube.outcome == 'failure'
-        run: echo "설교 영상을 받지 못했습니다. 화면에는 지난번에 받은 영상이 그대로 나옵니다."; exit 1
-      # 유튜브는 가끔 한 번씩 503 을 주고 다음 실행에서 저절로 풀리므로, 두 번 이어서 실패했을 때만 알립니다
-      - name: 이어서 실패하면 주인에게 알리기
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/ops/youtube-failing.sh
+      - name: 실패하면 주인에게 알리기
         if: failure()
         env:
           GH_TOKEN: ${{ github.token }}
           NTFY_URL: ${{ secrets.NTFY_URL }}
-        run: |
-          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/church-events.yml/runs?status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""')
-          if [ "$last" != failure ]; then echo "이번 한 번만 실패: 다음 실행에서 다시 봅니다"; exit 0; fi
-          bash scripts/ops/alert.sh fail "교회 일정·설교 영상 갱신 실패" "두 번 이어서 실패했습니다."
+        run: bash scripts/ops/alert.sh fail "교회 일정·설교 영상 갱신 실패"
       - name: 다시 되면 닫기
-        if: success()
+        if: success() && steps.youtube.outcome == 'success'
         continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
