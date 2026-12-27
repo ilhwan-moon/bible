@@ -39,7 +39,7 @@ export function clean(s) {
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
   st.versions = [...new Set(Array.isArray(st.versions) ? st.versions.filter(v => VERSIONS[v]) : [])].slice(0, 3);
-  if (!st.versions.length) st.versions = [DEFAULT_VERSION[st.lang]];
+  if (!st.versions.length) st.versions = [sharedLang() === 'zh' ? 'cuv' : DEFAULT_VERSION[st.lang]]; // 주보를 중국어로 보던 사람이 처음 열면 중국어 본문
   if (!VERSIONS[st.pane] && st.pane !== 'notes') st.pane = '';
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
   st.churchCount = st.churchCount !== false;
@@ -73,28 +73,30 @@ function initial() {
 
 export const state = clean(initial());
 
-// 링크나 주보 언어 때문에 잠깐 다른 번역으로 여는 동안: 화면에는 그 번역을, 기기와 계정에는 본인이 고른 번역을 남깁니다.
+// 링크가 고른 번역으로 잠깐 여는 동안: 화면에는 그 번역을, 기기와 계정에는 본인이 고른 번역을 남깁니다.
 let lent = null; // { shown, own }
-const lending = () => Boolean(lent) && state.versions.join() === lent.shown.join();
+export const lending = () => Boolean(lent) && state.versions.join() === lent.shown.join();
+const show = list => { lent.shown = list; state.versions = [...list]; };
 export function lendVersion(v) {
   if (!VERSIONS[v] || state.versions[0] === v) return;
-  lent = { shown: [v], own: state.versions };
-  state.versions = [v];
+  lent = { shown: [], own: state.versions };
+  show([v]);
 }
+/** 잠깐 연 번역 옆에 다른 번역을 나란히: 이 화면에서만. 잠깐 연 것이 아니면 false */
+export function lendBeside(list) { if (!lending()) return false; show(list); return true; }
 /** 저장·동기화에 쓸 상태 */
 export const ownState = () => (lending() ? { ...state, versions: lent.own } : state);
 /** 계정에서 받은 상태를 넣습니다. 잠깐 연 번역은 화면에 그대로 둡니다. */
 export function adopt(next) {
   const on = lending();
   Object.assign(state, next);
-  if (on) { lent.own = state.versions; state.versions = [...lent.shown]; }
+  if (on) { lent.own = state.versions; show(lent.shown); }
 }
-const ZH_OFF = 'dailybible.zhOff';
-/** 주보를 중국어로 보는 사람이 바로 열 때도 중국어 본문. 이 앱에서 다른 번역을 고르면 그 뒤로는 고른 대로 */
-export const prefersChinese = () => { try { return sharedLang() === 'zh' && !localStorage.getItem(ZH_OFF); } catch { return false; } };
-export function rememberPick(versions) {
-  if (!lent) return;
-  try { if (versions.includes('cuv')) localStorage.removeItem(ZH_OFF); else localStorage.setItem(ZH_OFF, '1'); } catch {}
+/** 본인이 번역을 고름. byLang: 화면 언어를 바꿔 따라 바뀐 것이면 잠깐 연 번역은 화면에 그대로 둡니다. */
+export function setVersions(versions, byLang) {
+  if (byLang && lending()) { lent.own = versions; return; }
+  lent = null;
+  state.versions = versions;
 }
 const listeners = [];
 export const onSave = fn => listeners.push(fn);

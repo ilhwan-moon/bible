@@ -1,6 +1,6 @@
 import { VERSIONS, loadBook, verseVersion } from './data.js';
 import { el } from './dom.js';
-import { state, t } from './store.js';
+import { ownState, state, t } from './store.js';
 import { rangeLabel } from './study-ui.js';
 
 const labels = {
@@ -40,7 +40,7 @@ export function topicsCard(go) {
       const render = async () => {
         const refs = groups[Number(select.value)].refs;
         const ref = refs[index];
-        const version = verseVersion(state.versions, lang);
+        const version = verseVersion(ownState().versions, lang);
         const text = el('p', { 'aria-live': 'polite', lang: VERSIONS[version].lang }, t('loading'));
         const nav = (label, offset) => el('button', {
           type: 'button', class: 'btn', disabled: !refs[index + offset],

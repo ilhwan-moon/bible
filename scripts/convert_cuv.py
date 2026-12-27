@@ -22,7 +22,7 @@ def clean(raw):
     s = re.sub(r'\.{3,}', '……', s)
     s = re.sub('[．•・]', '·', s)  # 이름 가운뎃점이 세 가지로 섞여 있음
     s = re.sub(r'[ \r\n\t]+', '', s).strip('\u3000').replace('\u3000', ' ')  # 神 앞의 높임 빈칸은 남김
-    return '' if s == 'a' else s  # a = 앞 절에 합쳐진 절
+    return '' if s in ('a', '并入上节') else s  # 앞 절에 합쳐진 절
 
 
 data = [[[clean(bible.get(books=[b.name], chapters=[c + 1], verses=[v + 1], clean=False)) for v in range(n)]

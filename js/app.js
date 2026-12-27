@@ -11,7 +11,7 @@ import { prepare, today } from './plans.js';
 import { markRead, readOn, remember, unmarkRead } from './progress.js';
 import { initSearch, openSearch } from './search.js';
 import { applyBrand, applyLook, initSettings, openSettings, renderSettings } from './settings.js';
-import { adopt, bookName, clean, lendVersion, onSave, ownState, prefersChinese, refLabel, rememberPick, save, state, t } from './store.js';
+import { adopt, bookName, clean, lendBeside, lendVersion, lending, onSave, ownState, refLabel, save, setVersions, state, t } from './store.js';
 import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
@@ -111,7 +111,7 @@ function renderUI() {
   document.querySelectorAll('[data-t]').forEach(n => { n.textContent = t(n.dataset.t); });
   document.querySelectorAll('[data-label]').forEach(n => { n.setAttribute('aria-label', t(n.dataset.label)); });
   paintIcons();
-  const zhText = VERSIONS[state.versions[0]].lang === 'zh-Hans'; // 중국어 본문이면 책 이름도 중국어로
+  const zhText = !inkOn() && VERSIONS[state.versions[0]].lang === 'zh-Hans'; // 중국어 본문이면 책 이름도 중국어로
   const chapterName = r => (zhText ? `${ZH_BOOKS[r.book]} ${r.chapter}` : refLabel(r));
   $('where').replaceChildren(chapterName({ book: state.book, chapter: state.chapter }), icon('down', 16));
   const nb = (b, c) => { let book = b, ch = state.chapter + c; if (ch < 1) { if (!book) return null; book--; ch = BOOKS[book][3]; } if (ch > BOOKS[book][3]) { if (book === BOOKS.length - 1) return null; book++; ch = 1; } return { book, chapter: ch }; };
@@ -302,8 +302,14 @@ function step(d) {
 }
 
 function update(patch, reload) {
-  Object.assign(state, patch);
-  if (patch.versions) rememberPick(patch.versions);
+  const { versions, ...rest } = patch;
+  Object.assign(state, rest);
+  if (versions) {
+    setVersions(versions, Boolean(patch.lang));
+    if (!lending() && linkedVersion) { // 새로고침해도 고른 번역 그대로
+      const u = new URL(location.href); u.searchParams.delete('version'); history.replaceState(null, '', u.pathname + u.search + u.hash);
+    }
+  }
   if (patch.churchCount || patch.church) setTimeout(joinChurch);
   if (patch.lang && user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => {});
   save();
@@ -403,7 +409,10 @@ $('quickFind').onsubmit = e => {
   const [r] = parseRef(q);
   if (r) quickGo(r, true); else quickWord(q);
 };
-$('quickPar').onchange = e => update({ versions: [state.versions[0], e.target.value].filter(Boolean) }, true);
+$('quickPar').onchange = e => {
+  const versions = [state.versions[0], e.target.value].filter(Boolean);
+  if (lendBeside(versions)) update({}, true); else update({ versions }, true);
+};
 $('fontDown').onclick = () => update({ size: Math.max(0, state.size - 1) });
 $('fontUp').onclick = () => update({ size: Math.min(SIZES.length - 1, state.size + 1) });
 document.addEventListener('marks', paintMarks);
@@ -558,10 +567,10 @@ if (DEMO) { // 체험 모드: 예시 데이터, 로그인·계정 저장 없음
   $('demoLeave').onclick = leaveDemo;
   if (!demoSeeded()) { const { seedDemo } = await import('./demo.js'); await seedDemo(); }
 }
+const linkedVersion = versionFromSearch(location.search);
 const linkedPassage = passageFromSearch(location.search);
 if (linkedPassage) Object.assign(state, linkedPassage);
-const openIn = versionFromSearch(location.search) || (prefersChinese() ? 'cuv' : null);
-if (openIn && !DEMO) lendVersion(openIn);
+if (linkedVersion && !DEMO) lendVersion(linkedVersion);
 showView(linkedPassage ? 'read' : new URLSearchParams(location.search).get('view') || 'today');
 renderUI();
 renderText(state.verse > 1 ? state.verse : null);

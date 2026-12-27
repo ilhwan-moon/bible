@@ -32,7 +32,7 @@ function tokens(text, lang) {
 export function openDict(p) {
   cur = { ...p, word: '', verse: null, rows: [] };
   $('dictText').replaceChildren(...p.verses.map(v => el('p', { class: 'dc-verse', lang: p.lang }, el('sup', {}, String(v.n)), ' ',
-    tokens(v.text, p.lang).flatMap((tok, i) => [i && p.lang !== 'zh' ? ' ' : null, el('button', { type: 'button', class: `dc-w${p.lang === 'ko' && glossOf(tok).length ? ' gl' : ''}`, onclick: () => look(tok, v) }, tok)]))));
+    tokens(v.text, p.lang).flatMap((tok, i) => p.lang === 'zh' && /^[\p{P}\s]+$/u.test(tok) ? [tok] : [i && p.lang !== 'zh' ? ' ' : null, el('button', { type: 'button', class: `dc-w${p.lang === 'ko' && glossOf(tok).length ? ' gl' : ''}`, onclick: () => look(tok, v) }, tok)]))));
   $('dictOut').replaceChildren(el('p', { class: 'small' }, t('dictHelp')));
   $('dictDlg').showModal();
   if (p.word && p.verses[0]) look(p.word, p.verses[0]); // 본문의 어려운 낱말을 눌렀을 때 바로 그 뜻
