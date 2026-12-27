@@ -21,7 +21,7 @@ export function sharedLang() {
 }
 
 /** 주일 소식지에서 정한 「내 교회」 (같은 주소를 씁니다). 이 앱에 없는 교회면 '' */
-function sharedChurch() {
+export function sharedChurch() {
   try { const id = localStorage.getItem('bb_church'); return CHURCHES.some(c => c.id === id) ? id : ''; } catch { return ''; }
 }
 
@@ -48,8 +48,6 @@ export function clean(s) {
   if (!VERSIONS[st.pane] && st.pane !== 'notes') st.pane = '';
   if (!CHURCHES.some(c => c.id === st.church)) st.church = '';
   st.churchSet = st.churchSet === true; // 설정에서 교회를 직접 골랐는지
-  // LA 는 처음 값이라, 직접 고른 적이 없고 LA 읽기표도 안 쓰면 소식지에서 정한 내 교회를 따릅니다
-  if (st.church === 'lacc' && !st.churchSet && !(Array.isArray(st.plans) && st.plans.some(p => p?.id === 'church:lacc'))) st.church = sharedChurch() || 'lacc';
   st.churchCount = st.churchCount !== false;
   st.churchEvents = st.churchEvents !== false;
   st.notify = st.notify === true;
@@ -76,7 +74,8 @@ function initial() {
   const saved = read(KEY);
   if (saved) return saved;
   const old = read('dailybible.v1'); // 첫 버전에서 읽던 곳 이어받기
-  return old ? { lang: old.lang, book: old.book, chapter: old.chapter } : {};
+  if (old) return { lang: old.lang, book: old.book, chapter: old.chapter };
+  return { church: sharedChurch() || 'lacc' }; // 처음 여는 사람은 소식지의 내 교회로. 쓰던 사람은 말없이 바꾸지 않고 교회 소식 카드에서 묻습니다
 }
 
 export const state = clean(initial());

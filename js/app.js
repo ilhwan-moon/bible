@@ -446,7 +446,7 @@ $('readMark').onclick = () => {
 };
 for (const d of document.querySelectorAll('dialog:not(#noteDlg):not(#memoDlg):not(#qDlg):not(#fbDlg):not(#pqDlg):not(#tourDlg)')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 initFinder(go);
-initToday(go);
+initToday(go, DEMO ? null : church => update({ church }, false));
 initGuide(go);
 initSearch(go);
 initPlanner(go);

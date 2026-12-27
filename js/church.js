@@ -6,7 +6,7 @@ import { CHURCHES } from './config.js';
 import { el } from './dom.js';
 import { icon } from './icons.js';
 import { addDays, today } from './plans.js';
-import { sharedLang, state, t } from './store.js';
+import { sharedChurch, sharedLang, state, t } from './store.js';
 
 export const churchOf = id => CHURCHES.find(c => c.id === id);
 export const hasChurchFeed = id => Boolean(churchOf(id)?.events || churchOf(id)?.bulletin || churchOf(id)?.memoryVerses);
@@ -105,16 +105,23 @@ function sermonVideos(videos, box) {
   box.hidden = false;
 }
 
-/** 소식지·성구암송 앱을 내 교회로 여는 주소. LA 를 직접 고른 적이 없으면(처음 값) 교회를 적지 않아, 그 앱에서 정한 내 교회로 열립니다 */
+/** 소식지·성구암송 앱을 이 카드의 교회로 여는 주소. 처음 값(LA)이고 소식지에서 정한 교회도 없으면 적지 않습니다 (적으면 소식지에 LA 가 내 교회로 남음) */
 export function churchLink(base, c) {
   const lang = c.zh && state.lang === 'en' && sharedLang() === 'zh' ? 'zh' : state.lang; // 이 앱 화면에는 중국어가 없어 영어로 보는 사람
-  return `${base}?${c.id !== 'lacc' || state.churchSet ? `church=${c.id}&` : ''}lang=${lang}`;
+  return `${base}?${c.id !== 'lacc' || state.churchSet || sharedChurch() ? `church=${c.id}&` : ''}lang=${lang}`;
 }
 
-export function churchCard() {
+/** 처음 값(LA)으로 쓰고 있는데 소식지에서 정한 내 교회가 다르면 그 교회. 한 번 고르면 다시 묻지 않습니다 */
+export function churchToAsk() {
+  const id = sharedChurch();
+  return state.church === 'lacc' && !state.churchSet && id && id !== 'lacc' && !state.plans.some(p => p.id === 'church:lacc') ? churchOf(id) : null;
+}
+
+/** pickChurch(id): 설정에서 고른 것과 같게 저장 */
+export function churchCard(pickChurch) {
   const c = churchOf(state.church);
   if (!c || !state.churchEvents || !hasChurchFeed(c.id)) return null;
-  const now = today();
+  const now = today(), other = pickChurch && churchToAsk();
   // 줄 순서는 고정하고, 자료가 오는 대로 채웁니다 (없으면 그 줄은 숨김)
   const line = label => el('li', { hidden: true }, el('small', {}, t(label)), el('span', {}));
   const fill = (row, text) => { if (text) { row.lastChild.textContent = text; row.hidden = false; } };
@@ -137,6 +144,8 @@ export function churchCard() {
     el('div', { class: 'cf-head' },
       el('span', { class: 'cf-badge' }, icon('church', 20)),
       el('div', { class: 'cf-name' }, el('h3', {}, c.name[state.lang]), el('small', {}, t('churchSub')))),
+    other ? el('div', { class: 'cf-ask' }, el('p', {}, t('churchAsk').replace('{church}', other.name[state.lang])),
+      el('div', { class: 'cf-more' }, [other, c].map(x => el('button', { type: 'button', class: 'cf-open', onclick: () => pickChurch(x.id) }, x.name[state.lang])))) : null,
     el('ul', { class: 'cf-lines' }, sermon, event),
     videos,
     el('div', { class: 'cf-more' },

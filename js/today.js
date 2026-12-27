@@ -173,10 +173,11 @@ export async function renderToday() {
     el('div', { class: 'chips' }, chosen.map(x => el('button', { type: 'button', class: 'chip', onclick: () => go(x) }, `${x.d.slice(5).replace('-', '/')} · ${rangeLabel(x)}`)))) : null;
 
   const school = state.church ? schoolCard() : null; // 미주 교회학교 이번 주 공과
-  const feed = churchCard(); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
+  const feed = churchCard(pickChurch); // 교회 소식 제목 몇 줄 (설정에서 켜고 끔)
   $('todayBox').replaceChildren(...[votd, ...(chosen.length ? [verses] : []), resume, church, week, sharedTodayLine(), mine, feed, meditationsCard(), school, topicsCard(go), ...(!chosen.length ? [verses] : [])].filter(Boolean));
 }
 
-export function initToday(goTo) { go = goTo; }
+let pickChurch;
+export function initToday(goTo, setChurch) { go = goTo; pickChurch = setChurch; }
 export const DAILY_COUNT = DAILY.length;
 export const dailyRefs = () => DAILY;
