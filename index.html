@@ -52,10 +52,13 @@
       <button id="openSettingsRead" type="button" class="ibtn solid" data-label="settings" data-icon="gear"></button>
     </div>
     <div id="readMore" class="read-more">
-    <div id="bookmarkShortcuts" class="bookmark-shortcuts" hidden></div>
-    <div id="recentShortcuts" class="recent-shortcuts" hidden></div>
+    <div id="navPop" class="nav-pop">
+      <div id="bookmarkShortcuts" class="bookmark-shortcuts" hidden></div>
+      <div id="recentShortcuts" class="recent-shortcuts" hidden></div>
+    </div>
     <div class="read-tools">
       <form id="quickFind" class="quick-find field" role="search"><span data-icon="search" data-icon-size="18"></span><input id="quickInput" type="search" autocomplete="off" enterkeyhint="search" data-label="search"></form>
+      <button id="findClose" type="button" class="chip find-close"><i data-icon="close" data-icon-size="15"></i><span data-t="close"></span></button>
       <div class="rtools">
         <label class="chip sel-chip"><span data-icon="columns" data-icon-size="15"></span><select id="quickPar" data-label="version2"></select></label>
         <div class="chip seg-chip"><button id="fontDown" type="button" data-label="smaller">−</button><span data-icon="aa" data-icon-size="15"></span><button id="fontUp" type="button" data-label="larger">+</button></div>
@@ -63,6 +66,10 @@
         <button id="memoBtn" type="button" class="chip" data-label="memoToggle"></button>
         <button id="hlAuto" type="button" class="chip" data-label="hlAuto" data-icon="marker" data-icon-size="15"></button>
         <button id="inkToggle" type="button" class="chip"></button>
+        <div class="nav-btns">
+          <button id="navBtn" type="button" class="chip" aria-expanded="false" aria-controls="navPop"><i data-icon="bookmark" data-icon-size="15"></i><span data-t="navSaved"></span><i data-icon="down" data-icon-size="13"></i></button>
+          <button id="findBtn" type="button" class="chip" aria-expanded="false" aria-controls="quickFind"><i data-icon="search" data-icon-size="15"></i><span data-t="navFind"></span></button>
+        </div>
       </div>
     </div>
     <div id="hlAutoBar" class="chips swatches hl-auto-bar" hidden></div>

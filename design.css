@@ -1517,7 +1517,7 @@ body.note-docked .sel-put{padding:0 12px}
 
 /* ───── 읽기 화면 한 줄 머리 (휴대폰): 본문을 더 넓게 ─────
    위: ‹ 장 › 도구 설정 한 줄만. 책갈피·최근 장·찾기·글자 크기·뜻·필기는 '도구' 패널(머리 아래로 겹쳐 열림, 본문 자리를 밀지 않음).
-   아래로 읽으면 패널이 닫히고 아래 탭이 내려가며, 위로 올리면 탭이 다시 나옵니다. 넓은 화면은 예전 그대로. */
+   아래로 읽으면 패널이 닫히고 아래 탭이 내려가며, 위로 올리면 탭이 다시 나옵니다. 넓은 화면은 아래 따로. */
 .tools-btn,.read-help{display:none}
 .tabbar{transition:transform .22s ease}
 @media (prefers-reduced-motion:reduce){.tabbar{transition:none}}
@@ -1545,6 +1545,48 @@ body.note-docked .sel-put{padding:0 12px}
   body[data-view=read].tabs-away .tabbar{transform:translateY(100%)}
 }
 @media (max-width:560px){#hlAuto{min-width:44px}}
+
+/* ───── 읽기 화면 도구 한 줄 (아이패드·PC) ─────
+   책갈피·최근 읽은 장·찾기가 세 줄을 차지하던 것을 도구 줄 끝의 단추 두 개로. '책갈피·최근'은 본문 위에 겹쳐 열리고, '찾기'는 그 줄이 찾기 칸으로 바뀝니다.
+   자리가 모자라면(긴 언어·노트를 옆에 연 때) 도구 줄이 두 줄로 접혀 단추가 가려지지 않습니다. */
+.nav-btns,.find-close{display:none}
+@media (min-width:561px){
+  .read-more{position:relative}
+  .rtools{flex-wrap:wrap;overflow:visible;margin:0;padding:0}
+  .rtools .chip,.rtools .seg-chip,.rtools .sel-chip,.find-close{height:44px;min-height:44px}
+  #hlAuto{min-width:44px;justify-content:center}
+  .seg-chip button{height:44px;width:44px}
+  .sel-chip select{height:44px}
+  .nav-btns{display:flex;gap:6px;margin-left:auto}
+  #navBtn[aria-expanded=true]{background:var(--accent);color:var(--on-accent)}
+  #navBtn[aria-expanded=true] .ic{color:inherit}
+  .nav-pop{display:none}
+  body.nav-open header,body.find-open header{z-index:46} /* 필기 도구막대(2)와 옆에 연 노트(45)보다 위 */
+  body.nav-open .nav-pop{display:block;position:absolute;right:0;top:calc(100% + 6px);z-index:5;max-width:100%;padding:12px 16px;background:var(--card);border-radius:16px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.35)}
+  .nav-pop .bookmark-shortcuts{margin:0;flex-wrap:wrap}
+  .nav-pop .recent-shortcuts{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);flex-wrap:wrap}
+  .nav-pop .bookmark-label,.nav-pop .recent-label{font-size:14px}
+  .nav-pop .bookmark-add,.nav-pop .bookmark-tab{min-height:44px;font-size:15px}
+  .nav-pop .recent-link{min-height:44px;min-width:44px;padding:6px 10px;border-bottom:0;color:var(--fg);font-size:16px}
+  .quick-find:has(+.find-close){display:none} /* 예전 HTML이 저장돼 있으면 찾기 칸을 그대로 둠 */
+  body.find-open .read-tools{display:flex;gap:6px;align-items:center}
+  body.find-open .rtools{display:none}
+  body.find-open .quick-find{display:flex;flex:1;height:44px;margin:0}
+  body.find-open .find-close{display:inline-flex;flex:none;border-radius:6px}
+  /* 추천은 본문 위에 겹쳐서 (머리 높이가 바뀌지 않게) */
+  body.find-open #quickSuggest:not([hidden]){position:absolute;left:0;right:0;top:calc(100% + 6px);margin:0;padding:10px;max-height:46vh;overflow-y:auto;background:var(--card);border-radius:12px;box-shadow:0 0 0 1px var(--line),0 18px 40px -12px rgba(0,0,0,.35)}
+  /* 필기 화면: 보기 도구는 숨기되 책갈피·찾기는 남김 */
+  body:has(#inkArea:not([hidden])) .read-tools{display:block}
+  body.find-open:has(#inkArea:not([hidden])) .read-tools{display:flex}
+  body:has(#inkArea:not([hidden])) .rtools>:not(.nav-btns){display:none}
+}
+/* 아이패드 세로: 칸 안 여백만 줄여 한 줄에 */
+@media (min-width:561px) and (max-width:899px){
+  .rtools,.nav-btns{gap:4px}
+  .rtools .chip{padding:0 9px;gap:4px}
+  .rtools .seg-chip{padding:0;gap:0}
+}
+@media (min-width:561px) and (max-width:767px){#navBtn>:last-child{display:none}}
 
 /* 읽기표 시작·추가·빼기: 큰 글씨, 큰 단추 (어르신도 쉽게) */
 .empty-plan p{font-size:17px;line-height:1.5}

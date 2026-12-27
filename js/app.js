@@ -35,7 +35,7 @@ import { addFind, clearFinds, histHidden, recentFinds, toggleHist } from './find
 import { listMarks } from './study.js';
 import { icon, paintIcons } from './icons.js';
 import { SIZES } from './brand.js';
-import { initReadBar } from './read-bar.js';
+import { initReadBar, setWide } from './read-bar.js';
 import { anchorLine, anchorVerse, spotOf } from './view-anchor.js';
 import { flush as flushInk, initInk, inkLastVerse, inkOn, renderInk, setInk, setInkRemote, inkPeek, pushPending } from './ink.js';
 
@@ -396,7 +396,7 @@ function quickSuggest() {
   $('quickSuggest').replaceChildren(...refs.map(r => el('button', { type: 'button', class: 'chip', onclick: () => quickGo(r, true) }, refLabel(r))),
     ...(q ? [el('button', { type: 'button', class: 'chip', onclick: () => quickWord(q) }, '🔍 ' + t('findWord').replace('{q}', q))] : []));
 }
-function quickReset() { $('quickInput').value = ''; $('quickInput').blur(); quickSuggest(); }
+function quickReset() { $('quickInput').value = ''; $('quickInput').blur(); quickSuggest(); if ($('navBtn')) setWide(''); }
 function quickGo(r, typed) { if (typed) addFind({ q: refLabel(r), r }); quickReset(); go({ book: r.book, chapter: r.chapter || 1, verse: r.verse || null }); }
 function quickWord(q) { quickReset(); openSearch(q); }
 $('quickInput').oninput = quickSuggest;
