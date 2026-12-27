@@ -253,7 +253,9 @@ async function renderText(target) {
   $('text').replaceChildren(...rows);
   $('source').textContent = `${t('source')}: ${shown.map(s => `「${VERSIONS[s.v].name}」`).join(' ')} · ${t('verseMark')}`;
   const passage = encodeURIComponent(`${BOOKS[book][1]} ${chapter}`);
-  $('external').replaceChildren(...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
+  // 링크로 잠깐 연 번역이면 본인이 고른 번역으로 돌아가는 단추
+  const own = ownState().versions, back = lending() && own.join() !== versions.join() ? [el('button', { type: 'button', class: 'chip', onclick: () => update({ versions: own }, true) }, `${t('ownVersion')} (${own.map(v => VERSIONS[v].short).join(' · ')})`)] : [];
+  $('external').replaceChildren(...back, ...EXTERNAL.map(x => el('a', { class: 'chip', target: '_blank', rel: 'noopener', href: `https://www.biblegateway.com/passage/?search=${passage}&version=${x.id}` }, t('seeOn').replace('{v}', x.id) + ' ↗')));
   paintMarks();
   renderPane(book, chapter);
   setPassage({ book, chapter, shown });
@@ -431,7 +433,7 @@ const viewLine = () => anchorLine(document.querySelector('header')?.offsetHeight
 const viewVerse = () => anchorVerse(viewRows(), viewLine(), scrollY < 8);
 const viewSpot = () => (isView('read') ? spotOf(viewRows(), viewLine(), scrollY < 8, Number(document.querySelector('#text .verse.flash, #inkPage .iv.flash')?.dataset.v || 0), innerHeight) : null);
 $('inkToggle').onclick = () => { carryVerse = viewVerse(); setInk(!inkOn()); };
-document.addEventListener('inkmode', () => { const v = carryVerse; carryVerse = 0; paintMarks(); renderText(v || undefined); });
+document.addEventListener('inkmode', () => { const v = carryVerse; carryVerse = 0; renderUI(); paintMarks(); renderText(v || undefined); });
 $('readMark').onclick = () => {
   if (readOn(state, state, today())) {
     if (!confirm(t('readUndoAsk'))) return;

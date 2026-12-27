@@ -78,12 +78,13 @@ let lent = null; // { shown, own }
 export const lending = () => Boolean(lent) && state.versions.join() === lent.shown.join();
 const show = list => { lent.shown = list; state.versions = [...list]; };
 export function lendVersion(v) {
-  if (!VERSIONS[v] || state.versions[0] === v) return;
-  lent = { shown: [], own: state.versions };
-  show([v]);
+  if (!VERSIONS[v]) return;
+  const own = state.versions; // 이미 이 번역이 본문이어도: 로그인해 받은 설정이 화면을 바꾸지 않게
+  lent = { shown: [], own };
+  show(own[0] === v ? own : [v]);
 }
 /** 잠깐 연 번역 옆에 다른 번역을 나란히: 이 화면에서만. 잠깐 연 것이 아니면 false */
-export function lendBeside(list) { if (!lending()) return false; show(list); return true; }
+export function lendBeside(list) { if (!lending() || lent.own[0] === lent.shown[0]) return false; show(list); return true; }
 /** 저장·동기화에 쓸 상태 */
 export const ownState = () => (lending() ? { ...state, versions: lent.own } : state);
 /** 계정에서 받은 상태를 넣습니다. 잠깐 연 번역은 화면에 그대로 둡니다. */

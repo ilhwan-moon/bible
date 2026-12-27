@@ -40,3 +40,11 @@ test('주보를 중국어로 보던 사람이 처음 열면 화면 글은 영어
   assert.equal(clean({}).lang, 'en');
   assert.deepEqual(clean({}).versions, ['cuv']);
 });
+
+test('새 기기에서 중국어로 시작했어도 로그인한 뒤 링크 화면은 중국어 그대로', () => {
+  setVersions(['cuv']);
+  lendVersion('cuv');
+  adopt(clean({ ...ownState(), versions: ['krv', 'rvr'] }));
+  assert.deepEqual(state.versions, ['cuv']);
+  assert.deepEqual(saved(), ['krv', 'rvr']);
+});
