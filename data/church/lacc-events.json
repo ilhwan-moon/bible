@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2026-12-28T06:35:24Z",
+"updated": "2026-12-29T23:40:14Z",
 "events": [
 {
 "start": "2026-12-14",
@@ -211,6 +211,11 @@
 "title": "SUN-P SHIN"
 },
 {
+"start": "2027-02-11",
+"end": "2027-02-13",
+"title": "서부권역 임원수련회"
+},
+{
 "start": "2027-02-14",
 "end": "2027-02-14",
 "title": "Executive Meeting (임원모임)"
@@ -251,8 +256,13 @@
 "title": "San frac ch building enter celemony"
 },
 {
+"start": "2027-02-22",
+"end": "2027-02-25",
+"title": "미주전도인 수련회"
+},
+{
 "start": "2027-02-26",
-"end": "2027-02-28",
+"end": "2027-02-27",
 "title": "미주 전체 청년임원수련회"
 },
 {
