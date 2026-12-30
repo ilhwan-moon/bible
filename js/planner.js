@@ -90,7 +90,7 @@ async function addPlan(id) {
 
 function renderAdd(now) {
   const mine = plansIn(state, year);
-  const open = choices(state.church).filter(c => !mine.some(p => p.id === c.id));
+  const open = choices(state.church).filter(c => ![...mine, ...state.plans.filter(p => p.start > now)].some(p => p.id === c.id)); // 곧 시작할 읽기표도 겹쳐 권하지 않음
   $('planAddBox').hidden = mine.length >= MAX_PLANS || !open.length;
   $('planAddBox').open = !mine.length || addOpen; // 아직 없으면 펼쳐서, 있으면 눌렀을 때만 펼침
   $('planMax').hidden = mine.length < MAX_PLANS;
@@ -205,7 +205,9 @@ function renderRecords() {
 }
 
 export async function openPlanner(focusAdd = false) {
-  year ??= today().slice(0, 4);
+  const now = today();
+  // 올해 읽기표는 없고 새해에 시작할 것이 있으면 그 해를 보여 줌
+  year ??= plansIn(state, now.slice(0, 4)).length ? now.slice(0, 4) : state.plans.map(p => p.start.slice(0, 4)).filter(y => y > now.slice(0, 4)).sort()[0] || now.slice(0, 4);
   $('planNotice').hidden = true;
   if (focusAdd === true) addOpen = true; // 「읽기표 시작하기」로 왔으면 추가 칸을 펼쳐 보여 줌
   showView('progress');

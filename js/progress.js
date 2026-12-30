@@ -183,17 +183,18 @@ export function replaceChurchPlans(s) {
   const planGone = { ...(s.planGone && typeof s.planGone === 'object' ? s.planGone : {}) };
   const old = p => p && String(p.id).startsWith('church:') && !known(String(p.id));
   if (!plans.some(old)) return { plans, planGone };
-  let has = plans.some(p => p?.id === MAIN_PLAN && p.start <= MAIN_FROM && planEnd(p) >= MAIN_FROM);
   const out = [];
+  let add = null;
   for (const p of plans) {
     if (!old(p)) { out.push(p); continue; }
     const key = planKey(p), added = p.added || 0;
     if (planGone[key] >= added) continue; // 이미 뺐거나 바꾼 것
     planGone[key] = added;
-    if (has) continue;
-    has = true;
-    out.push({ id: MAIN_PLAN, year: +MAIN_FROM.slice(0, 4), start: MAIN_FROM, ...(added ? { added } : {}) });
+    add ??= { id: MAIN_PLAN, year: +MAIN_FROM.slice(0, 4), start: MAIN_FROM, ...(added ? { added } : {}) };
   }
+  // 새해 읽기표를 이미 골라 둔 사람의 것은 밀어내지 않음: 새해 맥체인이 있거나 두 개가 차 있으면 넣지 않고, 넣을 때는 맨 뒤에
+  const next = out.filter(p => p && known(String(p.id)) && planEnd(p) >= MAIN_FROM);
+  if (add && next.length < MAX_PLANS && !next.some(p => p.id === MAIN_PLAN)) out.push(add);
   return { plans: out, planGone };
 }
 
@@ -205,8 +206,9 @@ export function cleanProgress(s, isPlanId, isDate) {
   // 뺀 읽기표 { 'year:id': 뺀 때(ms) } — 다른 기기와 합칠 때 되살아나지 않게
   const planGone = {};
   for (const [k, w] of Object.entries(s.planGone && typeof s.planGone === 'object' ? s.planGone : {})) if (/^\d{4}:/.test(k) && Number.isFinite(w)) planGone[k] = w;
-  const byYear = {};
-  const kept = plans.filter(p => { const k = planKey(p); if (byYear[k]) return false; byYear[k] = 1; byYear[p.year] = (byYear[p.year] || 0) + 1; return byYear[p.year] <= MAX_PLANS; });
+  const byYear = {}; // 두 기기를 합쳐 한 해 2개를 넘으면 나중에 고른 것을 남김 (보이는 순서는 그대로)
+  const picked = new Set([...plans].sort((a, b) => (b.added || 0) - (a.added || 0)).filter(p => { const k = planKey(p); if (byYear[k]) return false; byYear[k] = 1; byYear[p.year] = (byYear[p.year] || 0) + 1; return byYear[p.year] <= MAX_PLANS; }));
+  const kept = plans.filter(p => picked.has(p));
   const done = {};
   for (const [key, all] of Object.entries(s.done && typeof s.done === 'object' ? s.done : {})) {
     if (!all || typeof all !== 'object') continue;
