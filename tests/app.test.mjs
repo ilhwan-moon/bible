@@ -141,12 +141,12 @@ test('시편·잠언 매달, 10개 목록', () => {
   assert.equal(itemsOn({ id: 'lists10', start: '2027-01-01' }, '2027-01-01').length, 10);
 });
 
-test('교회 일정표', () => {
+test('교회 일정표 (지금은 꺼 둠: config 의 readingPlan 을 살리면 다시 켜짐)', () => {
   setChurchData('lacc', { '2026-12-05': [{ book: 27, chapter: 14 }, { book: 28, chapter: 1 }] });
   const plan = { id: 'church:lacc', start: '2026-12-01' };
   assert.equal(itemsOn(plan, '2026-12-05').length, 2);
   assert.deepEqual(itemsOn(plan, '2026-12-06'), []);
-  assert.ok(isPlanId('church:lacc') && !isPlanId('church:none') && !isPlanId('x'));
+  assert.ok(!isPlanId('church:lacc') && !isPlanId('church:none') && !isPlanId('x'));
 });
 
 test('나누기는 하루 분량을 고르게', () => {
@@ -633,4 +633,48 @@ test('중국어 성경: 절 번호가 KJV와 맞고, 태그·원본 찌꺼기가
   const text = verse(1, 1, 1), q = parseQuery('神创造', 'zh-Hans');
   assert.ok(matches(makeEntry(text, 'zh-Hans'), q));
   assert.equal(ZH_BOOKS.length, 66);
+});
+
+test('맥체인이 기본: 목록 맨 앞, 교회 일정표는 어느 교회에서도 안 나옴, 달력대로의 오늘 분량', async () => {
+  const { MAIN_PLAN, choices, mainItemsOn } = await import('../js/plans.js');
+  for (const c of ['lacc', 'sf', 'corona', '']) { const ids = choices(c).map(p => p.id); assert.equal(ids[0], MAIN_PLAN); assert.ok(!ids.some(i => i.startsWith('church:'))); assert.equal(ids.length, 9); }
+  assert.deepEqual(mainItemsOn('2027-01-01').map(r => [r.book, r.chapter]), [[0, 1], [39, 1], [14, 1], [43, 1]]); // 창1 마1 스1 행1
+  for (const y of ['2026', '2027', '2028']) assert.equal(mainItemsOn(`${y}-12-30`).length, 4);
+  const { T } = await import('../js/i18n.js');
+  for (const l of ['ko', 'en', 'es']) for (const k of ['planMain', 'planStartMain', 'planOthers', 'planFrom']) assert.ok(T[l][k], `${l}.${k}`);
+});
+
+test('교회 일정표를 쓰던 사람: 2027-01-01 맥체인으로 이어지고 읽은 기록은 그대로', async () => {
+  const { message } = await import('../js/notify-text.js');
+  const { mergeProgress } = await import('../js/progress.js');
+  const go = s => cleanProgress(s, isPlanId, isDate);
+  const old = { plans: [{ id: 'church:lacc', year: 2026, start: '2026-01-01', added: 5 }, { id: 'nt5', year: 2026, start: '2026-03-01', added: 6 }],
+    done: { '2026:church:lacc': { '2026-12-05': { 0: '2026-12-05' } } }, log: { '2026-12-05': ['27.14'] } };
+  const c = go(old);
+  assert.deepEqual(c.plans, [old.plans[1], { id: 'mcheyne', year: 2027, start: '2027-01-01', added: 5 }]);
+  assert.deepEqual([c.done, c.log], [old.done, old.log]);
+  assert.deepEqual(go(c), c); // 여러 번 열어도 같음
+  assert.deepEqual(go(go(old)), go(old));
+  // 다른 기기의 옛 기록과 합쳐도 하나뿐, 되살아나지 않음
+  const both = go(mergeProgress(old, c));
+  assert.deepEqual(both.plans.map(p => p.id).sort(), ['mcheyne', 'nt5']);
+  // 바뀐 뒤 맥체인을 뺐으면 옛 기기가 다시 보내도 안 돌아옴
+  const removed = { ...c, plans: [c.plans[0]], planGone: { ...c.planGone, '2027:mcheyne': 99 } };
+  assert.deepEqual(go(mergeProgress(old, removed)).plans.map(p => p.id), ['nt5']);
+  assert.deepEqual(go({ ...old, planGone: { '2027:mcheyne': 99 } }).plans.map(p => p.id), ['nt5']);
+  // 교회 일정표를 이미 뺀 사람에게는 넣지 않음, 이미 맥체인을 쓰면 겹치지 않음, added 가 없는 옛 기록
+  assert.deepEqual(go({ plans: [old.plans[0]], planGone: { '2026:church:lacc': 7 } }).plans, []);
+  assert.deepEqual(go({ plans: [old.plans[0], { id: 'mcheyne', year: 2026, start: '2026-06-01', added: 1 }] }).plans.map(p => p.start), ['2026-06-01']);
+  assert.equal(go({ plans: [old.plans[0], { id: 'mcheyne', year: 2026, start: '2026-01-01', added: 1 }] }).plans.length, 2); // 올해로 끝나는 맥체인이면 새해 것도
+  assert.deepEqual(go(go({ plans: [{ id: 'church:lacc', year: 2027, start: '2027-01-01' }] })).plans, [{ id: 'mcheyne', year: 2027, start: '2027-01-01' }]);
+  // 새해 읽기표를 이미 골라 둔 사람: 그 읽기표를 밀어내거나 시작일을 바꾸지 않음 (순서·기기 합치기와 무관)
+  const P = (id, start, added) => ({ id, year: +start.slice(0, 4), start, added }), ch = old.plans[0];
+  const two = [P('canon', '2027-01-01', 8), P('nt5', '2027-01-01', 9)], late = P('mcheyne', '2027-01-10', 9);
+  for (const l of [[ch, ...two], [...two, ch]]) assert.deepEqual(go({ plans: l }).plans, two);
+  for (const l of [[ch, late], [late, ch]]) assert.deepEqual(go({ plans: l }).plans, [late]);
+  assert.deepEqual(go({ plans: [ch, P('canon', '2026-12-01', 8), two[1]] }).plans.map(p => p.id), ['canon', 'nt5']);
+  for (const [x, y] of [[[ch], two], [two, [ch]]]) assert.deepEqual(go(mergeProgress(go({ plans: x }), go({ plans: y }))).plans.map(p => p.id).sort(), ['canon', 'nt5']);
+  // 앱을 아직 안 연 사람의 매일 알림도 맥체인
+  assert.match(message(old, '2027-01-01', 'ko', null).body, /창세기 1장.*마태복음 1장/);
+  assert.doesNotThrow(() => message({}, '2027-01-01', 'ko', null));
 });

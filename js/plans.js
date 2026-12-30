@@ -96,13 +96,16 @@ function psProv(day) {
   return [...[0, 30, 60, 90, 120].map(k => ({ book: 18, chapter: day + k })), { book: 19, chapter: day }];
 }
 
+/** 기본 읽기표 (2026-12-30 일환님 결정). 목록 맨 앞에 두고, 읽기표를 아직 안 고른 사람에게 먼저 권합니다 */
+export const MAIN_PLAN = 'mcheyne';
+
 export const PLANS = [
+  { id: 'mcheyne', name: { ko: '맥체인 (1년, 하루 4곳)', en: 'M’Cheyne (1 year, 4 a day)', es: 'M’Cheyne (1 año, 4 al día)' },
+    end: s => addDays(s, 364), items: (d, s) => mcheyne(daysBetween(s, d)) },
   { id: 'canon', name: { ko: '1년 통독 (성경 순서)', en: 'Bible in a year (book order)', es: 'La Biblia en un año (orden de libros)' },
     end: s => addDays(s, 364), items: (d, s) => canon365()[daysBetween(s, d)] || [] },
   { id: 'chrono', name: { ko: '1년 통독 (역사 순서)', en: 'Bible in a year (chronological)', es: 'La Biblia en un año (orden cronológico)' },
     end: s => addDays(s, 364), items: (d, s) => chrono365()[daysBetween(s, d)] || [] },
-  { id: 'mcheyne', name: { ko: '맥체인 (1년, 하루 4곳)', en: 'M’Cheyne (1 year, 4 a day)', es: 'M’Cheyne (1 año, 4 al día)' },
-    end: s => addDays(s, 364), items: (d, s) => mcheyne(daysBetween(s, d)) },
   { id: 'ot3nt1', name: { ko: '구약 3장 + 신약 1장', en: '3 OT + 1 NT chapter a day', es: '3 cap. AT + 1 cap. NT al día' },
     end: s => addDays(s, Math.ceil(OT().length / 3) - 1),
     items: (d, s) => { const i = daysBetween(s, d); return [...OT().slice(i * 3, i * 3 + 3), ...NT().slice(i, i + 1)]; } },
@@ -140,6 +143,9 @@ export function planName(id, lang) {
   const church = CHURCHES.find(c => 'church:' + c.id === id);
   return church ? choices(church.id)[0].name[lang] : id;
 }
+
+/** 기본 읽기표를 달력대로(1월 1일부터) 따를 때 그날 읽을 곳 */
+export const mainItemsOn = d => itemsOn({ id: MAIN_PLAN, start: `${d.slice(0, 4)}-01-01` }, d);
 
 /** 그 읽기표가 이어지는 마지막 날 */
 export function planEnd(plan) {

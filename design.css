@@ -1593,6 +1593,7 @@ body.note-docked .sel-put{padding:0 12px}
 
 /* 읽기표 시작·추가·빼기: 큰 글씨, 큰 단추 (어르신도 쉽게) */
 .empty-plan p{font-size:17px;line-height:1.5}
+.empty-plan .plan-others{display:flex;align-items:center;justify-content:center;gap:4px;min-height:48px;margin:8px auto 0;font-size:17px}
 .empty-plan .big-start{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:56px;padding:0 28px;font-size:19px;font-weight:700;border-radius:18px}
 .plan-empty{font-size:17px;line-height:1.5;margin:8px 0}
 .plan-notice{background:var(--surface-2);border-radius:14px;padding:12px 16px;font-size:16px;font-weight:600;margin:8px 0}
@@ -1603,6 +1604,8 @@ body.note-docked .sel-put{padding:0 12px}
 .plan-cards{display:grid;gap:12px;grid-template-columns:1fr}
 .plan-opt{display:flex;flex-direction:column;gap:6px;align-items:stretch;text-align:left;padding:14px 16px;background:var(--surface-2,transparent);border:1px solid var(--line)}
 .plan-opt b{font-size:18px}
+.plan-opt .plan-main{display:inline-block;margin-inline-start:8px;padding:2px 10px;border-radius:999px;background:var(--accent);color:var(--on-accent,#fff);font-size:14px;font-weight:700;vertical-align:2px}
+.plan-opt.main{border:2px solid var(--accent)}
 .plan-opt .plan-len{font-size:16px;font-weight:650;color:var(--accent)}
 .plan-opt small{font-size:15px;line-height:1.45;color:var(--muted)}
 .plan-opt .plan-begin{min-height:50px;font-size:17px;font-weight:700;border-radius:14px;margin-top:6px}

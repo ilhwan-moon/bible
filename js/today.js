@@ -2,7 +2,7 @@
 import { BOOKS } from './books.js';
 import { VERSIONS, loadBook, verseVersion } from './data.js';
 import { $, el } from './dom.js';
-import { churchHistory, churchLine, openPlanner } from './planner.js';
+import { churchHistory, churchLine, openPlanner, startMain } from './planner.js';
 import { addDays, planEnd, planName, prepare, today, weekday } from './plans.js';
 import { icon } from './icons.js';
 import { topicsCard } from './topics.js';
@@ -98,7 +98,8 @@ export async function renderToday() {
   if (!active.length) {
     ringBox.replaceWith(miniRing(Math.min(1, st.chapters / 1189)));
     week.replaceChildren(head, el('div', { class: 'empty-plan' }, el('p', {}, t('todayNoPlan2')),
-      el('button', { type: 'button', class: 'btn pri big-start', onclick: () => openPlanner(true) }, icon('plus', 22), t('planStartBtn'))), foot);
+      el('button', { type: 'button', class: 'btn pri big-start', onclick: () => { startMain(); renderToday(); } }, icon('plus', 22), t('planStartMain')),
+      el('button', { type: 'button', class: 'link plan-others', onclick: () => openPlanner(true) }, t('planOthers'), icon('right', 14))), foot);
   } else prepare(active).then(() => {
     head.querySelector('.rd-plans').textContent = active.map(p => planName(p.id, state.lang)).join(' · ');
     const sm = summary(state, active[0], now);
@@ -131,9 +132,10 @@ export async function renderToday() {
     const grid = list => el('div', { class: 'rd-grid' + (list.length === 1 ? ' one' : '') }, ...list.map(tile));
     // 읽기표가 여럿이면 읽기표마다 이름을 달고 따로 묶습니다
     const groups = active.map(p => [p, items.filter(it => it.plan === p)]).filter(g => g[1].length);
+    const starts = active.map(p => p.start).sort()[0], soon = pickDay < starts ? starts : ''; // 아직 시작 전이면 쉬는 날이 아니라 시작일을 알림
     const todos = items.length ? (groups.length > 1
       ? groups.map(([p, list]) => el('div', { class: 'rd-group' }, el('div', { class: 'rd-plan' }, el('span', {}, planName(p.id, state.lang)), el('small', {}, `${list.filter(it => okOf(it, pickDay)).length}/${list.length}`)), grid(list)))
-      : [grid(items)]) : [el('p', { class: 'rd-rest' }, icon('sun', 18), t('noToday'))];
+      : [grid(items)]) : [el('p', { class: 'rd-rest' }, icon('sun', 18), soon ? fill(t('planFrom'), { d: new Date(soon + 'T12:00').toLocaleDateString(state.lang, { month: 'long', day: 'numeric' }) }) : t('noToday'))];
     week.replaceChildren(head, days, ...(items.length ? [prog] : []), ...todos, foot);
   }, () => week.lastChild.replaceWith(el('p', { class: 'small' }, t('error'))));
   const churchLineText = el('span', { class: 'church-line' });

@@ -3,7 +3,7 @@ import { BOOKS } from './books.js';
 import { CHURCHES } from './config.js';
 import { bookGrid, heatmap, lineChart } from './charts.js';
 import { $, el, options } from './dom.js';
-import { choices, isPlanId, itemsOn, planInfo, planName, prepare, today } from './plans.js';
+import { MAIN_PLAN, choices, isPlanId, itemsOn, planInfo, planName, prepare, today } from './plans.js';
 import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDone, stats, summary, top, topBooks, years } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { iconCounts } from './study.js';
@@ -63,6 +63,14 @@ function card(plan, now) {
     } }, t('planRemove')));
 }
 
+/** 「오늘」 화면에서 기본 읽기표를 오늘부터 바로 시작 */
+export function startMain() {
+  const start = today();
+  if (plansIn(state, start.slice(0, 4)).length >= MAX_PLANS || state.plans.some(p => p.id === MAIN_PLAN && p.year === +start.slice(0, 4))) { openPlanner(true); return; }
+  state.plans.push({ id: MAIN_PLAN, year: +start.slice(0, 4), start, added: Date.now() });
+  save();
+}
+
 /** 읽기표 한 장을 바로 추가 (카드의 시작 단추) */
 async function addPlan(id) {
   const now = today();
@@ -82,7 +90,7 @@ async function addPlan(id) {
 
 function renderAdd(now) {
   const mine = plansIn(state, year);
-  const open = choices(state.church).filter(c => !mine.some(p => p.id === c.id));
+  const open = choices(state.church).filter(c => ![...mine, ...state.plans.filter(p => p.start > now)].some(p => p.id === c.id)); // 곧 시작할 읽기표도 겹쳐 권하지 않음
   $('planAddBox').hidden = mine.length >= MAX_PLANS || !open.length;
   $('planAddBox').open = !mine.length || addOpen; // 아직 없으면 펼쳐서, 있으면 눌렀을 때만 펼침
   $('planMax').hidden = mine.length < MAX_PLANS;
@@ -92,8 +100,8 @@ function renderAdd(now) {
   if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`;
   $('planCards').replaceChildren(...open.map(c => {
     const info = planInfo(c.id);
-    return el('div', { class: 'plan-opt' },
-      el('b', {}, c.name[state.lang]),
+    return el('div', { class: `plan-opt${c.id === MAIN_PLAN ? ' main' : ''}` },
+      el('b', {}, c.name[state.lang], c.id === MAIN_PLAN ? el('span', { class: 'plan-main' }, t('planMain')) : null),
       info ? el('span', { class: 'plan-len' }, fill(t(info.days ? 'planPerDay' : 'planPerDayOpen'), { days: info.days, n: info.perDay })) : null,
       el('small', {}, t('planDesc_' + c.id.replace(/:.*/, '')) || ''),
       el('button', { type: 'button', class: 'primary plan-begin', onclick: () => addPlan(c.id) }, t('planBegin')));
@@ -197,7 +205,9 @@ function renderRecords() {
 }
 
 export async function openPlanner(focusAdd = false) {
-  year ??= today().slice(0, 4);
+  const now = today();
+  // 올해 읽기표는 없고 새해에 시작할 것이 있으면 그 해를 보여 줌
+  year ??= plansIn(state, now.slice(0, 4)).length ? now.slice(0, 4) : state.plans.map(p => p.start.slice(0, 4)).filter(y => y > now.slice(0, 4)).sort()[0] || now.slice(0, 4);
   $('planNotice').hidden = true;
   if (focusAdd === true) addOpen = true; // 「읽기표 시작하기」로 왔으면 추가 칸을 펼쳐 보여 줌
   showView('progress');

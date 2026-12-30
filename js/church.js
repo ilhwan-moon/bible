@@ -114,7 +114,7 @@ export function churchLink(base, c) {
 /** 처음 값(LA)으로 쓰고 있는데 소식지에서 정한 내 교회가 다르면 그 교회. 한 번 고르면 다시 묻지 않습니다 */
 export function churchToAsk() {
   const id = sharedChurch();
-  return state.church === 'lacc' && !state.churchSet && id && id !== 'lacc' && !state.plans.some(p => p.id === 'church:lacc') ? churchOf(id) : null;
+  return state.church === 'lacc' && !state.churchSet && id && id !== 'lacc' && ![...state.plans.map(p => p.id), ...Object.keys(state.planGone)].some(k => k.endsWith('church:lacc')) ? churchOf(id) : null;
 }
 
 /** pickChurch(id): 설정에서 고른 것과 같게 저장 */
