@@ -24,7 +24,7 @@ export async function seedDemo() {
   const now = today(), year = +now.slice(0, 4), t0 = Date.now();
   Object.assign(state, { lang: 'ko', church: 'lacc', versions: ['krv'], book: 42, chapter: 3, verse: 1 });
   state.plans = [
-    { id: 'church:lacc', year, start: `${year}-01-01`, added: t0 },
+    { id: 'mcheyne', year, start: `${year}-01-01`, added: t0 },
     { id: 'nt5', year, start: `${year}-01-01`, added: t0 },
   ];
   await prepare(state.plans).catch(() => {});

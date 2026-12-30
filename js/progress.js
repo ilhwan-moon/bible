@@ -4,7 +4,7 @@
 //  state.log   = { 날짜: ['책.장', …] }                  끝까지 읽은 장
 //  state.history = { 연도: { opens: { '책.장': 횟수 }, terms: { 검색어: 횟수 } } }  「내 말씀 기록」
 import { BOOKS } from './books.js';
-import { addDays, daysBetween, itemsOn, planEnd, weekday } from './plans.js';
+import { MAIN_PLAN, addDays, daysBetween, isPlanId as known, itemsOn, planEnd, weekday } from './plans.js';
 
 export const MAX_PLANS = 2;
 export const planKey = p => `${p.year}:${p.id}`;
@@ -173,8 +173,33 @@ export function review(state, year, now) {
   return { year, days, chapters: st.chapters, best: st.best, finished, opened: top(state, 'opens', year, 1)[0], term: top(state, 'terms', year, 1)[0] };
 }
 
+/**
+ * 없어진 교회 묵상 일정표를 쓰던 사람은 기본 읽기표로 이어 줍니다. 교회 일정표가 2026-12-31 에 끝나므로 2027-01-01 부터.
+ * 읽은 기록(log)과 체크(done)는 그대로 둡니다. 어느 기기에서 몇 번을 돌려도 결과가 같습니다 (added 를 물려받아, 그 뒤 뺀 읽기표가 되살아나지 않음)
+ */
+export const MAIN_FROM = '2027-01-01';
+export function replaceChurchPlans(s) {
+  const plans = Array.isArray(s.plans) ? s.plans : [];
+  const planGone = { ...(s.planGone && typeof s.planGone === 'object' ? s.planGone : {}) };
+  const old = p => p && String(p.id).startsWith('church:') && !known(String(p.id));
+  if (!plans.some(old)) return { plans, planGone };
+  let has = plans.some(p => p?.id === MAIN_PLAN && p.start <= MAIN_FROM && planEnd(p) >= MAIN_FROM);
+  const out = [];
+  for (const p of plans) {
+    if (!old(p)) { out.push(p); continue; }
+    const key = planKey(p), added = p.added || 0;
+    if (planGone[key] >= added) continue; // 이미 뺐거나 바꾼 것
+    planGone[key] = added;
+    if (has) continue;
+    has = true;
+    out.push({ id: MAIN_PLAN, year: +MAIN_FROM.slice(0, 4), start: MAIN_FROM, ...(added ? { added } : {}) });
+  }
+  return { plans: out, planGone };
+}
+
 /** 저장된 값 정리 (잘못된 값은 버림) */
 export function cleanProgress(s, isPlanId, isDate) {
+  s = { ...s, ...replaceChurchPlans(s) };
   const plans = (Array.isArray(s.plans) ? s.plans : []).filter(p => p && isPlanId(String(p.id)) && isDate(p.start) && String(p.year) === p.start.slice(0, 4))
     .map(p => ({ id: String(p.id), year: Number(p.year), start: p.start, ...(Number.isFinite(p.added) ? { added: p.added } : {}) }));
   // 뺀 읽기표 { 'year:id': 뺀 때(ms) } — 다른 기기와 합칠 때 되살아나지 않게

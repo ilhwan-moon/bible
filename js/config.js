@@ -29,7 +29,8 @@ export const CHURCHES = [
     id: 'lacc',
     askPastor: true, // 「목사님께 질문」. 목사님 계정 등록은 docs/PASTOR_QA.md
     name: { ko: 'LA 중앙교회', en: 'LA Central Church', es: 'Iglesia Central de LA' },
-    readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
+    // 교회 묵상 일정표(readingPlan)는 쓰지 않습니다: 2026-12-30 일환님 결정으로 맥체인이 기본. 다시 켜려면 아래 줄을 살리면 됩니다
+    // readingPlan: 'https://ilhwan-moon.github.io/jungang-bulletin/data/reading-plan.json',
     ...MEMORY,
     sermons: 'data/church/lacc-sermons.json', // 교회 유튜브(@jbchlacentral) 최근 설교 영상 → GitHub Actions 가 3시간마다 받아 둠
     youtube: 'https://www.youtube.com/@jbchlacentral/streams',

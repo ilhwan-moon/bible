@@ -3,7 +3,7 @@ import { BOOKS, LANG_COL } from './books.js';
 import { BRAND } from './brand.js';
 import { memoryWeek } from './memory.js';
 import { itemsOn, weekday } from './plans.js';
-import { day } from './progress.js';
+import { day, replaceChurchPlans } from './progress.js';
 
 const TEXT = {
   ko: { today: '오늘 읽을 곳', none: '오늘도 말씀과 함께하세요.', memory: '이번 주 성구암송', more: '외 {n}곳' },
@@ -30,7 +30,7 @@ export function weekVerse(data, date, lang, church) {
  */
 export function message(state, date, lang, memory) {
   const tx = TEXT[lang] || TEXT.ko;
-  const plans = (state.plans || []).filter(p => date >= p.start);
+  const plans = replaceChurchPlans(state).plans.filter(p => date >= p.start); // 앱을 아직 안 연 사람의 옛 교회 일정표도 바꿔 읽음
   const items = plans.flatMap(p => day({ done: state.done || {} }, p, date));
   const scheduled = plans.some(p => itemsOn(p, date).length);
   const todo = items.filter(it => !it.done);

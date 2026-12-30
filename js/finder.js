@@ -1,10 +1,10 @@
 // 성경 찾기: 한 줄 입력 + 책 → 장 → 절 고르기. 휴대폰은 아래 시트, 넓은 화면은 세 칸.
 import { BOOKS, GENRES, OT_COUNT, genre } from './books.js';
-import { CHURCHES } from './config.js';
 import { loadBook } from './data.js';
 import { $, el } from './dom.js';
-import { parsePlanEntry, parseRef } from './ref.js';
+import { parseRef } from './ref.js';
 import { todayItems } from './planner.js';
+import { mainItemsOn, today as todayDate } from './plans.js';
 import { histHidden, toggleHist } from './finds.js';
 import { bookName, refLabel, save, state, t } from './store.js';
 
@@ -39,14 +39,7 @@ function quick() {
 }
 
 async function todayReading() {
-  if (state.plans.length) { try { const items = await todayItems(); if (items.length) return items.map(r => ({ book: r.book, chapter: r.chapter, verse: r.from || null })); } catch {} }
-  const church = CHURCHES.find(c => c.id === state.church);
-  if (!church?.readingPlan) return [];
-  try {
-    const { plan } = await (await fetch(church.readingPlan)).json();
-    const d = new Date(), two = n => String(n).padStart(2, '0');
-    return (plan[`${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`] || []).flatMap(parsePlanEntry);
-  } catch { return []; }
+  try { return (state.plans.length ? await todayItems() : mainItemsOn(todayDate())).map(r => ({ book: r.book, chapter: r.chapter, verse: r.from || null })); } catch { return []; }
 }
 
 function openBook(book, extra) {

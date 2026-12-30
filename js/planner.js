@@ -3,7 +3,7 @@ import { BOOKS } from './books.js';
 import { CHURCHES } from './config.js';
 import { bookGrid, heatmap, lineChart } from './charts.js';
 import { $, el, options } from './dom.js';
-import { choices, isPlanId, itemsOn, planInfo, planName, prepare, today } from './plans.js';
+import { MAIN_PLAN, choices, isPlanId, itemsOn, planInfo, planName, prepare, today } from './plans.js';
 import { MAX_PLANS, bookMap, catchUp, day, heat, planKey, plansIn, review, setDone, stats, summary, top, topBooks, years } from './progress.js';
 import { bookName, itemLabel, refLabel, save, state, t } from './store.js';
 import { iconCounts } from './study.js';
@@ -63,6 +63,14 @@ function card(plan, now) {
     } }, t('planRemove')));
 }
 
+/** 「오늘」 화면에서 기본 읽기표를 오늘부터 바로 시작 */
+export function startMain() {
+  const start = today();
+  if (plansIn(state, start.slice(0, 4)).length >= MAX_PLANS || state.plans.some(p => p.id === MAIN_PLAN && p.year === +start.slice(0, 4))) { openPlanner(true); return; }
+  state.plans.push({ id: MAIN_PLAN, year: +start.slice(0, 4), start, added: Date.now() });
+  save();
+}
+
 /** 읽기표 한 장을 바로 추가 (카드의 시작 단추) */
 async function addPlan(id) {
   const now = today();
@@ -92,8 +100,8 @@ function renderAdd(now) {
   if (!$('planStart').value.startsWith(year)) $('planStart').value = now.startsWith(year) ? now : `${year}-01-01`;
   $('planCards').replaceChildren(...open.map(c => {
     const info = planInfo(c.id);
-    return el('div', { class: 'plan-opt' },
-      el('b', {}, c.name[state.lang]),
+    return el('div', { class: `plan-opt${c.id === MAIN_PLAN ? ' main' : ''}` },
+      el('b', {}, c.name[state.lang], c.id === MAIN_PLAN ? el('span', { class: 'plan-main' }, t('planMain')) : null),
       info ? el('span', { class: 'plan-len' }, fill(t(info.days ? 'planPerDay' : 'planPerDayOpen'), { days: info.days, n: info.perDay })) : null,
       el('small', {}, t('planDesc_' + c.id.replace(/:.*/, '')) || ''),
       el('button', { type: 'button', class: 'primary plan-begin', onclick: () => addPlan(c.id) }, t('planBegin')));
