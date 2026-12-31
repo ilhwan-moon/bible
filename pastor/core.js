@@ -106,7 +106,7 @@ export const CHURCH_STATUS = { draft: '준비 중', active: '운영 중', suspen
 export const AUDIT = {
   'pastor-add': '목사님 등록', 'pastor-edit': '목사님 정보 수정', 'pastor-remove': '목사님 등록 삭제', 'church-add': '교회 등록', 'church-edit': '교회 정보 수정',
   'ask-approve': '질문 승인', 'ask-reject': '질문 신청 거절', 'ask-revoke': '질문 승인 취소',
-  reply: '관리자 답변', unpublish: '비공개로 바꿈', 'edit-question': '질문 수정', 'edit-message': '대화 수정', share: '문답 나누기', unshare: '나누기 그만둠', topic: '주제 바꿈', trash: '휴지통으로 옮김', restore: '휴지통에서 되돌림',
+  reply: '관리자 답변', unpublish: '비공개로 바꿈', 'edit-question': '질문 수정', 'edit-message': '대화 수정', share: '문답 나누기', unshare: '나누기 그만둠', topic: '주제 바꿈', publish: '공개로 바꿈', trash: '휴지통으로 옮김', purge: '완전히 지움', restore: '휴지통에서 되돌림',
   'church.create': '교회 등록', 'church.update': '교회 설정 변경', 'inbox.create': '접수 등록', 'inbox.reviewing': '접수 검토', 'inbox.done': '접수 처리', 'inbox.rejected': '접수 반려', // 교회 통합 관리자에서 한 일
 };
 

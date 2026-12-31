@@ -15,10 +15,16 @@ export function createApi(f, db, auth, isAdmin) {
   const list = (source, next, fail) => f.onSnapshot(source, q => next(rows(q)), fail);
   // 관리자가 한 일은 platformAudit 에 남깁니다 (무엇을·어디에·언제만. 질문·답변 내용은 적지 않음)
   // actor·summary 는 교회 통합 관리자(church-admin)의 「작업 기록」 화면이 읽는 칸입니다. 이메일·질문 내용은 summary 에 넣지 않습니다
-  const audit = (batch, action, target, church) => batch.set(f.doc(col('platformAudit')), {
-    at: Date.now(), by: 'owner', action, target, church: church || '',
-    actor: '최상위 관리자', targetType: action.split('-')[0], targetId: church || '', summary: `목사님 답변 사이트: ${AUDIT[action] || action}`,
-  });
+  const audit = (batch, action, target, church) => {
+    const ref = f.doc(col('platformAudit'));
+    batch.set(ref, {
+      at: Date.now(), by: 'owner', action, target, church: church || '',
+      actor: '최상위 관리자', targetType: action.split('-')[0], targetId: church || '', summary: `목사님 답변 사이트: ${AUDIT[action] || action}`,
+    });
+    return ref.id;
+  };
+  // 질문에 한 일: 규칙이 기록을 확인할 수 있게 방금 만든 기록의 id 를 pastorAuditLast/{질문 id} 에도 적습니다. 빠지면 규칙이 거절합니다
+  const record = (batch, action, item) => batch.set(f.doc(col('pastorAuditLast'), item.id), { log: audit(batch, action, item.id, item.church) });
   const batch = fill => { const b = f.writeBatch(db); fill(b); return b.commit(); };
 
   return {
@@ -75,33 +81,33 @@ export function createApi(f, db, auth, isAdmin) {
     reply: (item, message) => {
       const fields = { thread: f.arrayUnion(message), answer: message.text, answeredAt: message.at, answeredBy: message.by }; // 덧붙이기라 그 사이 온 추가 질문을 지우지 않음
       if (!isAdmin()) return f.updateDoc(doc(item.id), fields);
-      return batch(b => { b.update(doc(item.id), fields); audit(b, 'reply', item.id, item.church); });
+      return batch(b => { b.update(doc(item.id), fields); record(b, 'reply', item); });
     },
     /** shared: 이미 나눈 글이면 함께 지웁니다 (남기면 규칙이 거절) */
     hide: (item, shared) => batch(b => {
       b.update(doc(item.id), { visibility: 'private', name: '', showName: false });
       if (shared) b.delete(f.doc(shares, item.id));
-      if (isAdmin()) audit(b, 'unpublish', item.id, item.church);
+      if (isAdmin()) record(b, 'unpublish', item);
     }),
-    share: (item, data) => batch(b => { b.set(f.doc(shares, item.id), data); if (isAdmin()) audit(b, 'share', item.id, item.church); }),
-    unshare: item => batch(b => { b.delete(f.doc(shares, item.id)); if (isAdmin()) audit(b, 'unshare', item.id, item.church); }),
-    setTopic: (item, topic) => batch(b => { b.update(doc(item.id), { topic }); if (isAdmin()) audit(b, 'topic', item.id, item.church); }),
+    share: (item, data) => batch(b => { b.set(f.doc(shares, item.id), data); if (isAdmin()) record(b, 'share', item); }),
+    unshare: item => batch(b => { b.delete(f.doc(shares, item.id)); if (isAdmin()) record(b, 'unshare', item); }),
+    setTopic: (item, topic) => batch(b => { b.update(doc(item.id), { topic }); if (isAdmin()) record(b, 'topic', item); }),
     // 고치기·휴지통은 서버의 최신 글을 다시 읽어 처리합니다 (그 사이 온 추가 질문을 덮어쓰거나 빠뜨리지 않게)
     edit: (item, index, text) => f.runTransaction(db, async tx => {
       const ref = doc(item.id), snap = await tx.get(ref);
       if (!snap.exists()) throw new Error('gone');
       const fields = editFields({ ...snap.data(), id: item.id }, index, text);
       if (!fields) throw new Error('invalid');
-      tx.update(ref, fields); audit(tx, index < 0 ? 'edit-question' : 'edit-message', item.id, item.church);
+      tx.update(ref, fields); record(tx, index < 0 ? 'edit-question' : 'edit-message', item);
     }),
     trash: (item, shared) => f.runTransaction(db, async tx => {
       const ref = doc(item.id), snap = await tx.get(ref);
       if (!snap.exists()) throw new Error('gone');
-      tx.set(f.doc(trash, item.id), { ...snap.data(), trashedAt: Date.now() }); tx.delete(ref); if (shared) tx.delete(f.doc(shares, item.id)); audit(tx, 'trash', item.id, item.church);
+      tx.set(f.doc(trash, item.id), { ...snap.data(), trashedAt: Date.now() }); tx.delete(ref); if (shared) tx.delete(f.doc(shares, item.id)); record(tx, 'trash', item);
     }),
     restore: item => {
       const { id, trashedAt, shareOk, ...data } = item; // 나눔 동의는 되돌리지 않습니다 (그 사이 질문자가 거두려 했을 수 있어 다시 묻는 쪽으로)
-      return batch(b => { b.set(doc(id), data); b.delete(f.doc(trash, id)); audit(b, 'restore', id, item.church); });
+      return batch(b => { b.set(doc(id), data); b.delete(f.doc(trash, id)); record(b, 'restore', item); });
     },
   };
 }

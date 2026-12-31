@@ -1,6 +1,7 @@
 // 실행: Firestore 에뮬레이터를 127.0.0.1:8924 에 띄운 뒤 node tests/rules/pastor-rules.emulator.mjs (npm test 에는 포함되지 않음)
 // 목사님 질문 보안 규칙 부정·회귀 시험 (Firestore 에뮬레이터 127.0.0.1:8924, 가짜 데이터)
 import { readFileSync } from 'node:fs';
+import { contactsIn } from '../../js/shared.js';
 const P='demo-sec', H='http://127.0.0.1:8924', R=`projects/${P}/databases/(default)/documents`, B=`${H}/v1/${R}`;
 const b64=o=>Buffer.from(JSON.stringify(o)).toString('base64url');
 const tok=(uid,email,v=true,name=uid)=>`${b64({alg:'none',typ:'JWT'})}.${b64({sub:uid,user_id:uid,email,email_verified:v,name,aud:P,iss:`https://securetoken.google.com/${P}`,iat:1,exp:9999999999})}.`;
@@ -74,17 +75,24 @@ ok('그 교회 목사 답변', st(await ans(pastor,'p1'))===200);
 ok('타 교회 목사 답변 거절', st(await ans(far,'pub1'))!==200);
 ok('미인증 이메일 목사 계정 거절', st(await ans(tok('p','pastor@example.com',false),'pub1'))!==200);
 ok('성도(승인자)가 목사로 답변 거절', st(await ans(A2,'pub1'))!==200);
+// 관리 기록: 관리자가 질문·답을 지우거나 고치는 묶음에 함께 넣는 두 문서
+let logs=0;
+const logDoc=(action,id,church='lacc',d={})=>({at:Date.now(),by:'owner',action,target:id,church,actor:'최상위 관리자',targetType:action,targetId:church,summary:'가상 기록',...d});
+const logTo=(logId,action,id,church,d)=>[{update:{name:`${R}/platformAudit/${logId}`,fields:F(logDoc(action,id,church,d))}},{update:{name:`${R}/pastorAuditLast/${id}`,fields:F({log:logId})}}];
+const withLog=(action,id,church,d)=>logTo('g'+(++logs),action,id,church,d);
+const many=(t,writes)=>call(t,'POST',`${B}:commit`,{writes});
+const upd=(id,d)=>({update:{name:`${R}/pastorQuestions/${id}`,fields:F(d)},updateMask:{fieldPaths:Object.keys(d)}});
 // 비공개 전환 / 삭제 / 관리자
 const hide=(t,id)=>call(t,'PATCH',`${B}/pastorQuestions/${id}?updateMask.fieldPaths=visibility&updateMask.fieldPaths=name&updateMask.fieldPaths=showName`,{fields:F({visibility:'private',name:'',showName:false})});
 ok('질문자 공개 글 비공개 전환', st(await hide(A,'pub2'))===200);
 ok('타인이 비공개 전환 거절', st(await hide(A2,'pub1'))!==200);
 ok('목사 공개 내리기', st(await hide(pastor,'pub1'))===200);
 await create(A,'A','sp',{...q,visibility:'public'});
-ok('앱 주인 공개 글 삭제', st(await call(owner,'DELETE',`${B}/pastorQuestions/sp`))===200);
+ok('앱 주인도 휴지통과 기록 없이 바로 삭제 거절', st(await call(owner,'DELETE',`${B}/pastorQuestions/sp`))!==200);
 ok('타 승인자 삭제 거절', st(await call(A2,'DELETE',`${B}/pastorQuestions/p1`))!==200);
 
 // 최상위 관리자(앱 주인 한 명)
-const patch=(t,id,d)=>call(t,'PATCH',`${B}/pastorQuestions/${id}?${Object.keys(d).map(k=>'updateMask.fieldPaths='+k).join('&')}`,{fields:F(d)});
+const patch=(t,id,d,action,church)=>many(t,[upd(id,d),...(action?withLog(action,id,church):[])]);
 const all=t=>call(t,'POST',`${B}:runQuery`,{structuredQuery:{from:[{collectionId:'pastorQuestions'}]}});
 await create(A,'A','adm1',q); await create(O,'O','adm2',{...q,church:'other'});
 ok('관리자 전체 질문 목록(다른 교회·비공개 포함)', listed(await all(owner))>=2);
@@ -92,8 +100,20 @@ ok('목사님은 전체 목록 거절', st(await all(pastor))!==200);
 ok('질문자는 전체 목록 거절', st(await all(A))!==200);
 ok('승인 안 된 로그인 사용자 전체 목록 거절', st(await all(U))!==200);
 ok('비로그인 전체 목록 거절', st(await all(null))!==200);
-ok('관리자 답하기(다른 교회)', st(await patch(owner,'adm2',{thread:[{from:'pastor',by:'관리자',text:'답',at:9}],answer:'답',answeredAt:9,answeredBy:'관리자'}))===200);
-ok('관리자 질문 본문 고치기', st(await patch(owner,'adm1',{text:'고친 질문'}))===200);
+ok('관리자 답하기(다른 교회)', st(await patch(owner,'adm2',{thread:[{from:'pastor',by:'관리자',text:'답',at:9}],answer:'답',answeredAt:9,answeredBy:'관리자'},'reply','other'))===200);
+ok('관리자 질문 본문 고치기', st(await patch(owner,'adm1',{text:'고친 질문'},'edit-question'))===200);
+{
+const msg=(text,from='pastor')=>({from,by:from==='pastor'?'관리자':'',text,at:9}), th=(...m)=>({thread:m,answer:m.at(-1).text});
+ok('기록 없이 질문 고치기·답하기·비공개 전환 거절', st(await patch(owner,'adm1',{text:'x'}))!==200 && st(await patch(owner,'adm2',{thread:[msg('답'),msg('둘')],answer:'둘'}))!==200 && st(await patch(owner,'adm1',{visibility:'public'}))!==200);
+ok('한 일과 다른 기록 거절 (고치고 답변으로 적기)', st(await patch(owner,'adm1',{text:'x'},'reply'))!==200 && st(await patch(owner,'adm2',th(msg('바꾼 답')),'reply','other'))!==200 && st(await patch(owner,'adm2',th(msg('지운 답'),msg('둘')),'reply','other'))!==200);
+ok('고치면서 답 수를 줄이기 거절', st(await patch(owner,'adm2',{thread:[],answer:''},'edit-message','other'))!==200);
+ok('관리자 지난 답 고치기: 기록과 함께', st(await patch(owner,'adm2',th(msg('고친 답')),'edit-message','other'))===200);
+ok('다른 질문·다른 교회·먼 때를 적은 기록 거절', st(await many(owner,[upd('adm1',{text:'x'}),...withLog('edit-question','adm2','other')]))!==200 && st(await patch(owner,'adm1',{text:'x'},'edit-question','other'))!==200 && st(await many(owner,[upd('adm1',{text:'x'}),...withLog('edit-question','adm1','lacc',{at:1})]))!==200);
+ok('기록에 질문 내용 같은 칸 넣기 거절', st(await many(owner,[upd('adm1',{text:'x'}),...withLog('edit-question','adm1','lacc',{text:'질문 내용'})]))!==200);
+ok('전에 쓴 기록으로 다시 고치기 거절', st(await many(owner,[upd('adm1',{text:'한 번'}),...logTo('once','edit-question','adm1')]))===200 && st(await patch(owner,'adm1',{text:'두 번'}))!==200 && st(await many(owner,[upd('adm1',{text:'두 번'}),logTo('once','edit-question','adm1')[1]]))!==200);
+ok('기록 문서만 있고 가리키는 문서가 없으면 거절', st(await many(owner,[upd('adm1',{text:'x'}),logTo('lone','edit-question','adm1')[0]]))!==200);
+ok('기록을 가리키는 문서는 관리자만', st(await call(pastor,'GET',`${B}/pastorAuditLast/adm1`))!==200 && st(await set(pastor,'pastorAuditLast/adm1',{log:'x'}))!==200 && st(await call(owner,'DELETE',`${B}/pastorAuditLast/adm1`))!==200 && st(await set(owner,'pastorAuditLast/adm1',{log:'a/b'}))!==200);
+}
 ok('관리자 질문자 정보(owner 문서) 읽기 거절', st(await call(owner,'GET',`${B}/pastorQuestions/adm1/owner/A`))!==200);
 ok('관리자도 비공개 글에 이름 넣기 거절', st(await patch(owner,'adm1',{name:'노출',showName:true}))!==200);
 ok('관리자가 대화를 두 개 이상 늘리기 거절', st(await patch(owner,'adm1',{thread:[{from:'pastor',by:'관',text:'a',at:1},{from:'pastor',by:'관',text:'b',at:2}]}))!==200);
@@ -104,7 +124,9 @@ ok('질문자가 본문 고치기 거절', st(await patch(A,'adm1',{text:'바꿈
 // 휴지통(보관 후 삭제, 되돌리기)
 const trashDoc=await call(owner,'GET',`${B}/pastorQuestions/adm1`); const data=JSON.parse(trashDoc[1]).fields;
 const commit=(t,w)=>call(t,'POST',`${B}:commit`,{writes:w});
-const toTrash=t=>commit(t,[{update:{name:`${R}/pastorTrash/adm1`,fields:data}},{delete:`${R}/pastorQuestions/adm1`}]);
+const toTrash=(t,l=withLog('trash','adm1'))=>commit(t,[{update:{name:`${R}/pastorTrash/adm1`,fields:data}},{delete:`${R}/pastorQuestions/adm1`},...l]);
+ok('기록 없는 휴지통 이동 거절', st(await toTrash(owner,[]))!==200);
+ok('보관하지 않고 기록만 남기는 삭제 거절', st(await commit(owner,[{delete:`${R}/pastorQuestions/adm1`},...withLog('trash','adm1')]))!==200);
 ok('목사님 휴지통 이동 거절', st(await toTrash(pastor))!==200);
 ok('질문자 휴지통 쓰기 거절', st(await call(A,'PATCH',`${B}/pastorTrash/zz`,{fields:F({a:'b'})}))!==200);
 ok('관리자 휴지통 이동', st(await toTrash(owner))===200);
@@ -112,13 +134,18 @@ ok('이동 뒤 원본 없음', st(await call(owner,'GET',`${B}/pastorQuestions/a
 ok('목사님 휴지통 읽기 거절', st(await call(pastor,'GET',`${B}/pastorTrash/adm1`))!==200);
 ok('비로그인 휴지통 읽기 거절', st(await call(null,'GET',`${B}/pastorTrash/adm1`))!==200);
 ok('관리자 휴지통 읽기', st(await call(owner,'GET',`${B}/pastorTrash/adm1`))===200);
-const restore=t=>commit(t,[{update:{name:`${R}/pastorQuestions/adm1`,fields:data}},{delete:`${R}/pastorTrash/adm1`}]);
+const restore=(t,l=withLog('restore','adm1'))=>commit(t,[{update:{name:`${R}/pastorQuestions/adm1`,fields:data}},{delete:`${R}/pastorTrash/adm1`},...l]);
+ok('기록 없이 되돌리기·휴지통 비우기 거절', st(await restore(owner,[]))!==200 && st(await call(owner,'DELETE',`${B}/pastorTrash/adm1`))!==200);
+ok('보관본을 남긴 채 되돌리기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/adm1`,fields:data}},...withLog('restore','adm1')]))!==200);
+ok('되돌림이라 적고 비우기만 하기 거절', st(await commit(owner,[{delete:`${R}/pastorTrash/adm1`},...withLog('restore','adm1')]))!==200);
 const tampered={...data,visibility:{stringValue:'public'},showName:{booleanValue:true},name:{stringValue:'노출'}};
-ok('관리자도 휴지통 내용과 다르게 되돌리기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/adm1`,fields:tampered}},{delete:`${R}/pastorTrash/adm1`}]))!==200);
+ok('관리자도 휴지통 내용과 다르게 되돌리기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/adm1`,fields:tampered}},{delete:`${R}/pastorTrash/adm1`},...withLog('restore','adm1')]))!==200);
 ok('목사님 되돌리기 거절', st(await restore(pastor))!==200);
 ok('관리자 되돌리기', st(await restore(owner))===200);
 ok('되돌린 뒤 원본 있음', st(await call(owner,'GET',`${B}/pastorQuestions/adm1`))===200);
-ok('휴지통에 없는 글을 관리자가 새로 만들기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/fake1`,fields:F(q)}}]))!==200);
+ok('휴지통에 없는 글을 관리자가 새로 만들기 거절', st(await commit(owner,[{update:{name:`${R}/pastorQuestions/fake1`,fields:F(q)}},...withLog('restore','fake1')]))!==200);
+await create(A,'A','pg',q);
+ok('완전히 지우기도 기록과 함께만', st(await commit(owner,[{update:{name:`${R}/pastorTrash/pg`,fields:F({...q,trashedAt:1})}},{delete:`${R}/pastorQuestions/pg`},...withLog('trash','pg')]))===200 && st(await commit(owner,[{delete:`${R}/pastorTrash/pg`}]))!==200 && st(await commit(owner,[{delete:`${R}/pastorTrash/pg`},...withLog('purge','pg')]))===200);
 // 관리자 기록(추가 전용)
 const aud=await call(owner,'POST',`${B}/platformAudit`,{fields:F({at:1,by:'owner',action:'trash',target:'adm1',church:'lacc'})});
 ok('관리자 기록 남기기', st(aud)===200);
@@ -203,11 +230,21 @@ ok('주제 나누기: 그 교회 목사님·관리자만', st(await patch(pastor
 await doShare(pastor,'s4'); await batch(pastor,[put('pastorQuestions/s4',answered,Object.keys(answered))]); await doShare(pastor,'s4',all);
 ok('말씀 자리 칸에 다른 값 거절', !await doShare(pastor,'s4',{...all,refs:[{uid:'A'}]}) && !await doShare(pastor,'s4',{...all,refs:['가'.repeat(9999)]}) && await doShare(pastor,'s4',{...all,refs:[]}) && await doShare(pastor,'s4',{...all,refs:['0.1','65.22']}));
 await make('t1'); const live={...q,...answered};
-ok('보관함을 거쳐 동의·내용 꾸미기 거절', st(await batch(owner,[put('pastorTrash/t1',{...live,shareOk:true,trashedAt:1}),del('pastorQuestions/t1')]))!==200 && st(await batch(owner,[put('pastorTrash/t1',{...live,text:'바꾼 글',trashedAt:1}),del('pastorQuestions/t1')]))!==200);
-ok('질문을 남긴 채 보관함 사본 만들기 거절', st(await batch(owner,[put('pastorTrash/t1',{...live,trashedAt:1})]))!==200);
+const bin=(id,d,...more)=>[put('pastorTrash/'+id,{...live,...d,trashedAt:1}),del('pastorQuestions/'+id),...more,...withLog('trash',id)];
+ok('보관함을 거쳐 동의·내용 꾸미기 거절', st(await batch(owner,bin('t1',{shareOk:true})))!==200 && st(await batch(owner,bin('t1',{text:'바꾼 글'})))!==200);
+ok('질문을 남긴 채 보관함 사본 만들기 거절', st(await batch(owner,[put('pastorTrash/t1',{...live,trashedAt:1}),...withLog('trash','t1')]))!==200);
 ok('없는 책 번호 거절', !await doShare(pastor,'s4',{...all,refs:['99.1']}));
-ok('있는 그대로 보관하고 되돌리기', st(await batch(owner,[put('pastorTrash/t1',{...live,trashedAt:1}),del('pastorQuestions/t1')]))===200 && st(await batch(owner,[put('pastorQuestions/t1',{...live,shareOk:true}),del('pastorTrash/t1')]))!==200 && st(await batch(owner,[put('pastorQuestions/t1',live),del('pastorTrash/t1')]))===200);
-ok('관리자 휴지통: 나눈 글도 함께 지워야 통과', st(await batch(owner,[del('pastorQuestions/s4')]))!==200 && st(await batch(owner,[del('pastorQuestions/s4'),del('pastorShared/s4')]))===200);
+const back=d=>[put('pastorQuestions/t1',{...live,...d}),del('pastorTrash/t1'),...withLog('restore','t1')];
+ok('있는 그대로 보관하고 되돌리기', st(await batch(owner,bin('t1')))===200 && st(await batch(owner,back({shareOk:true})))!==200 && st(await batch(owner,back()))===200);
+ok('관리자 나눔 그만두기는 기록과 함께만', st(await batch(owner,[del('pastorShared/s4')]))!==200 && st(await batch(owner,[del('pastorShared/s4'),...withLog('unshare','s4')]))===200 && await doShare(pastor,'s4',all));
+const s4={shareOk:true,topic:'faith'};
+ok('관리자 휴지통: 나눈 글도 함께 지워야 통과', st(await batch(owner,bin('s4',s4)))!==200 && st(await batch(owner,bin('s4',s4,del('pastorShared/s4'))))===200);
+await make('c1',{shareOk:true});
+for (const t of ['연락은 010-1234-5678 로','전화 (213) 555-1234 입니다','메일 a.b@example.com','a @ example.com','2135551234','+82 10 1234 5678','첫 줄\n둘째 줄 010 1234 5678'])
+  ok(`연락처가 든 질문 나누기 거절: ${t.slice(0,12)}`, contactsIn(t).length>0 && !await doShare(pastor,'c1',{...all,question:t}) && !await doShare(owner,'c1',{...all,passage:t}));
+for (const t of ['요한복음 3:16, 시편 119:105 말씀','2026-12-25 예배 때 들은 144,000 이야기','2020-2025년, 1588-9191','@ 표시와 1-4장'])
+  ok(`연락처가 아닌 글은 통과: ${t.slice(0,12)}`, contactsIn(t).length===0 && await doShare(pastor,'c1',{...all,question:t}));
+ok('답변의 교회 전화는 규칙이 막지 않음', await doShare(pastor,'c1',{...all,answer:'교회 (213) 555-1234'}));
 }
 // 승인 취소 후
 let n=0; const follow=()=>call(A,'PATCH',`${B}/pastorQuestions/p1?updateMask.fieldPaths=thread&updateMask.fieldPaths=notified`,{fields:F({thread:[{from:'pastor',by:'목사',text:'답',at:5},...Array.from({length:++n},(_,i)=>({from:'asker',by:'',text:'추가'+i,at:9+i}))],notified:false})});

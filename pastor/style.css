@@ -253,3 +253,4 @@ body[data-view=in] .toast{bottom:calc(6rem + env(safe-area-inset-bottom))}
   .list-pane,.detail,.admin{padding-bottom:40px}
   body[data-view=in] .toast{bottom:16px}
 }
+mark{background:var(--mark,#ffe58a);color:#1d1d1f;border-radius:4px;padding:0 2px}

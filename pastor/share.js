@@ -3,7 +3,7 @@ import { answerView, plainText } from '../js/answer-text.js';
 import { ASK_TOPICS, topicName, topicOf } from '../js/ask-topics.js';
 import { $, el } from '../js/dom.js';
 import { icon } from '../js/icons.js';
-import { SHARE_A_MAX, SHARE_Q_MAX, chaptersIn, findShared, identityHints, makeShare, shareBlock, sharedText } from '../js/shared.js';
+import { SHARE_A_MAX, SHARE_Q_MAX, chaptersIn, contactsIn, findShared, identityHints, makeShare, shareBlock, sharedText } from '../js/shared.js';
 import { BOOKS } from '../js/books.js';
 import { createEditor } from './editor.js';
 import { SCOPE_NAME } from './insight.js';
@@ -24,6 +24,18 @@ export const sharedCard = x => el('div', { class: 'shared-body' },
   x.passage ? el('p', { class: 'passage' }, icon('book', 20), x.passage) : null,
   el('div', { class: 'msg asker first' }, el('b', {}, '질문'), el('p', { class: 'body' }, x.question)),
   el('div', { class: 'msg pastor' }, el('b', {}, x.by || '답변'), answerView(x.answer, 'body answer-text')));
+
+/** 글 안의 낱말에 표시를 합니다 (글자 마디만 나누므로 서식·링크는 그대로) */
+export function markWords(box, words) {
+  const list = words.filter(Boolean).sort((a, b) => b.length - a.length);
+  if (!list.length) return box;
+  const walk = document.createTreeWalker(box, NodeFilter.SHOW_TEXT), nodes = [];
+  while (walk.nextNode()) nodes.push(walk.currentNode);
+  const re = new RegExp(`(${list.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})`);
+  for (const n of nodes) if (re.test(n.data)) n.replaceWith(...n.data.split(re).map((t, i) => (i % 2 ? el('mark', {}, t) : t)));
+  return box;
+}
+const CONTACT = '연락처는 나눌 수 없습니다. 지워 주세요';
 
 /** 나누기 창. old: 이미 나눈 글이면 고치기. commit(doc) 이 실패하면 창을 닫지 않아 다듬은 글이 남습니다 */
 export function shareSheet(q, old, commit) {
@@ -46,11 +58,14 @@ export function shareSheet(q, old, commit) {
       return el('label', { class: `choice${blocked ? ' off' : ''}` }, input, el('span', {}, el('b', {}, label), el('span', { class: 'small' }, blocked ? '질문한 분이 다른 교회와 나누는 데 동의하지 않았습니다.' : help)));
     });
     const hints = el('p', { class: 'warn-box', role: 'status', hidden: true }), places = el('p', { class: 'small' }), error = el('p', { class: 'error', role: 'alert' });
-    const found = () => identityHints(`${ask.value}\n${plainText(editor.value)}`).filter(x => !q.answeredBy || !x.includes(q.answeredBy));
+    const found = () => identityHints([ask.value, verses.value, plainText(editor.value)].join('\n'), q.name).filter(x => !q.answeredBy || !x.includes(q.answeredBy));
     const check = () => {
       const list = found(), refs = chaptersIn(verses.value, ask.value, plainText(editor.value));
-      hints.hidden = !list.length;
-      hints.textContent = `누구인지 알 수 있는 말이 있는지 봐 주세요: ${list.join(', ')}`;
+      const contacts = contactsIn(`${ask.value}\n${verses.value}`), same = q.visibility !== 'public' && ask.value.trim() === q.text.trim();
+      hints.hidden = !list.length && !same;
+      hints.textContent = contacts.length ? `${CONTACT}: ${contacts.join(', ')}` : [
+        list.length ? `누구인지 알 수 있는 말이 있는지 봐 주세요: ${list.join(', ')}` : '',
+        same ? '질문이 처음 적은 글 그대로입니다. 사정이 드러나는 말은 줄이거나 바꿔 주세요.' : ''].filter(Boolean).join(' ');
       places.textContent = refs.length ? `매일 성경 앱에서 ${placeNames(refs).join(', ')}을 읽을 때도 보입니다.` : '관련 말씀을 적으면 그 장을 읽는 성도에게도 보입니다.';
     };
     ask.oninput = verses.oninput = check; editor.onchange = check; check();
@@ -67,18 +82,20 @@ export function shareSheet(q, old, commit) {
       e.preventDefault();
       const scope = form.querySelector('[name=scope]:checked')?.value;
       doc = makeShare(q, { scope, question: ask.value, answer: editor.value, verses: verses.value, topic: topic.value, showName: name.checked }, old);
-      error.textContent = doc ? '' : !ask.value.trim() || !editor.value.trim() ? '질문과 답변을 모두 적어 주세요.' : editor.over ? '답변이 너무 깁니다. 조금 줄여 주세요.' : '누구와 나눌지 골라 주세요.';
+      const contacts = contactsIn(`${ask.value}\n${verses.value}`);
+      error.textContent = doc ? '' : contacts.length ? `${CONTACT}: ${contacts.join(', ')}` : !ask.value.trim() || !editor.value.trim() ? '질문과 답변을 모두 적어 주세요.' : editor.over ? '답변이 너무 깁니다. 조금 줄여 주세요.' : '누구와 나눌지 골라 주세요.';
       if (!doc) return;
       const list = found(), sure = el('input', { type: 'checkbox' }), go = btn('share', old ? '고친 대로 나누기' : `${SCOPE_NAME[doc.scope]}에 나누기`.replace('끼리에', '끼리'), async () => {
+        if (!sure.checked) { failed.textContent = '글을 읽어 보시고 위 칸을 눌러 주세요.'; sure.focus(); return; }
         go.disabled = true; failed.textContent = '';
         if (await commit(doc)) return close(true);
         failed.textContent = navigator.onLine ? '나누지 못했습니다. 잠시 뒤 다시 눌러 주세요. 다듬은 글은 그대로 있습니다.' : '인터넷 연결을 확인하고 다시 눌러 주세요. 다듬은 글은 그대로 있습니다.';
         go.disabled = false;
       }, 'primary'), failed = el('p', { class: 'error', role: 'alert' });
-      go.disabled = list.length > 0; sure.onchange = () => { go.disabled = !sure.checked; };
+      sure.onchange = () => { failed.textContent = ''; };
       preview.replaceChildren(...[
-        el('p', {}, '받는 분에게 이렇게 보입니다.'), sharedCard(doc), el('p', { class: 'small' }, SCOPE.find(x => x[0] === doc.scope)[2]),
-        list.length ? el('label', { class: 'check warn-box' }, sure, el('span', {}, `「${list.join(', ')}」을 확인했습니다. 질문한 분을 알 수 있는 말이 아닙니다.`)) : null,
+        el('p', {}, '받는 분에게 이렇게 보입니다.'), markWords(sharedCard(doc), list), el('p', { class: 'small' }, SCOPE.find(x => x[0] === doc.scope)[2]),
+        el('label', { class: `check${list.length ? ' warn-box' : ''}` }, sure, el('span', {}, list.length ? '노랗게 표시한 말까지 읽어 보았고, 질문한 분을 알 수 있는 말이 없습니다.' : '읽어 보았고, 질문한 분을 알 수 있는 말이 없습니다.')),
         failed, el('div', { class: 'pair' }, btn('pen', '더 고치기', () => { preview.hidden = true; form.hidden = false; preview.closest('dialog').scrollTop = 0; }), go)].filter(Boolean));
       form.hidden = true; preview.hidden = false; preview.closest('dialog').scrollTop = 0; preview.querySelector('button').focus({ preventScroll: true });
     };
@@ -120,6 +137,7 @@ function paintList() {
       el('div', { class: 'q-top' }, el('b', { class: 'badge answered' }, x.scope === 'church' && s.admin ? ctx.churchName(x.church) : SCOPE_NAME[x.scope]), el('span', { class: 'small' }, `${topicName(x.topic)} · ${ctx.when(x.at)}`)),
       el('details', { class: 'more', 'data-id': x.id, open: opened.has(x.id) }, el('summary', {}, el('b', {}, x.question), el('span', { class: 'go' }, '답변 보기', icon('down', 20, 2))), sharedCard(x),
         el('div', { class: 'acts' }, btn('copy', '복사하기', () => ctx.copy(sharedText(x, { question: '질문', answer: '답변' }))), btn('', '접기', e => { e.currentTarget.closest('details').open = false; }))),
+      q && contactsIn(`${x.question}\n${x.passage}\n${plainText(x.answer)}`).length ? el('p', { class: 'warn-box' }, '이 글에 연락처가 들어 있습니다. 고치기에서 확인해 주세요.') : null,
       late ? el('p', { class: 'warn-box' }, '나눈 뒤에 답을 더 하셨습니다. 고치기에서 함께 넣을 수 있습니다.') : null,
       q ? el('div', { class: 'acts' }, btn('pen', '고치기', e => acts.open(q, x, e.currentTarget)), btn('eyeOff', '그만 나누기', e => acts.stop(q, e.currentTarget), 'soft bad')) : null);
   };
