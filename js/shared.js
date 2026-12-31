@@ -20,7 +20,7 @@ export function shareBlock(q, scope) {
 
 /** 나눌 문서. 나눌 수 없으면 null */
 export function makeShare(q, { scope, question, answer, verses = '', topic = '', showName = false }, old = null, now = Date.now()) {
-  const ask = String(question || '').trim(), reply = String(answer || '').trim(), passage = String(verses || '').trim().slice(0, 200);
+  const tidy = t => String(t || '').normalize('NFC').trim(), ask = tidy(question), reply = tidy(answer), passage = tidy(verses).slice(0, 200);
   if (!SCOPES.includes(scope) || shareBlock(q, scope) || !ask || !reply || ask.length > SHARE_Q_MAX || reply.length > SHARE_A_MAX || contactsIn(`${ask}\n${passage}`).length) return null;
   return {
     scope, church: scope === 'church' ? q.church : '', question: ask, answer: reply, passage, refs: chaptersIn(passage, ask, reply),
@@ -29,8 +29,8 @@ export function makeShare(q, { scope, question, answer, verses = '', topic = '',
 }
 
 // 연락처: 질문에 있으면 나누지 못합니다. firestore.rules 의 noContact 와 같은 모양 (바꾸면 둘 다)
-const EMAIL = /[A-Za-z0-9._%+-]+ ?@ ?[A-Za-z0-9-]+[.][A-Za-z]+(?:[.][A-Za-z]+)*/g;
-const PHONE = /(?:\+\d{1,3}[ .-]?)?\(?[0-9]{2,4}[)]?[ .-]{0,3}[0-9]{3,4}[ .-]{0,3}[0-9]{4}[0-9]*/g;
+const EMAIL = /[A-Za-z0-9._%+-]+ ?@ ?[A-Za-z0-9-]+ ?[.] ?[A-Za-z]+(?:[.][A-Za-z]+)*/g;
+const PHONE = /(?<![0-9])(?:[0-9]{2,3}|0[0-9]{3})\)?[ .~/·–—-]{0,3}[0-9]{3,4}[ .~/·–—-]{0,3}[0-9]{4}[0-9]*/g;
 const HINTS = [
   /(?<![가-힣])(?:카톡|카카오톡|라인|인스타(?:그램)?|텔레그램|kakao|instagram)\s?(?:아이디|id)?\s?(?:는|은|:)?\s?[A-Za-z0-9._-]{4,}/gi,
   /[가-힣]{2,8}(?:로|길)\s?\d+(?:-\d+)?\s?(?:번지|번길|호)|\d+동\s?\d+호|\b\d{2,6} (?:[NSEW]\.? )?[A-Z][A-Za-z]+ (?:St|Street|Ave|Avenue|Blvd|Rd|Road|Dr|Drive|Ln|Lane|Way|Ct|Pl)\b/g,
@@ -40,7 +40,8 @@ const HINTS = [
   /(?:[가-힣A-Za-z]{2,10}(?:병원|회사|대학교|고등학교|중학교|초등학교|아파트)|\d{1,3}\s?(?:살|세)(?![대기상]))/g,
   /우울증|공황장애|조현병|치매|뇌종양|(?:위|간|폐|유방|대장|갑상선|췌장|혈액|전립선)암|암\s?(?:진단|투병|수술|치료)|이혼|별거|유산했|낙태|임신|불임|파산|해고|실직|자살|투병|입원/g,
 ];
-const all = (t, re) => (String(t || '').normalize('NFKC').match(re) || []).map(x => x.trim());
+// 적힌 그대로와, 전각 숫자·합친 글자를 고른 모양 둘 다에서 찾습니다
+const all = (t, re) => ['NFC', 'NFKC'].flatMap(f => String(t || '').normalize(f).match(re) || []).concat(String(t || '').match(re) || []).map(x => x.trim());
 /** 이메일·전화번호. 질문과 관련 말씀에 있으면 나눌 수 없고, 답변에 있으면 확인만 받습니다 (교회 전화처럼 일부러 적는 일이 있어서) */
 export const contactsIn = text => [...new Set([...all(text, EMAIL), ...all(text, PHONE)])];
 /** 누구인지 짐작할 수 있는 표현. 막지는 않고 나누기 전에 보여 줍니다. name: 공개할 때 적은 질문자 이름 */

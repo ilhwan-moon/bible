@@ -56,13 +56,13 @@ test('나눔: 누구인지 짐작할 말을 찾는다', () => {
   assert.deepEqual(identityHints('요한복음 3:16 말씀이 궁금합니다. 2026년 12월 25일'), []);
 });
 test('나눔: 연락처가 든 질문은 문서를 만들지 않고, 답변은 확인만 받는다', () => {
-  for (const t of ['010-1234-5678 로 주세요', '(213) 555-1234', 'a.b@c.com', '０１０-１２３４-５６７８']) {
+  for (const t of ['010-1234-5678 로 주세요', '(213) 555-1234', 'a.b@c.com', '０１０-１２３４-５６７８', '010–1234–5678', 'kim@naver .com']) {
     assert.equal(contactsIn(t).length, 1, t);
     assert.equal(makeShare(q, { ...form, question: t }), null, t);
     assert.equal(makeShare(q, { ...form, verses: t }), null, t);
     assert.ok(makeShare(q, { ...form, answer: t }), t);
   }
-  assert.deepEqual(contactsIn('요 3:16, 시 119:105, 2026-12-25, 1588-9191, 144,000, 2020-2025년'), []);
+  assert.deepEqual(contactsIn('요 3:16, 시 119:105, 2026-12-25, 1588-9191, 144,000, 2020-2025년, 1260 1290 1335'), []);
 });
 test('나눔: 이름·가족·직장·병·나이·영어 이름·주소도 짐작할 말로 보여 준다', () => {
   for (const t of ['제 아들', '우리 언니', '유방암', '이혼', '한빛병원', '45세', 'my name is John', 'Sister Mary', '올림픽대로 12번길', '101동 1203호', '123 Main St', '카톡 아이디 abcd12', '김철수 목사님']) assert.ok(identityHints(`가나 ${t} 다라`).length, t);

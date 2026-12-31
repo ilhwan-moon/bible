@@ -180,7 +180,7 @@ const batch=(t,writes)=>call(t,'POST',`${B}:commit`,{writes}), put=(path,d,mask)
 const answered={thread:[{from:'pastor',by:'목사',text:'답',at:5}],answer:'답',answeredAt:5,answeredBy:'목사'};
 const make=async(id,extra={},reply=true)=>{const a=st(await create(A,'A',id,{...q,...extra}));if(reply)await batch(pastor,[put('pastorQuestions/'+id,answered,Object.keys(answered))]);return a===200;};
 const share={scope:'church',church:'lacc',question:'다듬은 질문',answer:'답',passage:'',refs:['42.3'],topic:'prayer',by:'목사',at:6,updatedAt:6};
-const doShare=async(t,id,d={})=>st(await batch(t,[put('pastorShared/'+id,{...share,...d})]))===200;
+const doShare=async(t,id,d={},l=t===owner)=>st(await batch(t,[put('pastorShared/'+id,{...share,...d}),...(l?withLog('share',id):[])]))===200;
 const all={scope:'all',church:''}, peers={scope:'pastors',church:''};
 const see=async(t,id)=>st(await call(t,'GET',`${B}/pastorShared/${id}`))===200;
 const find=(t,scope,church)=>call(t,'POST',`${B}:runQuery`,{structuredQuery:{from:[{collectionId:'pastorShared'}],where:{compositeFilter:{op:'AND',filters:[['scope',scope],...(church?[['church',church]]:[])].map(([k,v])=>({fieldFilter:{field:{fieldPath:k},op:'EQUAL',value:V(v)}}))}}}});
@@ -226,7 +226,7 @@ ok('나눈 글이 없어도 지우기를 함께 보낼 수 있음', st(await bat
 ok('다른 교회 목사님·다른 성도는 나눈 글을 지우지 못함', st(await batch(far,[del('pastorShared/s1')]))!==200 && st(await batch(A2,[del('pastorShared/s1')]))!==200);
 ok('목사님이 나눔 그만두기', st(await batch(pastor,[del('pastorShared/s1')]))===200 && await doShare(pastor,'s1',all));
 ok('질문자가 질문을 지우면 나눈 글도 함께', st(await batch(A,[del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))!==200 && st(await batch(A,[del('pastorShared/s1'),del('pastorQuestions/s1'),del('pastorQuestions/s1/owner/A')]))===200 && !await see(U,'s1'));
-ok('주제 나누기: 그 교회 목사님·관리자만', st(await patch(pastor,'s4',{topic:'prayer'}))===200 && st(await patch(owner,'s4',{topic:'faith'}))===200 && st(await patch(far,'s4',{topic:'x'}))!==200 && st(await patch(A,'s4',{topic:'x'}))!==200 && st(await patch(pastor,'s4',{topic:'가'.repeat(21)}))!==200);
+ok('주제 나누기: 그 교회 목사님·관리자만', st(await patch(pastor,'s4',{topic:'prayer'}))===200 && st(await patch(owner,'s4',{topic:'faith'}))!==200 && st(await batch(owner,[put('pastorQuestions/s4',{topic:'faith'},['topic']),...withLog('topic','s4')]))===200 && st(await patch(far,'s4',{topic:'x'}))!==200 && st(await patch(A,'s4',{topic:'x'}))!==200 && st(await patch(pastor,'s4',{topic:'가'.repeat(21)}))!==200);
 await doShare(pastor,'s4'); await batch(pastor,[put('pastorQuestions/s4',answered,Object.keys(answered))]); await doShare(pastor,'s4',all);
 ok('말씀 자리 칸에 다른 값 거절', !await doShare(pastor,'s4',{...all,refs:[{uid:'A'}]}) && !await doShare(pastor,'s4',{...all,refs:['가'.repeat(9999)]}) && await doShare(pastor,'s4',{...all,refs:[]}) && await doShare(pastor,'s4',{...all,refs:['0.1','65.22']}));
 await make('t1'); const live={...q,...answered};
@@ -240,9 +240,25 @@ ok('관리자 나눔 그만두기는 기록과 함께만', st(await batch(owner,
 const s4={shareOk:true,topic:'faith'};
 ok('관리자 휴지통: 나눈 글도 함께 지워야 통과', st(await batch(owner,bin('s4',s4)))!==200 && st(await batch(owner,bin('s4',s4,del('pastorShared/s4'))))===200);
 await make('c1',{shareOk:true});
-for (const t of ['연락은 010-1234-5678 로','전화 (213) 555-1234 입니다','메일 a.b@example.com','a @ example.com','2135551234','+82 10 1234 5678','첫 줄\n둘째 줄 010 1234 5678'])
+ok('관리자 나누기(덮어쓰기)도 기록과 함께만', !await doShare(owner,'c1',all,false) && await doShare(owner,'c1',all));
+ok('휴지통·비공개로 적고 나눔만 지우기 거절', st(await batch(owner,[del('pastorShared/c1'),...withLog('trash','c1')]))!==200 && st(await batch(owner,[del('pastorShared/c1'),...withLog('unpublish','c1')]))!==200);
+ok('관리자 비공개로 바꾸기: 나눈 글과 함께, 기록 하나로', await make('c2',{visibility:'public'}) && await doShare(pastor,'c2') && st(await batch(owner,off('c2',hidden)))!==200 && st(await batch(owner,[...off('c2',hidden),...withLog('unpublish','c2')]))===200);
+// 관리자가 목사님·질문자로도 등록해 기록을 피하려는 경우
+await set(owner,'pastors/owner@example.com',{name:'관리자목사',church:'lacc',at:1}); await set(owner,'askMembers/8KqGQJENsKbP3Bog4JYORSQn9qZ2',{church:'lacc',at:1});
+await make('c3',{visibility:'public'}); await doShare(pastor,'c3');
+const more={thread:[...answered.thread,{from:'pastor',by:'관리자목사',text:'덧',at:9}],answer:'덧',answeredAt:9,answeredBy:'관리자목사'};
+ok('목사님으로도 등록된 관리자: 기록 없이 답·비공개·그만 나누기 거절', st(await patch(owner,'c3',more))!==200 && st(await batch(owner,off('c3',hidden)))!==200 && st(await batch(owner,[del('pastorShared/c3')]))!==200);
+ok('목사님으로도 등록된 관리자: 기록과 함께는 됨', st(await batch(owner,[put('pastorQuestions/c3',more,Object.keys(more)),...withLog('reply','c3')]))===200);
+ok('답변이라 적고 질문자 말을 꾸미거나 답 요약을 비우기 거절', st(await batch(owner,[put('pastorQuestions/c3',{thread:[...more.thread,{from:'asker',by:'',text:'꾸민 말',at:10}]},['thread']),...withLog('reply','c3')]))!==200 && st(await batch(owner,[put('pastorQuestions/c3',{thread:[...more.thread,{from:'pastor',by:'a',text:'b',at:10}],answer:''},['thread','answer']),...withLog('reply','c3')]))!==200);
+const me='8KqGQJENsKbP3Bog4JYORSQn9qZ2'; await batch(owner,[del('pastorShared/c3'),...withLog('unshare','c3')]);
+const c3={...q,visibility:'public',...more};
+ok('휴지통에 있는 질문 자리에 새 질문 만들기 거절', st(await batch(owner,[put('pastorTrash/c3',{...c3,trashedAt:1}),del('pastorQuestions/c3'),...withLog('trash','c3')]))===200 && st(await create(owner,me,'c3',q))!==200 && st(await create(A,'A','c3',q))!==200);
+ok('되돌리면서 관리자를 질문자로 붙이기 거절, 그냥 되돌리기는 됨', st(await batch(owner,[put('pastorQuestions/c3',c3),{update:{name:`${R}/pastorQuestions/c3/owner/${me}`,fields:{}}},del('pastorTrash/c3'),...withLog('restore','c3')]))!==200 && st(await batch(owner,[put('pastorQuestions/c3',c3),del('pastorTrash/c3'),...withLog('restore','c3')]))===200);
+ok('되돌린 뒤 원래 질문자가 그대로 봄', st(await call(A,'GET',`${B}/pastorQuestions/c3`))===200 && st(await patch(A,'c3',{shareOk:true}))===200);
+await call(owner,'DELETE',`${B}/pastors/owner@example.com`); await call(owner,'DELETE',`${B}/askMembers/${me}`);
+for (const t of ['연락은 010-1234-5678 로','전화 (213) 555-1234 입니다','메일 a.b@example.com','a @ example.com','2135551234','+82 10 1234 5678','010–1234–5678','010/1234/5678','010~1234~5678','kim@naver .com','0502-123-4567','900101-1234567','첫 줄\n둘째 줄 010 1234 5678'])
   ok(`연락처가 든 질문 나누기 거절: ${t.slice(0,12)}`, contactsIn(t).length>0 && !await doShare(pastor,'c1',{...all,question:t}) && !await doShare(owner,'c1',{...all,passage:t}));
-for (const t of ['요한복음 3:16, 시편 119:105 말씀','2026-12-25 예배 때 들은 144,000 이야기','2020-2025년, 1588-9191','@ 표시와 1-4장'])
+for (const t of ['요한복음 3:16, 시편 119:105 말씀','2026-12-25 예배 때 들은 144,000 이야기','2020-2025년, 1588-9191','다니엘 12장 1260 1290 1335 일','2023 2024 2025','@ 표시와 1-4장'])
   ok(`연락처가 아닌 글은 통과: ${t.slice(0,12)}`, contactsIn(t).length===0 && await doShare(pastor,'c1',{...all,question:t}));
 ok('답변의 교회 전화는 규칙이 막지 않음', await doShare(pastor,'c1',{...all,answer:'교회 (213) 555-1234'}));
 }
