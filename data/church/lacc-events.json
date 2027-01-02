@@ -1,7 +1,7 @@
 {
 "church": "lacc",
 "timeZone": "America/Los_Angeles",
-"updated": "2027-01-01T00:36:55Z",
+"updated": "2027-01-02T06:17:38Z",
 "events": [
 {
 "start": "2026-12-18",
@@ -534,6 +534,11 @@
 "start": "2027-06-27",
 "end": "2027-06-27",
 "title": "Cell Group Fellowship (구역모임)"
+},
+{
+"start": "2027-06-30",
+"end": "2027-06-30",
+"title": "수요 논의"
 }
 ]
 }
