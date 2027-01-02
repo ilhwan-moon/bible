@@ -1,7 +1,14 @@
 {
   "source": "https://jbch.org/ko/mcontent/list.php?cId=437",
-  "updated": "2027-01-01T22:48:24.155Z",
+  "updated": "2027-01-02T21:43:09.863Z",
   "items": [
+    {
+      "id": "5110512",
+      "title": "<경고>",
+      "date": "2027-01-03",
+      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13221.jpg",
+      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5110512&cId=437"
+    },
     {
       "id": "5102824",
       "title": "<잡념 없애기>",
@@ -71,13 +78,6 @@
       "date": "2026-10-25",
       "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13119.jpg",
       "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5073314&cId=437"
-    },
-    {
-      "id": "5073033",
-      "title": "<하나님과의 사귐>",
-      "date": "2026-10-18",
-      "image": "https://common.jbch.org/module/admin/setup_dawn/img/2026/2_13118.jpg",
-      "url": "https://jbch.org/ko/mcontent/view.php?bbsUid=5073033&cId=437"
     }
   ]
 }
