@@ -39,7 +39,7 @@ function firstLang() {
 /** 저장된 값이나 계정에서 받은 값을 안전한 상태로 바꿉니다. */
 export function clean(s) {
   const st = { lang: firstLang(), versions: null, book: 42, chapter: 1, verse: 1, church: 'lacc', churchSet: false, theme: 'paper', accent: 'blue',
-    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, churchEvents: true, pane: '', memorized: {}, notify: false, notifyTime: '07:00', ...s };
+    fontKo: FONTS.ko[0].id, fontLatin: FONTS.latin[0].id, size: 1, leading: 1, recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, updatedAt: 0, churchCount: true, churchEvents: true, pane: '', memorized: {}, notify: false, notifyTime: '07:00', verseCount: null, verseCountAt: 0, ...s };
   if (!T[st.lang]) st.lang = 'ko';
   const valid = r => r && BOOKS[r.book] && r.chapter >= 1 && r.chapter <= BOOKS[r.book][3];
   if (!valid(st)) { st.book = 42; st.chapter = 1; st.verse = 1; }
@@ -50,6 +50,8 @@ export function clean(s) {
   st.churchSet = st.churchSet === true; // 설정에서 교회를 직접 골랐는지
   st.churchCount = st.churchCount !== false;
   st.churchEvents = st.churchEvents !== false;
+  if (typeof st.verseCount !== 'boolean') st.verseCount = null; // 구절마다 칠한 사람 수: null 이면 아직 안내 전
+  if (!Number.isFinite(st.verseCountAt)) st.verseCountAt = 0;
   st.notify = st.notify === true;
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(st.notifyTime)) st.notifyTime = '07:00';
   if (!THEMES.some(x => x.id === st.theme)) st.theme = 'paper';

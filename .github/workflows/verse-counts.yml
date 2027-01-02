@@ -1,0 +1,41 @@
+name: 구절별 표시한 사람 수
+on:
+  schedule:
+    - cron: '23 10 * * *' # 하루 한 번 (LA 새벽)
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write # 실패 알림 이슈
+concurrency: verse-counts
+jobs:
+  count:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      # 의존성 설치에는 비밀키를 주지 않습니다. 버전 고정 + 설치 스크립트 실행 안 함
+      - name: 의존성 설치 (비밀값 없음)
+        run: npm install --no-save --no-audit --no-fund --ignore-scripts --save-exact firebase-admin@13.0.2
+      # 비밀키는 이 단계에서만 전달합니다
+      - name: 세기
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+        run: node scripts/verse-counts.mjs
+      - name: 실패하면 주인에게 알리기
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: bash scripts/ops/alert.sh fail "구절별 표시한 사람 수를 세지 못하고 있습니다" "README의 「매일 알림이 멈췄을 때」를 봐 주세요."
+      - name: 다시 되면 닫기
+        if: success()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: bash scripts/ops/alert.sh ok "구절별 표시한 사람 수를 세지 못하고 있습니다"

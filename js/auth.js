@@ -27,6 +27,8 @@ export async function initAuth(onChange) {
       tx.set(me, {});
       tx.set(dayRef, { readers: (day.data()?.readers || 0) + 1 });
     }),
+    // 구절마다 형광펜을 칠한 사람 수 (숫자만, 하루 한 번 셈)
+    verseCounts: async () => (await f.getDocFromServer(f.doc(db, 'verseStats', 'all'))).data() || null,
     // 매일 알림: 이 기기의 푸시 토큰과 시간을 users/{uid}/notify/settings 에 둡니다 (본인만 읽고 씀)
     notify: async (uid, prefs, subscribe) => {
       const ref = f.doc(db, 'users', uid, 'notify', 'settings');

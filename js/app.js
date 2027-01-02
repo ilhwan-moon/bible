@@ -16,7 +16,7 @@ import { mergeRemote, reconcile } from './sync.js';
 import { OWNER_UID } from './config.js';
 import { syncNotes, stopSync } from './notes-store.js';
 import { stopQuestionSync, syncQuestions } from './questions-store.js';
-import { editNote, initStudy, openNotes, paintStudy, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
+import { editNote, initStudy, openNotes, paintStudy, setVerseCounts, renderStudy, setPassage, toast, toggleVerse } from './study-ui.js';
 import { holdPlace, isView, onView, paintViews, showView } from './views.js';
 import { initToday, renderToday } from './today.js';
 import { initGuide, renderGuide, setGuideDay } from './guide.js';
@@ -28,6 +28,7 @@ import { askEnabled, initPastor, openPastor, refreshPastor } from './pastor-ui.j
 import { initTovAdmin, refreshTovAdmin } from './tov-admin.js';
 import { autoRequestTov, loadTovIndex, setTovRemote } from './tov-local.js';
 import { churchOf } from './church.js';
+import { AUTO_ON, chooseCount, loadCounts } from './verse-counts.js';
 import { askTovJoin } from './tov-join.js';
 import { parseRef } from './ref.js';
 import { passageFromSearch, versionFromSearch } from './deep-link.js';
@@ -314,6 +315,7 @@ function update(patch, reload) {
     }
   }
   if (patch.churchCount || patch.church) setTimeout(joinChurch);
+  if ('verseCount' in patch) { if (notice) notice.hidden = true; refreshVerseCounts(); }
   if (patch.lang && user && auth && state.notify) auth.notify(user.uid, prefs(), false).catch(() => {});
   save();
   renderUI();
@@ -471,6 +473,7 @@ async function pullMerge() {
   seenAt = remote.updatedAt;
   save({ touch: false });
   renderUI();
+  refreshVerseCounts();
   if (isView('progress')) renderPlanner();
   return true;
 }
@@ -493,6 +496,41 @@ onSave(() => {
   clearTimeout(pushTimer);
   pushTimer = setTimeout(push, 2000);
 });
+// 구절마다 형광펜을 칠한 사람 수: 로그인했고, 안내를 봤고, 끄지 않았을 때만
+const notice = $('countNotice'); // 저장본으로 열린 옛 화면에는 없을 수 있습니다
+async function refreshVerseCounts() {
+  if (!notice) return;
+  const u = user, ready = Boolean(u && auth && synced);
+  if (!ready || state.verseCount === false) notice.hidden = true;
+  else if (state.verseCount === null) { notice.hidden = false; watchNotice(); }
+  if (!ready || !state.verseCount) { setVerseCounts(null); return; }
+  const counts = await loadCounts(auth.verseCounts);
+  if (user === u && state.verseCount) setVerseCounts(counts);
+}
+if (notice) {
+  $('countOk').onclick = () => update(chooseCount(state, true), false);
+  $('countOff').onclick = () => update(chooseCount(state, false), false);
+}
+// 안내 전체가 다른 창에 가리지 않고 1.5초 보인 뒤부터 함께 셉니다. 안내 글은 단추를 누를 때까지 그대로 둡니다
+let noticeTimer = 0;
+function noticeInView() {
+  if (notice.hidden || document.visibilityState !== 'visible') return false;
+  const r = notice.getBoundingClientRect(), x = r.left + r.width / 2;
+  return r.height > 0 && [r.top + 4, r.top + r.height / 2, r.bottom - 4].every(y => notice.contains(document.elementFromPoint(x, y)));
+}
+function watchNotice() {
+  if (noticeTimer) return;
+  let seen = 0;
+  noticeTimer = setInterval(() => {
+    if (notice.hidden || state.verseCount !== null) { clearInterval(noticeTimer); noticeTimer = 0; return; }
+    seen = noticeInView() ? seen + 1 : 0;
+    if (seen < 4) return;
+    clearInterval(noticeTimer); noticeTimer = 0;
+    Object.assign(state, AUTO_ON);
+    save();
+    refreshVerseCounts();
+  }, 500);
+}
 async function signedIn(u) {
   user = u; synced = false; clearTimeout(pushTimer); renderAuth();
   refreshFeedback();
@@ -501,7 +539,7 @@ async function signedIn(u) {
   refreshTovAdmin();
   loadTovIndex().then(changed => { if (changed) holdPlace(paintStudy); }).catch(() => {});
   if (u && !DEMO && u.uid !== OWNER_UID) autoRequestTov(churchOf(state.church)?.name?.ko, askTovJoin).catch(() => {});
-  if (!u) { setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
+  if (!u) { refreshVerseCounts(); setChurchCounter(null); stopSync(); stopQuestionSync(); flushInk(); setInkRemote(null); return; }
   try {
     const remote = await auth.pull(u.uid);
     if (user !== u) return;
@@ -526,6 +564,7 @@ async function signedIn(u) {
       renderText(viewSpot() || (stay ? back : null));
     }
     setChurchCounter(auth.count);
+    refreshVerseCounts();
     joinChurch();
   } catch { renderAuth(navigator.onLine ? 'syncFail' : 'offlineWait'); }
 }

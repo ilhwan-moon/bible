@@ -35,6 +35,10 @@
   - **매일 알림이 멈췄을 때**: 서비스 계정 키를 바꾸면(새로 만들고 이전 키를 지우면) 저장소 비밀값도 꼭 같이 바꾼다. 순서: ① Firebase 콘솔에서 새 비공개 키 만들기 ② GitHub 저장소 Settings → Secrets and variables → Actions → `FIREBASE_SERVICE_ACCOUNT` 를 새 JSON 전체로 바꾸기 ③ Actions → 매일 알림 → Run workflow (「키만 확인」을 켠 채로, 알림은 안 나감) ④ 성공하면 이전 키 지우기, 내려받은 키 파일 지우기
   - 실패하면 `scripts/ops/alert.sh` 가 이슈를 하나 만들어 주인에게 배정하고, 다시 되면 닫음. 저장소 비밀값 `NTFY_URL`(ntfy 주소 전체)을 넣으면 휴대폰으로도 알림. 공개 저장소라 주소를 코드에 적지 않음
   - 밀린 알림은 한꺼번에 나가지 않음: 읽기 알림은 그날 것만(정한 시각에서 3시간 안), 목사님 새 질문은 기기마다 "새 질문 N개" 한 번
+- 구절마다 「N명」: 형광펜을 칠한 사람 수(모든 교회 합산, 3명 이상만, 로그인한 사람에게만). 첫 안내가 화면에 보인 계정부터 세고, 설정에서 끄면 보이지도 세지도 않음. 숫자는 하루 한 번 바뀜
+  - 세는 곳은 GitHub Actions(`.github/workflows/verse-counts.yml` → `scripts/verse-counts.mjs`). 계정 문서에서 형광펜과 켜고 끈 설정만 읽어 더하고, 숫자만 `verseStats/all` 에 씀. 비밀값과 실패 알림은 매일 알림과 같은 것
+  - 읽기 사용량: 하루에 계정 수만큼 + 여는 사람마다 한두 번. 3명 기준은 `js/verse-counts.js` 의 `MIN_PEOPLE`
+  - 켜는 순서: Firebase 콘솔에 `firestore.rules` 게시 → 병합 → Actions 에서 한 번 실행. 규칙 시험은 `tests/rules/verse-stats.emulator.mjs`
 - 아직: 로버트 로버츠 읽기표, 「우리 교회가 사랑한 구절」(형광펜이 생기는 3단계 뒤)
 
 ## 궁금한 말씀 (질문 노트)

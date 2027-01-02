@@ -4,6 +4,7 @@ import { CHURCHES } from './config.js';
 import { VERSIONS, loadAll, loadBook, switchVersions } from './data.js';
 import { $, el, options } from './dom.js';
 import { LANGS } from './i18n.js';
+import { chooseCount } from './verse-counts.js';
 import { ownState, refLabel, state, t } from './store.js';
 
 const dark = matchMedia('(prefers-color-scheme: dark)');
@@ -45,6 +46,7 @@ export function renderSettings() {
   options($('lang'), Object.entries(LANGS), state.lang);
   options($('church'), [['', t('churchNone')], ...CHURCHES.map(c => [c.id, c.name[state.lang]])], state.church);
   $('churchCount').checked = state.churchCount;
+  if ($('verseCount')) $('verseCount').checked = state.verseCount !== false;
   $('churchCount').disabled = !state.church;
   $('churchEventsBox').hidden = !hasChurchFeed(state.church);
   $('churchEvents').checked = state.churchEvents;
@@ -74,6 +76,7 @@ export function initSettings(update) {
   };
   on('church', church => ({ church }));
   $('churchCount').onchange = e => update({ churchCount: e.target.checked }, false);
+  if ($('verseCount')) $('verseCount').onchange = e => update(chooseCount(state, e.target.checked), false); // 저장본으로 열린 옛 화면에는 없을 수 있음
   $('churchEvents').onchange = e => update({ churchEvents: e.target.checked }, false);
   for (const id of ['v1', 'v2', 'v3']) $(id).onchange = () => update({ versions: [...new Set(['v1', 'v2', 'v3'].map(x => $(x).value).filter(Boolean))] }, true);
   $('pane').onchange = e => update({ pane: e.target.value }, true);
