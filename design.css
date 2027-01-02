@@ -1671,3 +1671,11 @@ body.note-docked .sel-put{padding:0 12px}
 #pqSend{border-radius:14px;min-height:52px;font-size:1.125rem}
 .sq-tools input,.sq-tools select{border:1px solid color-mix(in srgb,var(--fg) 45%,var(--bg))}
 :root[lang=es] .sq-tools{grid-template-columns:1fr}
+
+/* 구절마다 형광펜을 칠한 사람 수 */
+.verse p[data-people]::after{content:attr(data-people);display:inline-block;margin-left:7px;padding:0 8px;font:500 max(16px,.72em)/1.5 var(--ui);border-radius:.8em;color:var(--fg);background:color-mix(in srgb,var(--fg) 9%,transparent);vertical-align:.08em;white-space:nowrap}
+.verse:has(p[data-people]) .tags:not([hidden]){margin-top:8px}
+.sel-people{margin:2px 0 8px;font-size:16px;line-height:1.5;font-weight:600;color:var(--fg);word-break:keep-all}
+.count-notice p{margin:0 0 12px;font-size:17px;line-height:1.6;word-break:keep-all}
+.count-notice .row{display:flex;flex-wrap:wrap;gap:8px}
+.count-notice button{min-height:48px;padding:0 20px;font-size:17px}

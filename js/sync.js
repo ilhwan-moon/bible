@@ -1,6 +1,7 @@
 import { mergeProgress } from './progress.js';
 import { mergeMarks, mergeMyVerses, mergeWords } from './study.js';
 import { mergeInk } from './ink-model.js';
+import { newerChoice } from './verse-counts.js';
 
 // 로그인할 때 이 기기의 기록과 계정의 기록을 합칩니다.
 const union = (a, b, key) => [...new Map([...a, ...b].map(x => [key(x), x])).values()];
@@ -10,7 +11,7 @@ const pickedChurch = (first, second) => { const s = !first.churchSet && second.c
 
 /** 같은 계정을 다른 기기에서 고친 뒤: 설정·읽던 곳은 이 기기 것, 기록은 둘을 합칩니다 */
 export function mergeRemote(local, remote) {
-  return { ...local, ...pickedChurch(local, remote), ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
+  return { ...local, ...pickedChurch(local, remote), ...newerChoice(local, remote), ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
     hl: mergeMarks(remote.hl || {}, local.hl || {}),
     words: mergeWords(local.words || [], remote.words || []),
     myVerses: mergeMyVerses(local.myVerses || [], remote.myVerses || []),
@@ -24,14 +25,14 @@ export function mergeRemote(local, remote) {
 export function reconcile(local, remote, uid) {
   const same = local.owner === uid;
   const other = Boolean(local.owner) && !same; // 다른 계정이 쓰던 기록은 넘기지 않습니다
-  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, memorized: {}, plans: [], planGone: {}, done: {}, log: {}, history: {} } : {}), owner: uid };
+  if (!remote) return { ...local, ...(other ? { recent: [], marks: [], hl: {}, words: [], myVerses: [], inkBooks: [], inkPages: {}, memorized: {}, plans: [], planGone: {}, done: {}, log: {}, history: {}, verseCount: null, verseCountAt: 0 } : {}), owner: uid };
   if (same) { // 설정·읽던 곳은 나중에 고친 쪽, 기록은 둘을 합침
     const newer = remote.updatedAt > local.updatedAt;
     return { ...mergeRemote(newer ? remote : local, newer ? local : remote), owner: uid };
   }
   if (other) return { ...remote, owner: uid };
   // 이 기기에서 처음 로그인: 설정은 계정 것을 따르고, 책갈피·최근 본 곳은 합칩니다
-  return { ...remote, ...pickedChurch(remote, local), owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
+  return { ...remote, ...pickedChurch(remote, local), ...newerChoice(remote, local), owner: uid, ...mergeProgress({ plans: [], done: {}, log: {}, history: {}, ...remote }, { plans: [], done: {}, log: {}, history: {}, ...local }),
     hl: mergeMarks(remote.hl || {}, local.hl || {}),
     words: mergeWords(remote.words || [], local.words || []),
     myVerses: mergeMyVerses(remote.myVerses || [], local.myVerses || []),

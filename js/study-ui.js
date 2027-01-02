@@ -29,6 +29,7 @@ import { holdPlace, isView, showView, onView } from './views.js';
 import { renderInkPane, renderReview } from './mine.js';
 import { chapterQuestions, initQuestions, newQuestion, peek as peekQuestions, questionTag, renderQuestions } from './questions-ui.js';
 import { initListBar, pickGroup, setListBar, COMPACT } from './listbar.js';
+import { countOf } from './verse-counts.js';
 import { periodName, periods, sinceDay, sinceMs } from './period.js';
 
 let go = () => {};
@@ -93,6 +94,16 @@ function tovRow(row, v, on, seenWords) {
   } }, w)));
 }
 
+// 구절마다 형광펜을 칠한 사람 수 (없거나 꺼 두었으면 null)
+let counts = null;
+export function setVerseCounts(next) {
+  if (!counts && !next) return;
+  counts = next;
+  holdPlace(paintStudy);
+  renderBar();
+}
+const peopleAt = v => countOf(counts, passage.book, passage.chapter, v);
+
 // ── 본문에 표시 칠하기
 export function paintStudy() {
   if (!passage) return;
@@ -106,6 +117,8 @@ export function paintStudy() {
     const v = Number(row.dataset.v), m = marks[v] || {};
     if (m.c) row.dataset.hl = m.c; else delete row.dataset.hl;
     row.classList.toggle('sel', sel.has(v) && !part);
+    const first = row.querySelector('p:not(.parallel)'), people = peopleAt(v); // 숫자는 CSS 로 붙여 복사·글자 고르기에 섞이지 않게
+    if (people) first.dataset.people = fill(t('vcBadge'), { n: people }); else if (first) delete first.dataset.people;
     const span = row.querySelector('p:not(.parallel) .t'), version = passage.shown[0].v;
     const mine = (m.p || []).filter(x => x[3] === version);
     const sig = JSON.stringify(mine) + gloss;
@@ -411,6 +424,8 @@ function renderBar() {
   if (!docked) bar.classList.remove('more');
   $('selRef').textContent = part ? `${selLabel()} · “${part.text.length > 24 ? part.text.slice(0, 24) + '…' : part.text}”` : selLabel();
   const marks = marksIn(state.hl, passage.book, passage.chapter);
+  const people = sel.size === 1 ? peopleAt([...sel][0]) : 0;
+  if ($('selPeople')) { $('selPeople').hidden = !people; $('selPeople').textContent = people ? fill(t('vcPeople'), { n: people }) : ''; }
   const colors = new Set([...sel].map(v => marks[v]?.c || ''));
   const one = part ? null : colors.size === 1 ? [...colors][0] : null;
   for (const b of $('selColors').querySelectorAll('[data-c]')) b.setAttribute('aria-pressed', String(b.dataset.c === one));

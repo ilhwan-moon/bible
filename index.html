@@ -89,6 +89,10 @@
   <div id="chapTitle" class="chapter-title"></div>
   <div id="guideTop" class="guide-top" hidden></div>
   <section id="inkPeek" class="card ink-peek" hidden></section>
+  <section id="countNotice" class="card count-notice" hidden>
+    <p data-t="vcNotice"></p>
+    <div class="row"><button id="countOk" type="button" class="primary" data-t="vcOk">알겠어요</button><button id="countOff" type="button" data-t="vcOff">끄기</button></div>
+  </section>
   <div class="reader-cols"><article id="text"></article>
   <aside id="sidePane" class="side-pane" hidden></aside></div>
   <div id="inkArea" hidden></div>
@@ -109,6 +113,7 @@
 <div id="selbar" class="selbar" hidden>
   <div class="grab"></div>
   <div class="selbar-head"><strong id="selRef"></strong><button id="selPut" type="button" class="primary sel-put" hidden><i data-icon="plus"></i><span data-t="selPut">노트에 넣기</span></button><button id="selMore" type="button" class="x-btn sel-more" data-label="selMore" hidden>⋯</button><button id="selClose" type="button" class="x-btn" data-label="close" data-icon="close" data-icon-size="16"></button></div>
+  <p id="selPeople" class="sel-people" hidden></p>
   <div id="selColors" class="swatches"></div>
   <div class="selbar-actions">
     <button id="selIcon" type="button" class="act"><i data-icon="sparkle"></i><span data-t="icon">아이콘</span></button>
@@ -442,6 +447,7 @@
   <label><span data-t="language">언어</span><select id="lang"></select></label>
   <label><span data-t="church">교회</span><select id="church"></select></label>
   <label class="inline"><input id="churchCount" type="checkbox"><span data-t="churchCount">오늘 우리 교회에서 읽은 사람 수 (나도 함께 세기)</span></label>
+  <label class="inline"><input id="verseCount" type="checkbox"><span data-t="verseCount">말씀마다 형광펜을 칠한 사람 수 보기 (나도 이름 없이 함께 세기)</span></label>
   <label class="inline" id="churchEventsBox"><input id="churchEvents" type="checkbox"><span data-t="churchEvents">오늘 화면에 교회 일정·주일 소식지 보기</span></label>
   <fieldset>
     <legend data-t="versions">번역</legend>

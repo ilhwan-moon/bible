@@ -125,3 +125,10 @@ T.es.ownVersion = 'Volver a mi versión';
 T.ko.churchAsk = '교회소식 앱에는 {church}가 내 교회로 되어 있어요. 이 앱에서는 어느 교회로 볼까요?';
 T.en.churchAsk = 'In the church news app, your church is {church}. Which church should this app show?';
 T.es.churchAsk = 'En la app de noticias, su iglesia es {church}. ¿Qué iglesia desea ver en esta app?';
+// 구절마다 형광펜을 칠한 사람 수 (js/verse-counts.js)
+Object.assign(T.ko, { verseCount: '말씀마다 형광펜을 칠한 사람 수 보기 (나도 이름 없이 함께 세기)', vcBadge: '{n}명', vcPeople: '{n}명이 이 말씀에 표시했어요', vcOk: '알겠어요', vcOff: '끄기',
+  vcNotice: '이제 말씀 끝에 형광펜을 칠한 사람 수가 나와요. 내가 칠한 말씀도 이름 없이 함께 세고, 누가 칠했는지는 다른 사람에게 보이지 않아요. 설정에서 언제든 끌 수 있어요.' });
+Object.assign(T.en, { verseCount: 'Show how many people highlighted each verse (count me too, without my name)', vcBadge: '{n} people', vcPeople: '{n} people highlighted this verse', vcOk: 'Got it', vcOff: 'Turn off',
+  vcNotice: 'Verses now show how many people highlighted them. Your highlights are counted too, without your name. Other people cannot see who highlighted a verse. You can turn this off in Settings at any time.' });
+Object.assign(T.es, { verseCount: 'Ver cuántas personas resaltaron cada versículo (contarme también, sin mi nombre)', vcBadge: '{n} personas', vcPeople: '{n} personas resaltaron este versículo', vcOk: 'Entendido', vcOff: 'Desactivar',
+  vcNotice: 'Ahora cada versículo muestra cuántas personas lo resaltaron. Lo que usted resalta también se cuenta, sin su nombre. Los demás no pueden ver quién lo resaltó. Puede desactivarlo en Ajustes cuando quiera.' });

@@ -260,6 +260,11 @@ service cloud.firestore {
         && (!('note' in request.resource.data) || (request.resource.data.note is string && request.resource.data.note.size() <= 300))
         && request.resource.data.at is int;
     }
+    // 구절마다 형광펜을 칠한 사람 수 (3명 이상인 구절의 숫자만). 하루 한 번 GitHub Actions 만 쓰고, 로그인한 사람은 읽기만 합니다
+    match /verseStats/all {
+      allow get: if request.auth != null;
+      allow list, write: if false;
+    }
     // 교회별 그날 읽은 사람 수. 숫자만 보이고, 한 사람은 하루 한 번만 1을 더할 수 있습니다
     match /churches/{church}/days/{day} {
       function marker() { return /databases/$(database)/documents/churches/$(church)/days/$(day)/readers/$(request.auth.uid); }
